@@ -229,16 +229,18 @@ var MulluCore = (() => {
     return {
       id: input.id,
       name: input.name,
-      versions: [{
-        fromSeq: 0,
-        unit: input.unit,
-        every,
-        anchor: input.firstDate,
-        day: parts(input.firstDate).day,
-        amount: input.amount,
-        accountId: input.accountId,
-        categoryId: input.categoryId
-      }],
+      versions: [
+        {
+          fromSeq: 0,
+          unit: input.unit,
+          every,
+          anchor: input.firstDate,
+          day: parts(input.firstDate).day,
+          amount: input.amount,
+          accountId: input.accountId,
+          categoryId: input.categoryId
+        }
+      ],
       pauses: [],
       occurrences: [],
       ...input.count === void 0 ? {} : { count: input.count }
@@ -279,7 +281,8 @@ var MulluCore = (() => {
   function markPosted(rule, seq, transactionId) {
     const entry = occurrenceAt(rule, seq);
     if (entry.status === "posted") throw new RecurrenceError("This payment is already recorded");
-    if (entry.status === "skipped") throw new RecurrenceError("Restore this payment before recording it");
+    if (entry.status === "skipped")
+      throw new RecurrenceError("Restore this payment before recording it");
     return store(rule, { ...base(rule, seq), status: "posted", transactionId });
   }
   function skip(rule, seq, reason) {
@@ -293,7 +296,8 @@ var MulluCore = (() => {
   function restore(rule, seq) {
     const current = base(rule, seq);
     if (current.status !== "skipped") return { rule };
-    const { skipReason: _, ...rest } = current;
+    const rest = { ...current };
+    delete rest.skipReason;
     return {
       rule: store(rule, { ...rest, status: rest.transactionId ? "posted" : "pending" }),
       ...rest.transactionId ? { unvoidTransactionId: rest.transactionId } : {}
@@ -347,7 +351,9 @@ var MulluCore = (() => {
         clearedSeqs = rule.occurrences.filter((o) => o.seq > seq && o.status !== "posted").map((o) => o.seq);
       } else {
         const oldDue = dueDate(rule, seq);
-        versions = versions.map((v) => v.fromSeq < from ? v : { ...newDue ? shift(v, oldDue, newDue) : v, ...terms });
+        versions = versions.map(
+          (v) => v.fromSeq < from ? v : { ...newDue ? shift(v, oldDue, newDue) : v, ...terms }
+        );
       }
       next = {
         ...rule,
@@ -403,7 +409,8 @@ var MulluCore = (() => {
     }
   }
   function checkRepeat({ every }) {
-    if (!Number.isInteger(every) || every < 1) throw new RecurrenceError("It must repeat every 1 or more");
+    if (!Number.isInteger(every) || every < 1)
+      throw new RecurrenceError("It must repeat every 1 or more");
   }
   function checkSeq(rule, seq) {
     if (!Number.isInteger(seq) || seq < 0 || rule.count !== void 0 && seq >= rule.count) {
@@ -419,7 +426,9 @@ var MulluCore = (() => {
   function store(rule, occurrence) {
     return {
       ...rule,
-      occurrences: [...rule.occurrences.filter((o) => o.seq !== occurrence.seq), occurrence].sort((a, b) => a.seq - b.seq)
+      occurrences: [...rule.occurrences.filter((o) => o.seq !== occurrence.seq), occurrence].sort(
+        (a, b) => a.seq - b.seq
+      )
     };
   }
   function withoutOverrides(o, change) {

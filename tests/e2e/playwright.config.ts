@@ -1,4 +1,4 @@
-import { defineConfig, devices } from '@playwright/test'
+import { defineConfig, devices } from '@playwright/test';
 
 // Until the app exists, these run against the clickable prototype, which uses the real packages/core.
 export default defineConfig({
@@ -16,4 +16,4 @@ export default defineConfig({
     timezoneId: 'America/Guayaquil',
     trace: 'retain-on-failure',
   },
-})
+});

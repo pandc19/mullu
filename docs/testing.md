@@ -5,7 +5,7 @@
 | `pnpm test` | Unit tests, next to the code as `*.test.ts` | Nothing |
 | `pnpm test:integration` | `tests/integration`, against real PostgreSQL with row-level security on | `postgres18`, `pnpm db:setup` |
 | `pnpm test:e2e` | `tests/e2e`, Playwright in Chromium | The browser, installed once |
-| `pnpm check` | Types and the three suites, in parallel | All of the above |
+| `pnpm check` | Lint, format, types and the three suites, in parallel | All of the above |
 
 Install the browser with `pnpm --filter @mullu/e2e-tests exec playwright install chromium`.
 

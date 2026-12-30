@@ -16,6 +16,7 @@ It starts as a single-user tool that replaces the iPhone app "Budget". It is des
 | [Data model](docs/data-model.md) | Ledger tables, rules, worked examples |
 | [Deployment](docs/deployment.md) | How staging will run on the shared droplet |
 | [Testing](docs/testing.md) | The three test suites and how to run them |
+| [CI](docs/ci.md) | What runs on each pull request, and what we left out |
 | [Brand](docs/brand.md) | Logo, colours, type and voice |
 | [Import spec](docs/import-budget-app.md) | How a Budget app export maps to our model |
 | [Budget app research](docs/research/budget-app.md) | What the current app does well and badly |
@@ -27,7 +28,7 @@ Mullu is the Kichwa name of the *Spondylus* shell, valued and traded across the 
 
 ## Development
 
-Needs Node 24, pnpm 12 and a PostgreSQL 18 container named `postgres18`.
+Needs Node 24 (`.nvmrc`), pnpm 12 and a PostgreSQL 18 container named `postgres18`.
 
 ```sh
 pnpm install
@@ -35,7 +36,7 @@ pnpm db:setup                  # creates mullu-dev and mullu-test
 cp .env.example .env
 pnpm db:migrate
 pnpm --filter @mullu/e2e-tests exec playwright install chromium   # once
-pnpm check                     # types, unit, integration and end-to-end tests
+pnpm check                     # lint, format, types and every test
 pnpm import:budget data/Budget.xlsx            # dry run, saves nothing
 pnpm import:budget data/Budget.xlsx --commit   # saves to mullu-dev
 ```

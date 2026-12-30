@@ -1,8 +1,22 @@
-import { sql } from 'drizzle-orm'
-import type { AnyPgColumn } from 'drizzle-orm/pg-core'
+import { sql } from 'drizzle-orm';
+import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import {
-  bigint, boolean, check, date, foreignKey, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, unique, uuid,
-} from 'drizzle-orm/pg-core'
+  bigint,
+  boolean,
+  check,
+  date,
+  foreignKey,
+  index,
+  integer,
+  jsonb,
+  pgEnum,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from 'drizzle-orm/pg-core';
 
 /*
  * Balanced postings and row-level security live in the hand-written migration
@@ -12,20 +26,46 @@ import {
  * another workspace.
  */
 
-const id = () => uuid('id').primaryKey().default(sql`uuidv7()`)
-const workspaceId = () => uuid('workspace_id').notNull().references((): AnyPgColumn => workspace.id, { onDelete: 'cascade' })
-const at = (name: string) => timestamp(name, { withTimezone: true })
-const createdAt = () => at('created_at').notNull().defaultNow()
-const minor = (name: string) => bigint(name, { mode: 'bigint' })
+const id = () =>
+  uuid('id')
+    .primaryKey()
+    .default(sql`uuidv7()`);
+const workspaceId = () =>
+  uuid('workspace_id')
+    .notNull()
+    .references((): AnyPgColumn => workspace.id, { onDelete: 'cascade' });
+const at = (name: string) => timestamp(name, { withTimezone: true });
+const createdAt = () => at('created_at').notNull().defaultNow();
+const minor = (name: string) => bigint(name, { mode: 'bigint' });
 
-export const accountClass = pgEnum('account_class', ['asset', 'liability', 'expense', 'income', 'equity'])
+export const accountClass = pgEnum('account_class', [
+  'asset',
+  'liability',
+  'expense',
+  'income',
+  'equity',
+]);
 export const accountKind = pgEnum('account_kind', [
-  'bank', 'savings', 'cash', 'card', 'investment', 'loan', 'receivable', 'category', 'system',
-])
-export const transactionType = pgEnum('transaction_type', ['expense', 'income', 'transfer', 'opening', 'adjustment'])
-export const transactionStatus = pgEnum('transaction_status', ['draft', 'posted', 'void'])
-export const occurrenceStatus = pgEnum('occurrence_status', ['pending', 'posted', 'skipped'])
-export const repeatUnit = pgEnum('repeat_unit', ['week', 'month', 'year'])
+  'bank',
+  'savings',
+  'cash',
+  'card',
+  'investment',
+  'loan',
+  'receivable',
+  'category',
+  'system',
+]);
+export const transactionType = pgEnum('transaction_type', [
+  'expense',
+  'income',
+  'transfer',
+  'opening',
+  'adjustment',
+]);
+export const transactionStatus = pgEnum('transaction_status', ['draft', 'posted', 'void']);
+export const occurrenceStatus = pgEnum('occurrence_status', ['pending', 'posted', 'skipped']);
+export const repeatUnit = pgEnum('repeat_unit', ['week', 'month', 'year']);
 
 export const workspace = pgTable('workspace', {
   id: id(),
@@ -34,188 +74,271 @@ export const workspace = pgTable('workspace', {
   timeZone: text('time_zone').notNull(),
   locale: text('locale').notNull().default('es'),
   createdAt: createdAt(),
-})
+});
 
-export const member = pgTable('member', {
-  workspaceId: workspaceId(),
-  userId: text('user_id').notNull(),
-  role: text('role').notNull().default('owner'),
-  createdAt: createdAt(),
-}, (t) => [primaryKey({ columns: [t.workspaceId, t.userId] })])
+export const member = pgTable(
+  'member',
+  {
+    workspaceId: workspaceId(),
+    userId: text('user_id').notNull(),
+    role: text('role').notNull().default('owner'),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.workspaceId, t.userId] })],
+);
 
 /** Accounts and categories. Categories are the income and expense classes. */
-export const account = pgTable('account', {
-  id: id(),
-  workspaceId: workspaceId(),
-  class: accountClass('class').notNull(),
-  kind: accountKind('kind').notNull(),
-  name: text('name').notNull(),
-  parentId: uuid('parent_id'),
-  currency: text('currency').notNull(),
-  /** Marks accounts the app itself relies on, such as opening balances. */
-  systemKey: text('system_key'),
-  archivedAt: at('archived_at'),
-  createdAt: createdAt(),
-}, (t) => [
-  unique('account_id_workspace').on(t.id, t.workspaceId),
-  unique('account_id_workspace_currency').on(t.id, t.workspaceId, t.currency),
-  unique('account_system_key').on(t.workspaceId, t.systemKey, t.currency),
-  foreignKey({ columns: [t.parentId, t.workspaceId], foreignColumns: [t.id, t.workspaceId] }),
-  check('account_currency_code', sql`${t.currency} ~ '^[A-Z]{3}$'`),
-])
+export const account = pgTable(
+  'account',
+  {
+    id: id(),
+    workspaceId: workspaceId(),
+    class: accountClass('class').notNull(),
+    kind: accountKind('kind').notNull(),
+    name: text('name').notNull(),
+    parentId: uuid('parent_id'),
+    currency: text('currency').notNull(),
+    /** Marks accounts the app itself relies on, such as opening balances. */
+    systemKey: text('system_key'),
+    archivedAt: at('archived_at'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique('account_id_workspace').on(t.id, t.workspaceId),
+    unique('account_id_workspace_currency').on(t.id, t.workspaceId, t.currency),
+    unique('account_system_key').on(t.workspaceId, t.systemKey, t.currency),
+    foreignKey({ columns: [t.parentId, t.workspaceId], foreignColumns: [t.id, t.workspaceId] }),
+    check('account_currency_code', sql`${t.currency} ~ '^[A-Z]{3}$'`),
+  ],
+);
 
-export const cardTerms = pgTable('card_terms', {
-  accountId: uuid('account_id').primaryKey(),
-  workspaceId: workspaceId(),
-  creditLimit: minor('credit_limit').notNull(),
-  statementDay: integer('statement_day'),
-  dueDay: integer('due_day'),
-}, (t) => [
-  foreignKey({ columns: [t.accountId, t.workspaceId], foreignColumns: [account.id, account.workspaceId] }).onDelete('cascade'),
-  check('card_days', sql`${t.statementDay} between 1 and 31 and ${t.dueDay} between 1 and 31`),
-])
+export const cardTerms = pgTable(
+  'card_terms',
+  {
+    accountId: uuid('account_id').primaryKey(),
+    workspaceId: workspaceId(),
+    creditLimit: minor('credit_limit').notNull(),
+    statementDay: integer('statement_day'),
+    dueDay: integer('due_day'),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.accountId, t.workspaceId],
+      foreignColumns: [account.id, account.workspaceId],
+    }).onDelete('cascade'),
+    check('card_days', sql`${t.statementDay} between 1 and 31 and ${t.dueDay} between 1 and 31`),
+  ],
+);
 
-export const transaction = pgTable('transaction', {
-  id: id(),
-  workspaceId: workspaceId(),
-  type: transactionType('type').notNull(),
-  status: transactionStatus('status').notNull().default('posted'),
-  /** Calendar day used by every report. */
-  localDate: date('local_date', { mode: 'string' }).notNull(),
-  occurredAt: at('occurred_at'),
-  description: text('description').notNull(),
-  note: text('note'),
-  source: text('source').notNull().default('manual'),
-  createdAt: createdAt(),
-  updatedAt: at('updated_at').notNull().defaultNow(),
-}, (t) => [
-  unique('transaction_id_workspace').on(t.id, t.workspaceId),
-  index('transaction_by_date').on(t.workspaceId, t.localDate),
-])
+export const transaction = pgTable(
+  'transaction',
+  {
+    id: id(),
+    workspaceId: workspaceId(),
+    type: transactionType('type').notNull(),
+    status: transactionStatus('status').notNull().default('posted'),
+    /** Calendar day used by every report. */
+    localDate: date('local_date', { mode: 'string' }).notNull(),
+    occurredAt: at('occurred_at'),
+    description: text('description').notNull(),
+    note: text('note'),
+    source: text('source').notNull().default('manual'),
+    createdAt: createdAt(),
+    updatedAt: at('updated_at').notNull().defaultNow(),
+  },
+  (t) => [
+    unique('transaction_id_workspace').on(t.id, t.workspaceId),
+    index('transaction_by_date').on(t.workspaceId, t.localDate),
+  ],
+);
 
-export const posting = pgTable('posting', {
-  id: id(),
-  workspaceId: workspaceId(),
-  transactionId: uuid('transaction_id').notNull(),
-  accountId: uuid('account_id').notNull(),
-  amount: minor('amount').notNull(),
-  currency: text('currency').notNull(),
-  reconciledAt: at('reconciled_at'),
-}, (t) => [
-  foreignKey({ columns: [t.transactionId, t.workspaceId], foreignColumns: [transaction.id, transaction.workspaceId] }).onDelete('cascade'),
-  // Also guarantees that a posting uses its account's currency.
-  foreignKey({
-    columns: [t.accountId, t.workspaceId, t.currency],
-    foreignColumns: [account.id, account.workspaceId, account.currency],
-  }),
-  check('posting_not_zero', sql`${t.amount} <> 0`),
-  index('posting_by_transaction').on(t.transactionId),
-  index('posting_by_account').on(t.workspaceId, t.accountId),
-])
+export const posting = pgTable(
+  'posting',
+  {
+    id: id(),
+    workspaceId: workspaceId(),
+    transactionId: uuid('transaction_id').notNull(),
+    accountId: uuid('account_id').notNull(),
+    amount: minor('amount').notNull(),
+    currency: text('currency').notNull(),
+    reconciledAt: at('reconciled_at'),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.transactionId, t.workspaceId],
+      foreignColumns: [transaction.id, transaction.workspaceId],
+    }).onDelete('cascade'),
+    // Also guarantees that a posting uses its account's currency.
+    foreignKey({
+      columns: [t.accountId, t.workspaceId, t.currency],
+      foreignColumns: [account.id, account.workspaceId, account.currency],
+    }),
+    check('posting_not_zero', sql`${t.amount} <> 0`),
+    index('posting_by_transaction').on(t.transactionId),
+    index('posting_by_account').on(t.workspaceId, t.accountId),
+  ],
+);
 
-export const tag = pgTable('tag', {
-  id: id(),
-  workspaceId: workspaceId(),
-  name: text('name').notNull(),
-}, (t) => [
-  unique('tag_id_workspace').on(t.id, t.workspaceId),
-  unique('tag_name').on(t.workspaceId, t.name),
-])
+export const tag = pgTable(
+  'tag',
+  {
+    id: id(),
+    workspaceId: workspaceId(),
+    name: text('name').notNull(),
+  },
+  (t) => [
+    unique('tag_id_workspace').on(t.id, t.workspaceId),
+    unique('tag_name').on(t.workspaceId, t.name),
+  ],
+);
 
-export const transactionTag = pgTable('transaction_tag', {
-  workspaceId: workspaceId(),
-  transactionId: uuid('transaction_id').notNull(),
-  tagId: uuid('tag_id').notNull(),
-}, (t) => [
-  primaryKey({ columns: [t.transactionId, t.tagId] }),
-  foreignKey({ columns: [t.transactionId, t.workspaceId], foreignColumns: [transaction.id, transaction.workspaceId] }).onDelete('cascade'),
-  foreignKey({ columns: [t.tagId, t.workspaceId], foreignColumns: [tag.id, tag.workspaceId] }).onDelete('cascade'),
-])
+export const transactionTag = pgTable(
+  'transaction_tag',
+  {
+    workspaceId: workspaceId(),
+    transactionId: uuid('transaction_id').notNull(),
+    tagId: uuid('tag_id').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.transactionId, t.tagId] }),
+    foreignKey({
+      columns: [t.transactionId, t.workspaceId],
+      foreignColumns: [transaction.id, transaction.workspaceId],
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [t.tagId, t.workspaceId],
+      foreignColumns: [tag.id, tag.workspaceId],
+    }).onDelete('cascade'),
+  ],
+);
 
 /* Recurring payments: see ADR-0007 and packages/core/src/recurrence.ts. */
 
-export const recurringRule = pgTable('recurring_rule', {
-  id: id(),
-  workspaceId: workspaceId(),
-  name: text('name').notNull(),
-  /** Total number of payments, for installments. */
-  count: integer('count'),
-  autoPost: boolean('auto_post').notNull().default(false),
-  archivedAt: at('archived_at'),
-  createdAt: createdAt(),
-}, (t) => [unique('recurring_rule_id_workspace').on(t.id, t.workspaceId)])
+export const recurringRule = pgTable(
+  'recurring_rule',
+  {
+    id: id(),
+    workspaceId: workspaceId(),
+    name: text('name').notNull(),
+    /** Total number of payments, for installments. */
+    count: integer('count'),
+    autoPost: boolean('auto_post').notNull().default(false),
+    archivedAt: at('archived_at'),
+    createdAt: createdAt(),
+  },
+  (t) => [unique('recurring_rule_id_workspace').on(t.id, t.workspaceId)],
+);
 
 const ruleFk = (t: { ruleId: AnyPgColumn; workspaceId: AnyPgColumn }) =>
-  foreignKey({ columns: [t.ruleId, t.workspaceId], foreignColumns: [recurringRule.id, recurringRule.workspaceId] })
+  foreignKey({
+    columns: [t.ruleId, t.workspaceId],
+    foreignColumns: [recurringRule.id, recurringRule.workspaceId],
+  });
 const accountFk = (column: AnyPgColumn, ws: AnyPgColumn) =>
-  foreignKey({ columns: [column, ws], foreignColumns: [account.id, account.workspaceId] })
+  foreignKey({ columns: [column, ws], foreignColumns: [account.id, account.workspaceId] });
 
-export const ruleVersion = pgTable('rule_version', {
-  workspaceId: workspaceId(),
-  ruleId: uuid('rule_id').notNull(),
-  fromSeq: integer('from_seq').notNull(),
-  unit: repeatUnit('unit').notNull(),
-  every: integer('every').notNull().default(1),
-  anchor: date('anchor', { mode: 'string' }).notNull(),
-  day: integer('day').notNull(),
-  amount: minor('amount').notNull(),
-  accountId: uuid('account_id').notNull(),
-  categoryId: uuid('category_id').notNull(),
-}, (t) => [
-  primaryKey({ columns: [t.ruleId, t.fromSeq] }),
-  ruleFk(t), accountFk(t.accountId, t.workspaceId), accountFk(t.categoryId, t.workspaceId),
-  check('rule_version_values', sql`${t.amount} > 0 and ${t.every} > 0 and ${t.day} between 1 and 31 and ${t.fromSeq} >= 0`),
-])
+export const ruleVersion = pgTable(
+  'rule_version',
+  {
+    workspaceId: workspaceId(),
+    ruleId: uuid('rule_id').notNull(),
+    fromSeq: integer('from_seq').notNull(),
+    unit: repeatUnit('unit').notNull(),
+    every: integer('every').notNull().default(1),
+    anchor: date('anchor', { mode: 'string' }).notNull(),
+    day: integer('day').notNull(),
+    amount: minor('amount').notNull(),
+    accountId: uuid('account_id').notNull(),
+    categoryId: uuid('category_id').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.ruleId, t.fromSeq] }),
+    ruleFk(t),
+    accountFk(t.accountId, t.workspaceId),
+    accountFk(t.categoryId, t.workspaceId),
+    check(
+      'rule_version_values',
+      sql`${t.amount} > 0 and ${t.every} > 0 and ${t.day} between 1 and 31 and ${t.fromSeq} >= 0`,
+    ),
+  ],
+);
 
-export const rulePause = pgTable('rule_pause', {
-  workspaceId: workspaceId(),
-  ruleId: uuid('rule_id').notNull(),
-  fromSeq: integer('from_seq').notNull(),
-  toSeq: integer('to_seq'),
-}, (t) => [primaryKey({ columns: [t.ruleId, t.fromSeq] }), ruleFk(t)])
+export const rulePause = pgTable(
+  'rule_pause',
+  {
+    workspaceId: workspaceId(),
+    ruleId: uuid('rule_id').notNull(),
+    fromSeq: integer('from_seq').notNull(),
+    toSeq: integer('to_seq'),
+  },
+  (t) => [primaryKey({ columns: [t.ruleId, t.fromSeq] }), ruleFk(t)],
+);
 
-export const occurrence = pgTable('occurrence', {
-  id: id(),
-  workspaceId: workspaceId(),
-  ruleId: uuid('rule_id').notNull(),
-  /** Position in the series. Identifies the occurrence even if its date moves. */
-  seq: integer('seq').notNull(),
-  dueDate: date('due_date', { mode: 'string' }).notNull(),
-  status: occurrenceStatus('status').notNull().default('pending'),
-  skipReason: text('skip_reason'),
-  transactionId: uuid('transaction_id'),
-  overrideAmount: minor('override_amount'),
-  overrideDate: date('override_date', { mode: 'string' }),
-  overrideAccountId: uuid('override_account_id'),
-  overrideCategoryId: uuid('override_category_id'),
-}, (t) => [
-  unique('occurrence_seq').on(t.ruleId, t.seq),
-  unique('occurrence_transaction').on(t.transactionId),
-  ruleFk(t), accountFk(t.overrideAccountId, t.workspaceId), accountFk(t.overrideCategoryId, t.workspaceId),
-  foreignKey({ columns: [t.transactionId, t.workspaceId], foreignColumns: [transaction.id, transaction.workspaceId] }),
-  check('occurrence_posted_has_transaction', sql`${t.status} <> 'posted' or ${t.transactionId} is not null`),
-])
+export const occurrence = pgTable(
+  'occurrence',
+  {
+    id: id(),
+    workspaceId: workspaceId(),
+    ruleId: uuid('rule_id').notNull(),
+    /** Position in the series. Identifies the occurrence even if its date moves. */
+    seq: integer('seq').notNull(),
+    dueDate: date('due_date', { mode: 'string' }).notNull(),
+    status: occurrenceStatus('status').notNull().default('pending'),
+    skipReason: text('skip_reason'),
+    transactionId: uuid('transaction_id'),
+    overrideAmount: minor('override_amount'),
+    overrideDate: date('override_date', { mode: 'string' }),
+    overrideAccountId: uuid('override_account_id'),
+    overrideCategoryId: uuid('override_category_id'),
+  },
+  (t) => [
+    unique('occurrence_seq').on(t.ruleId, t.seq),
+    unique('occurrence_transaction').on(t.transactionId),
+    ruleFk(t),
+    accountFk(t.overrideAccountId, t.workspaceId),
+    accountFk(t.overrideCategoryId, t.workspaceId),
+    foreignKey({
+      columns: [t.transactionId, t.workspaceId],
+      foreignColumns: [transaction.id, transaction.workspaceId],
+    }),
+    check(
+      'occurrence_posted_has_transaction',
+      sql`${t.status} <> 'posted' or ${t.transactionId} is not null`,
+    ),
+  ],
+);
 
-export const importBatch = pgTable('import_batch', {
-  id: id(),
-  workspaceId: workspaceId(),
-  source: text('source').notNull(),
-  exportId: text('export_id').notNull(),
-  summary: jsonb('summary').notNull(),
-  createdAt: createdAt(),
-}, (t) => [unique('import_batch_id_workspace').on(t.id, t.workspaceId)])
+export const importBatch = pgTable(
+  'import_batch',
+  {
+    id: id(),
+    workspaceId: workspaceId(),
+    source: text('source').notNull(),
+    exportId: text('export_id').notNull(),
+    summary: jsonb('summary').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [unique('import_batch_id_workspace').on(t.id, t.workspaceId)],
+);
 
 /** Remembers every imported item, so importing the same file twice adds nothing. */
-export const importItem = pgTable('import_item', {
-  workspaceId: workspaceId(),
-  source: text('source').notNull(),
-  externalId: text('external_id').notNull(),
-  batchId: uuid('batch_id').notNull(),
-  entity: text('entity').notNull(),
-  entityId: uuid('entity_id').notNull(),
-  /** Fingerprint of the imported content, to notice edits made later in the old app. */
-  contentHash: text('content_hash').notNull(),
-}, (t) => [
-  primaryKey({ columns: [t.workspaceId, t.source, t.externalId] }),
-  foreignKey({ columns: [t.batchId, t.workspaceId], foreignColumns: [importBatch.id, importBatch.workspaceId] }),
-])
+export const importItem = pgTable(
+  'import_item',
+  {
+    workspaceId: workspaceId(),
+    source: text('source').notNull(),
+    externalId: text('external_id').notNull(),
+    batchId: uuid('batch_id').notNull(),
+    entity: text('entity').notNull(),
+    entityId: uuid('entity_id').notNull(),
+    /** Fingerprint of the imported content, to notice edits made later in the old app. */
+    contentHash: text('content_hash').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.workspaceId, t.source, t.externalId] }),
+    foreignKey({
+      columns: [t.batchId, t.workspaceId],
+      foreignColumns: [importBatch.id, importBatch.workspaceId],
+    }),
+  ],
+);
