@@ -20,7 +20,7 @@ Phases are ordered by dependency. Each one ends with something usable and a clea
 - [x] Unit, integration and end-to-end tests ([testing](testing.md))
 - [x] Prototype of setup: recurring payments, categories, subcategories, English and Spanish
 - [ ] Setup tried on a phone by the owner
-- [ ] Repository on GitHub with CI running
+- [x] Repository on GitHub with CI running
 
 ## Phase 1: Daily use
 
