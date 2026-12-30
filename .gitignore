@@ -1,0 +1,21 @@
+# Personal financial data: never commit exports or statements
+/data/
+*.xlsx
+*.xls
+*.csv
+!**/fixtures/synthetic/**
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Build
+node_modules/
+dist/
+.expo/
+.turbo/
+test-results/
+playwright-report/
+*.log
+.DS_Store

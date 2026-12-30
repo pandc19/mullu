@@ -1,0 +1,14 @@
+# Architecture decision records
+
+| ADR | Decision | Status |
+|---|---|---|
+| [0001](0001-expo-universal-app.md) | One Expo app for iOS, web and Android | Accepted |
+| [0002](0002-digitalocean-postgres.md) | Own API with PostgreSQL, tested on the shared droplet | Accepted |
+| [0003](0003-double-entry-ledger.md) | Double-entry ledger behind a simple interface | Accepted |
+| [0004](0004-online-first-with-outbox.md) | Online-first with a cache and outbox | Accepted |
+| [0005](0005-ai-explains-code-computes.md) | Code computes, AI explains | Accepted |
+| [0006](0006-workspaces-from-day-one.md) | Workspaces from day one | Accepted |
+| [0007](0007-recurring-rules-and-occurrences.md) | Recurring rules, versions and occurrences | Accepted |
+| [0008](0008-testing.md) | Three test suites, one real database | Accepted |
+
+Copy [template.md](template.md) for new records. Statuses: Proposed, Accepted, Superseded by ADR-NNNN.

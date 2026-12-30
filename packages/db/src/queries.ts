@@ -1,0 +1,38 @@
+import { and, eq, inArray, sql } from 'drizzle-orm'
+import type { Tx } from './client.ts'
+import { account, posting, transaction } from './schema.ts'
+
+/** Balance of every asset and liability account. Voided and draft transactions don't count. */
+export async function accountBalances(tx: Tx): Promise<{ id: string; name: string; balance: bigint }[]> {
+  const rows = await tx
+    .select({
+      id: account.id,
+      name: account.name,
+      balance: sql<string>`coalesce(sum(${posting.amount}) filter (where ${transaction.status} = 'posted'), 0)`,
+    })
+    .from(account)
+    .leftJoin(posting, eq(posting.accountId, account.id))
+    .leftJoin(transaction, eq(transaction.id, posting.transactionId))
+    .where(inArray(account.class, ['asset', 'liability']))
+    .groupBy(account.id)
+    .orderBy(account.name)
+  return rows.map((r) => ({ ...r, balance: BigInt(r.balance) }))
+}
+
+/** Income and spending per month, as defined in docs/data-model.md. */
+export async function monthlyTotals(tx: Tx): Promise<{ month: string; income: bigint; spending: bigint }[]> {
+  const month = sql<string>`to_char(${transaction.localDate}, 'YYYY-MM')`
+  const rows = await tx
+    .select({
+      month,
+      income: sql<string>`coalesce(-sum(${posting.amount}) filter (where ${account.class} = 'income'), 0)`,
+      spending: sql<string>`coalesce(sum(${posting.amount}) filter (where ${account.class} = 'expense'), 0)`,
+    })
+    .from(transaction)
+    .innerJoin(posting, eq(posting.transactionId, transaction.id))
+    .innerJoin(account, eq(account.id, posting.accountId))
+    .where(and(eq(transaction.status, 'posted'), inArray(account.class, ['income', 'expense'])))
+    .groupBy(month)
+    .orderBy(month)
+  return rows.map((r) => ({ month: r.month, income: BigInt(r.income), spending: BigInt(r.spending) }))
+}

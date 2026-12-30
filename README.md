@@ -1,0 +1,48 @@
+# Mullu
+
+A personal finance app: accounts, income and expenses, transfers, credit cards, recurring payments, budgets, and an AI analyst that explains where money goes and proposes what to cut.
+
+**Status:** phase 0. The ledger, database, importer and a clickable prototype exist. There is no app to use yet.
+
+It starts as a single-user tool that replaces the iPhone app "Budget". It is designed so it can later be sold as a SaaS.
+
+## Documentation
+
+| Document | What it answers |
+|---|---|
+| [PRD](docs/PRD.md) | What we are building, for whom, and what is out of scope |
+| [Roadmap](docs/roadmap.md) | In what order, and how we know each phase is done |
+| [Architecture](docs/architecture.md) | Stack, components, security, AI design |
+| [Data model](docs/data-model.md) | Ledger tables, rules, worked examples |
+| [Deployment](docs/deployment.md) | How staging will run on the shared droplet |
+| [Testing](docs/testing.md) | The three test suites and how to run them |
+| [Brand](docs/brand.md) | Logo, colours, type and voice |
+| [Import spec](docs/import-budget-app.md) | How a Budget app export maps to our model |
+| [Budget app research](docs/research/budget-app.md) | What the current app does well and badly |
+| [Decisions (ADRs)](docs/adr/README.md) | Why we chose what we chose |
+
+## Name
+
+Mullu is the Kichwa name of the *Spondylus* shell, valued and traded across the Andes long before coins. See [Brand](docs/brand.md).
+
+## Development
+
+Needs Node 24, pnpm 12 and a PostgreSQL 18 container named `postgres18`.
+
+```sh
+pnpm install
+pnpm db:setup                  # creates mullu-dev and mullu-test
+cp .env.example .env
+pnpm db:migrate
+pnpm --filter @mullu/e2e-tests exec playwright install chromium   # once
+pnpm check                     # types, unit, integration and end-to-end tests
+pnpm import:budget data/Budget.xlsx            # dry run, saves nothing
+pnpm import:budget data/Budget.xlsx --commit   # saves to mullu-dev
+```
+
+`design/prototype/index.html` is a clickable prototype that runs the real recurring logic. Edit `src.html` and rebuild it with `pnpm prototype`.
+
+## Conventions
+
+- A decision that is expensive to reverse gets an ADR. Accepted ADRs are not rewritten; a new one supersedes them.
+- Real financial data stays out of the repository. Put exports in `data/`, which git ignores. Tests use synthetic fixtures.

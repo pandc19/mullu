@@ -1,0 +1,27 @@
+{
+  "name": "mullu",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.16.1",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tests/e2e",
+    "test": "vitest run",
+    "test:integration": "pnpm --filter @mullu/integration-tests test:integration",
+    "test:e2e": "pnpm --filter @mullu/e2e-tests test:e2e",
+    "check": "pnpm run \"/^(typecheck|test|test:integration|test:e2e)$/\"",
+    "prototype": "./scripts/build-prototype.sh",
+    "db:setup": "./scripts/setup-db.sh",
+    "db:generate": "pnpm --filter @mullu/db generate",
+    "db:migrate": "tsx --env-file=.env packages/db/src/migrate.ts",
+    "import:budget": "tsx --env-file=.env packages/importer/src/cli.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "tsx": "^4.23.18",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

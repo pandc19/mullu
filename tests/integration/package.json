@@ -1,0 +1,15 @@
+{
+  "name": "@mullu/integration-tests",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:integration": "vitest run"
+  },
+  "dependencies": {
+    "@mullu/core": "workspace:*",
+    "@mullu/db": "workspace:*",
+    "@mullu/importer": "workspace:*",
+    "drizzle-orm": "^0.45.4"
+  }
+}
