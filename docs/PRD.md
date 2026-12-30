@@ -57,6 +57,11 @@ Priority: **P0** needed to switch from the current app, **P1** the reason to pre
 | A11 | Quick entry: amount, category, save, with defaults for the rest | P0 |
 | A12 | Repeat a recent or favorite entry with one tap | P0 |
 | A13 | Undo after deleting, and a trash to restore items | P0 |
+| A14 | Categories with one level of subcategories. Choosing a subcategory is optional | P0 |
+| A15 | Add a category or subcategory from the entry screen: type its name and it is already chosen | P0 |
+| A16 | Rename, move or hide a category. Its records keep it, and totals of the parent include its subcategories | P0 |
+| A17 | Start with a short set of categories, or with the imported ones. No setup wizard | P0 |
+| A18 | Add an account with its name, type and current balance on one screen | P0 |
 
 ### Recurring payments
 
@@ -69,6 +74,7 @@ Priority: **P0** needed to switch from the current app, **P1** the reason to pre
 | R7 | A deleted or skipped month stays visible and can be restored | P0 |
 | R8 | Skip a month or change only that month, with a reason such as "covered by credit" | P0 |
 | R9 | See each rule's full timeline: past, skipped and upcoming | P0 |
+| R11 | Set up a recurring payment while adding a record, by changing "Once", or in two taps from a saved record. No separate form | P0 |
 | R10 | Records that come from a recurring payment carry an icon, and tapping one opens that payment | P0 |
 | R4 | Companion charges: a rule that adds a tax or fee to a transaction, such as 15% VAT on foreign digital services | P1 |
 | R5 | Upcoming payments and projected balance until the next payday | P1 |
@@ -104,6 +110,16 @@ Priority: **P0** needed to switch from the current app, **P1** the reason to pre
 | AI6 | Propose a budget from past spending and a savings target | P1 |
 
 Every AI feature is optional and can be turned off. The rest of the app works without it.
+
+### Languages
+
+| ID | Requirement | Priority |
+|---|---|---|
+| L1 | Everything in English and Spanish, including errors, emails and AI answers | P0 |
+| L2 | Follow the phone's language, with a choice in Settings that applies at once | P0 |
+| L3 | Starter categories follow the language. Names the user wrote are never translated | P0 |
+| L4 | Dates follow the language. Currency and number format belong to the workspace, so changing language never changes how an amount reads | P0 |
+| L5 | A missing translation fails the checks, so a half-translated screen can't be released | P0 |
 
 ## Out of scope for now
 

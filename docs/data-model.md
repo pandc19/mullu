@@ -95,6 +95,11 @@ All tables except `workspace` carry `workspace_id`.
 8. A recurring rule with history cannot be deleted; it is ended or archived.
 9. A posted transaction keeps its own description and category, so it never depends on its rule to be understood.
 
+To add in Phase 1, with the category screens:
+
+- A category has at most one level above it, of the same class. Hiding one keeps its records.
+- A starter category stores a key instead of a name until the user renames it, so it can follow the language.
+
 Editing a posted transaction replaces its postings in one database transaction and keeps an audit record.
 
 ## Definitions used in every report

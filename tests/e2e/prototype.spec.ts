@@ -33,32 +33,52 @@ test.describe('quick entry', () => {
     await expect(page.getByRole('main')).toContainText('$6.50');
   });
 
-  test('Repeat records a usual expense with one tap', async ({ page }) => {
+  test('one tap records a usual expense again', async ({ page }) => {
     await button(page, /^Coffee/).click();
     await go(page, 'Home');
-    await expect(button(page, 'Delete Coffee')).toBeVisible();
+    await expect(button(page, /^Coffee/)).toBeVisible();
   });
 
   test('a deleted record goes to the trash and can be restored', async ({ page }) => {
     await go(page, 'Home');
-    await button(page, 'Delete Bakery').click();
+    await button(page, /^Bakery/).click();
+    await button(page, 'Delete').click();
     await expect(page.getByRole('heading', { name: 'Trash' })).toBeVisible();
     await button(page, 'Restore').click();
     await expect(page.getByRole('heading', { name: 'Trash' })).toBeHidden();
-    await expect(button(page, 'Delete Bakery')).toBeVisible();
+    await expect(button(page, /^Bakery/)).toBeVisible();
   });
 
-  test('Save stays on screen on a small phone', async ({ page }) => {
+  test('Save and every key stay on screen on a small phone', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 600 });
-    await expect(button(page, 'Type an amount')).toBeInViewport({ ratio: 1 });
-    await expect(page.getByRole('button', { name: '0', exact: true })).toBeInViewport({ ratio: 1 });
+    // Save floats over the content, so being inside the screen is not enough.
+    const uncovered = async () => {
+      const zero = await page.getByRole('button', { name: '0', exact: true }).boundingBox();
+      const save = await page.locator('[data-a=save]').boundingBox();
+      expect(zero!.y + zero!.height).toBeLessThanOrEqual(save!.y);
+      await expect(page.locator('[data-a=save]')).toBeInViewport({ ratio: 1 });
+    };
+    await uncovered();
+    await page.getByRole('button', { name: '9', exact: true }).click();
+    await uncovered();
+    await button(page, 'Food').click();
+    await uncovered();
+  });
+
+  test('the keypad makes room for the name, and the amount brings it back', async ({ page }) => {
+    await page.getByRole('button', { name: '9', exact: true }).click();
+    await page.getByLabel('Repeats').selectOption('Every year');
+    await expect(page.getByLabel('Name')).toBeVisible();
+    await expect(button(page, 'Delete digit')).toHaveCount(0);
+    await button(page, 'Amount: $9').click();
+    await expect(button(page, 'Delete digit')).toBeVisible();
   });
 });
 
 test.describe('recurring records', () => {
   test('carry an icon and open their payment; other records do not', async ({ page }) => {
     await go(page, 'Home');
-    const recurring = page.locator('[data-a=open]', { hasText: 'Home, Visa, Oct 8' });
+    const recurring = page.locator('[data-a=open]', { hasText: 'Phone and internet, Visa, Oct 8' });
     await expect(recurring.getByRole('img', { name: 'Recurring' })).toBeVisible();
     const single = page.locator('.item', { hasText: 'Bakery' });
     await expect(single.getByRole('img')).toHaveCount(0);
@@ -128,6 +148,126 @@ test.describe('recurring records', () => {
     await openRule(page, 'Gym');
     await button(page, 'Start again').click();
     await expect(upcoming).not.toHaveCount(0);
+  });
+});
+
+test.describe('setting up', () => {
+  const amount = async (page: Page, digits: string) => {
+    for (const key of digits) await page.getByRole('button', { name: key, exact: true }).click();
+  };
+
+  test('a recurring payment is made while adding a record', async ({ page }) => {
+    await amount(page, '450');
+    await page.getByRole('button', { name: 'Home', exact: true }).first().click();
+    await button(page, 'Rent').click();
+    await page.getByLabel('Repeats').selectOption('Every month');
+    await expect(page.getByText('Next: Nov 15')).toBeVisible();
+    await button(page, 'Save $450.00, every month').click();
+    await openRule(page, 'Rent');
+    await expect(months(page).filter({ hasText: 'Upcoming' }).first()).toContainText('Nov 15');
+    await expect(months(page).filter({ hasText: 'Rent, Visa' })).toHaveCount(1);
+  });
+
+  test('a payment that starts later records nothing today', async ({ page }) => {
+    await go(page, 'Recurring');
+    await button(page, 'New recurring payment').click();
+    await amount(page, '20');
+    await button(page, 'Fun').click();
+    await page.getByLabel('Name').fill('Music');
+    await page.getByLabel('First payment').fill('2026-11-01');
+    await button(page, 'Save $20.00, every month').click();
+    await openRule(page, 'Music');
+    await expect(page.getByText('No records yet.')).toBeVisible();
+    await expect(months(page).first()).toContainText('Nov 1');
+  });
+
+  test('a recurring income is not counted as something to pay', async ({ page }) => {
+    await go(page, 'Home');
+    const total = page.getByRole('heading', { name: /^Coming up/ });
+    const before = await total.innerText();
+    await button(page, /^Salary/).click();
+    await button(page, 'Every month').click();
+    await expect(page.locator('[data-a=open]', { hasText: 'Nov 1, Checking' })).toContainText(
+      '+$2,100.00',
+    );
+    await expect(total).toHaveText(before);
+  });
+
+  test('a saved record becomes recurring in two taps, and Undo reverts it', async ({ page }) => {
+    await go(page, 'Home');
+    await button(page, /^Supermarket/).click();
+    await button(page, 'Every week').click();
+    await expect(page.getByRole('status')).toContainText('Next: Oct 21');
+    const row = page.locator('.item', { hasText: 'Groceries, Visa' });
+    await expect(row.getByRole('img', { name: 'Recurring' })).toBeVisible();
+    await button(page, 'Undo').click();
+    await expect(row.getByRole('img')).toHaveCount(0);
+  });
+
+  test('a new category and subcategory are chosen as soon as they are added', async ({ page }) => {
+    await amount(page, '15');
+    await button(page, 'New category').click();
+    await page.getByLabel('Category name').fill('Pets');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('button', { name: 'Pets', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await button(page, 'New in Pets').click();
+    await page.getByLabel('Category name').fill('Vet');
+    await page.keyboard.press('Enter');
+    await expect(button(page, 'Vet')).toHaveAttribute('aria-pressed', 'true');
+    await button(page, 'Save $15.00').click();
+    await go(page, 'Home');
+    await expect(page.getByRole('main')).toContainText('Vet, Visa');
+  });
+
+  test('renaming and hiding a category keeps its records', async ({ page }) => {
+    await go(page, 'Home');
+    await button(page, 'Settings').click();
+    await button(page, 'Health').click();
+    await expect(page.getByRole('dialog')).toContainText('Used in 7 records');
+    await page.getByLabel('Name').fill('Wellbeing');
+    await button(page, 'Save changes').click();
+    await button(page, 'Wellbeing').click();
+    await button(page, 'Hide').click();
+    await go(page, 'Home');
+    await expect(page.locator('.item', { hasText: 'Pharmacy' })).toContainText('Wellbeing');
+    await go(page, 'Add');
+    await expect(button(page, 'Fun')).toBeVisible();
+    await expect(button(page, 'Wellbeing')).toHaveCount(0);
+  });
+
+  test('a name already in use is refused', async ({ page }) => {
+    await go(page, 'Home');
+    await button(page, 'Settings').click();
+    await button(page, 'Health').click();
+    await page.getByLabel('Name').fill('fun');
+    await button(page, 'Save changes').click();
+    await expect(page.getByText('That name is already used')).toBeVisible();
+  });
+});
+
+test.describe('in Spanish', () => {
+  test.use({ locale: 'es-EC' });
+
+  test('the app starts in the language of the phone', async ({ page }) => {
+    await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+    await expect(button(page, 'Escribe un monto')).toBeVisible();
+    await go(page, 'Recurrentes');
+    await expect(button(page, /^Gimnasio/)).toContainText('Siguiente el 12 nov');
+  });
+
+  test('switching to English keeps names the user wrote', async ({ page }) => {
+    await button(page, 'Nueva categoría').click();
+    await page.getByLabel('Nombre de la categoría').fill('Mascotas');
+    await page.keyboard.press('Enter');
+    await go(page, 'Inicio');
+    await button(page, 'Ajustes').click();
+    await button(page, 'English').click();
+    await expect(page.getByRole('heading', { name: 'Spending categories' })).toBeVisible();
+    await expect(button(page, 'Mascotas')).toBeVisible();
+    await expect(button(page, 'Health')).toBeVisible();
   });
 });
 

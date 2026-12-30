@@ -16,5 +16,6 @@ Personal finance app, phase 0. Start with `docs/PRD.md` and `docs/architecture.m
 - Databases are named `mullu-<environment>`: `mullu-dev`, `mullu-test` (automated tests only, wiped freely), `mullu-staging` (droplet), later `mullu-prod`. The hyphen needs double quotes in SQL.
 - Run `pnpm check` before finishing a change. Unit tests sit beside the code; `tests/integration` uses `mullu-test`; `tests/e2e` drives the screens (`docs/testing.md`).
 - Never commit real financial data, or copy real names, merchants, account names or amounts from an export into docs, tests or fixtures.
-- User-facing text goes through i18n (Spanish and English).
+- User-facing text goes through i18n (English and Spanish), always both. Code returns error codes, not sentences. Names the user wrote are never translated.
+- Setup happens where it is needed: a category or a recurring payment can be created without leaving the entry screen.
 - When a change contradicts an ADR, write a new ADR rather than editing the accepted one.

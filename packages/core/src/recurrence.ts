@@ -87,7 +87,26 @@ export interface EditResult {
   clearedSeqs: number[];
 }
 
-export class RecurrenceError extends Error {}
+export type RecurrenceErrorCode =
+  | 'bad-count'
+  | 'already-recorded'
+  | 'skipped'
+  | 'not-stopped'
+  | 'still-active'
+  | 'bad-amount'
+  | 'repeat-scope'
+  | 'no-payment'
+  | 'date-too-early'
+  | 'bad-repeat';
+
+/** The interface shows its own text for `code`, in the user's language. The message is for logs. */
+export class RecurrenceError extends Error {
+  readonly code: RecurrenceErrorCode;
+  constructor(code: RecurrenceErrorCode, message: string) {
+    super(message);
+    this.code = code;
+  }
+}
 
 export function createRule(
   input: {
@@ -102,7 +121,7 @@ export function createRule(
   const every = input.every ?? 1;
   checkRepeat({ unit: input.unit, every });
   if (input.count !== undefined && (!Number.isInteger(input.count) || input.count < 1)) {
-    throw new RecurrenceError('The number of payments must be at least 1');
+    throw new RecurrenceError('bad-count', 'The number of payments must be at least 1');
   }
   return {
     id: input.id,
@@ -165,9 +184,10 @@ export function occurrenceAt(rule: Rule, seq: number): TimelineEntry {
 /** Links an occurrence to the transaction that records it. */
 export function markPosted(rule: Rule, seq: number, transactionId: string): Rule {
   const entry = occurrenceAt(rule, seq);
-  if (entry.status === 'posted') throw new RecurrenceError('This payment is already recorded');
+  if (entry.status === 'posted')
+    throw new RecurrenceError('already-recorded', 'This payment is already recorded');
   if (entry.status === 'skipped')
-    throw new RecurrenceError('Restore this payment before recording it');
+    throw new RecurrenceError('skipped', 'Restore this payment before recording it');
   return store(rule, { ...base(rule, seq), status: 'posted', transactionId });
 }
 
@@ -208,8 +228,9 @@ export function stop(rule: Rule, fromSeq: number): Rule {
 /** Starts again from an occurrence. The stopped months are not charged. */
 export function resume(rule: Rule, fromSeq: number): Rule {
   const open = rule.pauses.find((p) => p.toSeq === null);
-  if (!open) throw new RecurrenceError('This payment is not stopped');
-  if (fromSeq < open.fromSeq) throw new RecurrenceError('It was still active on that date');
+  if (!open) throw new RecurrenceError('not-stopped', 'This payment is not stopped');
+  if (fromSeq < open.fromSeq)
+    throw new RecurrenceError('still-active', 'It was still active on that date');
   const others = rule.pauses.filter((p) => p !== open);
   return {
     ...rule,
@@ -230,13 +251,16 @@ export function edit(
 ): EditResult {
   checkSeq(rule, seq);
   if (change.amount !== undefined && change.amount <= 0n) {
-    throw new RecurrenceError('The amount must be greater than zero');
+    throw new RecurrenceError('bad-amount', 'The amount must be greater than zero');
   }
   const { dueDate: newDue, repeat, ...terms } = change;
   if (newDue) parts(newDue);
   if (repeat) checkRepeat(repeat);
   if (repeat && scope !== 'future') {
-    throw new RecurrenceError('How often it repeats can only change for this and future payments');
+    throw new RecurrenceError(
+      'repeat-scope',
+      'How often it repeats can only change for this and future payments',
+    );
   }
 
   let next: Rule;
@@ -301,7 +325,7 @@ export function edit(
 
 function versionAt(rule: Rule, seq: number): Version {
   const version = rule.versions.findLast((v) => v.fromSeq <= seq);
-  if (!version) throw new RecurrenceError(`No terms for payment ${seq}`);
+  if (!version) throw new RecurrenceError('no-payment', `No terms for payment ${seq}`);
   return version;
 }
 
@@ -326,19 +350,19 @@ function shift(v: Version, oldDue: LocalDate, newDue: LocalDate): Version {
 function checkOrder(rule: Rule): void {
   for (const v of rule.versions) {
     if (v.fromSeq > 0 && dueDate(rule, v.fromSeq) <= dueDate(rule, v.fromSeq - 1)) {
-      throw new RecurrenceError('That date is on or before the previous payment');
+      throw new RecurrenceError('date-too-early', 'That date is on or before the previous payment');
     }
   }
 }
 
 function checkRepeat({ every }: { unit: Unit; every: number }): void {
   if (!Number.isInteger(every) || every < 1)
-    throw new RecurrenceError('It must repeat every 1 or more');
+    throw new RecurrenceError('bad-repeat', 'It must repeat every 1 or more');
 }
 
 function checkSeq(rule: Rule, seq: number): void {
   if (!Number.isInteger(seq) || seq < 0 || (rule.count !== undefined && seq >= rule.count)) {
-    throw new RecurrenceError(`There is no payment ${seq}`);
+    throw new RecurrenceError('no-payment', `There is no payment ${seq}`);
   }
 }
 

@@ -18,11 +18,14 @@ Phases are ordered by dependency. Each one ends with something usable and a clea
 - [x] Every balance compared with the old app by the owner: all match
 - [x] Prototype and brand approved by the owner
 - [x] Unit, integration and end-to-end tests ([testing](testing.md))
+- [x] Prototype of setup: recurring payments, categories, subcategories, English and Spanish
+- [ ] Setup tried on a phone by the owner
 - [ ] Repository on GitHub with CI running
 
 ## Phase 1: Daily use
 
 - [Test deployment](deployment.md) on the shared droplet, with a tested backup restore
+- English and Spanish from the first screen; categories and subcategories
 - Sign-in, accounts, quick entry, transfers with fees, credit cards, cash
 - Recurring rules with safe edits, skip and restore, monthly budgets, reports, search, export
 - Installed on the phone as a web app at first, then as a native iOS build
