@@ -1,16 +1,23 @@
-import { newId, parseMinor } from '@mullu/core';
-import type { Account, AccountChange, AccountKind } from '@mullu/schemas';
+import { formatMinor, newId, parseMinor } from '@mullu/core';
+import type { Account, AccountChange, AccountKind, BalanceChange } from '@mullu/schemas';
 import { accountColors, accountIcons, accountKinds, isDebt } from '@mullu/schemas';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useBook } from '../lib/book';
 import { canPickPicture, pickPicture } from '../lib/picture';
-import { useText } from '../lib/text';
+import { money, useText } from '../lib/text';
 import type { Look } from './badge';
 import { Badge, badgeColors, drawnLook, lookOf } from './badge';
 import { Button, Chip, Field, Sheet, Text, Wrap } from './kit';
 import { useColors } from './theme';
+
+/** An overdrawn account can be negative. What is owed is always typed as a plain amount. */
+function readBalance(text: string, debt: boolean): bigint | undefined {
+  const negative = !debt && text.trim().startsWith('-');
+  const typed = parseMinor(negative ? text.trim().slice(1) : text);
+  return negative && typed !== undefined ? -typed : typed;
+}
 
 export function NewAccountSheet({ onClose }: { onClose: (added: boolean) => void }) {
   const { t } = useText();
@@ -20,10 +27,7 @@ export function NewAccountSheet({ onClose }: { onClose: (added: boolean) => void
   const [kind, setKind] = useState<AccountKind>('bank');
   const [balance, setBalance] = useState('');
   const debt = isDebt(kind);
-  // An overdrawn account can be negative. What is owed is always typed as a plain amount.
-  const negative = !debt && balance.trim().startsWith('-');
-  const typed = parseMinor(balance.trim().replace(/^-/, debt ? '-' : '') || '0');
-  const cents = typed === undefined ? undefined : negative ? -typed : typed;
+  const cents = readBalance(balance || '0', debt);
 
   const save = async () => {
     if (cents === undefined || !name.trim()) return;
@@ -47,6 +51,78 @@ export function NewAccountSheet({ onClose }: { onClose: (added: boolean) => void
         {t('save')}
       </Button>
       <Button kind="second" onPress={() => onClose(false)}>
+        {t('cancel')}
+      </Button>
+    </Sheet>
+  );
+}
+
+/** The user types what the bank says, and never has to work out the difference. */
+export function CorrectBalanceSheet({
+  account,
+  onClose,
+}: {
+  account: Account;
+  onClose: () => void;
+}) {
+  const { t } = useText();
+  const { change, saving } = useBook();
+  const [id] = useState(newId);
+  const [text, setText] = useState('');
+  const [record, setRecord] = useState(true);
+  const debt = isDebt(account.kind);
+  const cents = readBalance(text, debt);
+  const now = debt ? -BigInt(account.balance) : BigInt(account.balance);
+  const same = cents === undefined || cents === now;
+
+  const send = (body: BalanceChange, undo?: () => void) =>
+    change('POST', `/accounts/${account.id}/balance`, body, {
+      message: t('accounts.corrected'),
+      undo,
+    });
+  const save = async () => {
+    if (same || saving) return;
+    const undo = () =>
+      void (record
+        ? change('POST', `/records/${id}/delete`)
+        : send({ id: newId(), balance: String(now), record: false }));
+    if (await send({ id, balance: String(cents), record }, undo)) onClose();
+  };
+  return (
+    <Sheet title={t('accounts.correct')} detail={account.name} onClose={onClose}>
+      <Field
+        label={t(debt ? 'accounts.realOwed' : 'accounts.realBalance')}
+        autoFocus
+        value={text}
+        onChangeText={setText}
+        inputMode="decimal"
+        placeholder={formatMinor(now)}
+        onSubmitEditing={() => void save()}
+      />
+      {!same && (
+        <Text look="quiet">
+          {t(
+            'accounts.difference',
+            `${cents > now ? '+' : ''}${money(cents - now, account.currency)}`,
+          )}
+        </Text>
+      )}
+      <View style={{ gap: 6 }}>
+        <Text look="small">{t('accounts.how')}</Text>
+        <Wrap label={t('accounts.how')}>
+          <Chip on={record} onPress={() => setRecord(true)}>
+            {t('accounts.withRecord')}
+          </Chip>
+          <Chip on={!record} onPress={() => setRecord(false)}>
+            {t('accounts.noRecord')}
+          </Chip>
+        </Wrap>
+        <Text look="small">{t(record ? 'accounts.withRecordHint' : 'accounts.noRecordHint')}</Text>
+      </View>
+      <Button onPress={() => void save()} disabled={saving || same}>
+        {t('save')}
+      </Button>
+      <Button kind="second" onPress={onClose}>
         {t('cancel')}
       </Button>
     </Sheet>

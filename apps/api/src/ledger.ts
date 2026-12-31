@@ -1,9 +1,10 @@
 import type { Posting } from '@mullu/core';
 import { adjustment, expense, income, LedgerError, localDate, transfer } from '@mullu/core';
 import type { Tx } from '@mullu/db';
-import { schema } from '@mullu/db';
+import { accountBalances, schema } from '@mullu/db';
 import type {
   accountChange,
+  balanceChange,
   categoryChange,
   newAccount,
   newCategory,
@@ -142,9 +143,7 @@ export async function setDeleted(tx: Tx, id: string, deleted: boolean) {
   const changed = await tx
     .update(transaction)
     .set({ status: deleted ? 'void' : 'posted', updatedAt: new Date() })
-    .where(
-      and(eq(transaction.id, id), inArray(transaction.type, ['expense', 'income', 'transfer'])),
-    )
+    .where(and(eq(transaction.id, id), ne(transaction.type, 'opening')))
     .returning({ id: transaction.id });
   if (!changed.length) throw new AppError('not-found');
 }
@@ -230,29 +229,81 @@ export async function addAccount(tx: Tx, workspaceId: string, input: z.output<ty
   await tx.insert(account).values({ ...row, workspaceId, kind: input.kind, currency });
   if (input.balance === 0n) return;
 
-  const opening = { systemKey: 'opening', currency };
-  await tx
-    .insert(account)
-    .values({
-      ...opening,
-      workspaceId,
-      class: 'equity',
-      kind: 'system',
-      name: 'Opening balances',
-    })
-    .onConflictDoNothing();
-  const [equity] = await tx
-    .select()
-    .from(account)
-    .where(and(eq(account.systemKey, 'opening'), eq(account.currency, currency)));
-  const find = await load(tx, [input.id, equity!.id]);
+  const equity = await systemAccount(tx, workspaceId, 'opening', currency);
   await save(
     tx,
     workspaceId,
     { id: crypto.randomUUID(), type: 'opening', localDate: await today(tx), description: '' },
-    adjustment(input.id, equity!.id, debt ? -input.balance : input.balance),
-    find,
+    adjustment(input.id, equity, debt ? -input.balance : input.balance),
+    await load(tx, [input.id, equity]),
   );
+}
+
+const systemNames = { opening: 'Opening balances', adjustment: 'Balance adjustments' };
+/** The other side of money that is neither income nor spending. Created when first needed. */
+async function systemAccount(
+  tx: Tx,
+  workspaceId: string,
+  systemKey: keyof typeof systemNames,
+  currency: string,
+): Promise<string> {
+  await tx
+    .insert(account)
+    .values({
+      workspaceId,
+      systemKey,
+      currency,
+      class: 'equity',
+      kind: 'system',
+      name: systemNames[systemKey],
+    })
+    .onConflictDoNothing();
+  const [found] = await tx
+    .select({ id: account.id })
+    .from(account)
+    .where(and(eq(account.systemKey, systemKey), eq(account.currency, currency)));
+  return found!.id;
+}
+
+/** Makes the balance match the bank. The difference is never income or spending. */
+export async function correctBalance(
+  tx: Tx,
+  workspaceId: string,
+  accountId: string,
+  input: z.output<typeof balanceChange>,
+) {
+  // Two corrections at once would both add the same difference.
+  await tx.select().from(account).where(eq(account.id, accountId)).for('update');
+  const saved = await moneyAccount(tx, accountId);
+  // The answer to an earlier try was lost. Records added since then must stay counted.
+  const [repeated] = await tx
+    .select({ id: transaction.id })
+    .from(transaction)
+    .where(eq(transaction.id, input.id));
+  if (repeated) return;
+  const balance = (await accountBalances(tx)).find((row) => row.id === accountId)!.balance;
+  const real = saved.class === 'liability' ? -input.balance : input.balance;
+  if (real === balance) return;
+
+  const type = input.record ? 'adjustment' : 'opening';
+  const equity = await systemAccount(tx, workspaceId, type, saved.currency);
+  const [first] = await tx
+    .select({ date: transaction.localDate })
+    .from(transaction)
+    .innerJoin(posting, eq(posting.transactionId, transaction.id))
+    .where(and(eq(posting.accountId, accountId), eq(transaction.type, 'opening')))
+    .orderBy(transaction.localDate)
+    .limit(1);
+  const localDate = (!input.record && first?.date) || (await today(tx));
+  // A new line even for the starting balance, so the ledger remembers what it was.
+  const saveOk = await save(
+    tx,
+    workspaceId,
+    { id: input.id, type, localDate, description: '' },
+    adjustment(accountId, equity, real - balance),
+    await load(tx, [accountId, equity]),
+  );
+  if (!saveOk) throw new AppError('already-used');
 }
 
 export async function changeAccount(tx: Tx, id: string, change: z.output<typeof accountChange>) {

@@ -7,16 +7,31 @@ import { translate } from '@mullu/i18n';
 /** Category and its subcategories. The app shows these in the user's language. */
 const starters = {
   expense: [
-    ['food', 'groceries', 'restaurants', 'coffee'],
-    ['transport', 'fuel', 'taxi', 'bus'],
-    ['home', 'rent', 'phone', 'utilities'],
-    ['health'],
-    ['fun'],
-    ['shopping'],
-    ['fees'],
+    ['food', 'groceries', 'breakfast', 'lunch', 'dinner', 'snacks', 'drinks'],
+    ['home', 'rent', 'electricity', 'water', 'gas', 'internet', 'phone'],
+    [
+      'transport',
+      'fuel',
+      'parking',
+      'tolls',
+      'taxi',
+      'maintenance',
+      'registration',
+      'carInsurance',
+    ],
+    ['health', 'healthInsurance', 'medicine', 'doctor', 'dentist'],
+    ['personal', 'gym', 'classes', 'hair', 'skin'],
+    ['fun', 'goingOut', 'cinema', 'games', 'concerts'],
+    ['subscriptions'],
+    ['shopping', 'clothes', 'electronics', 'homeGoods'],
+    ['projects', 'servers', 'software'],
+    ['giving', 'gifts', 'donations'],
+    ['education'],
+    ['bank', 'fees', 'digitalTax', 'cardInsurance', 'taxes'],
+    ['cash'],
     ['other'],
   ],
-  income: [['salary'], ['freelance'], ['interest'], ['otherIncome']],
+  income: [['salary'], ['freelance'], ['bonus'], ['interest'], ['paidBack'], ['otherIncome']],
 } as const;
 
 export interface NewWorkspace {

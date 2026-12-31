@@ -8,6 +8,7 @@
     "@mullu/core": "workspace:*",
     "@mullu/db": "workspace:*",
     "@mullu/i18n": "workspace:*",
+    "@mullu/importer": "workspace:*",
     "@mullu/schemas": "workspace:*",
     "better-auth": "^1.7.32",
     "drizzle-orm": "^0.45.4",

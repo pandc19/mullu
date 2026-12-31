@@ -216,6 +216,9 @@ importers:
       '@mullu/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
+      '@mullu/importer':
+        specifier: workspace:*
+        version: link:../../packages/importer
       '@mullu/schemas':
         specifier: workspace:*
         version: link:../../packages/schemas

@@ -3,6 +3,7 @@ import { languageNames } from '@mullu/i18n';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
+import { Platform } from 'react-native';
 import { signOut } from '../../lib/api';
 import { useBook } from '../../lib/book';
 import { useText } from '../../lib/text';
@@ -10,7 +11,7 @@ import { Button, Chip, Heading, Page, Row, Sheet, Text, Wrap } from '../../ui/ki
 
 /** A short menu. Each line opens one thing. */
 export default function Settings() {
-  const { t, choice, choose } = useText();
+  const { t, language, choice, choose } = useText();
   const { book } = useBook();
   const router = useRouter();
   const client = useQueryClient();
@@ -42,6 +43,12 @@ export default function Settings() {
         end={<Text look="quiet">{count('income')}</Text>}
         onPress={() => router.navigate('/settings/income')}
       />
+      {Platform.OS === 'web' && (
+        <Row
+          title={t('settings.export')}
+          onPress={() => window.location.assign(`/api/export?language=${language}`)}
+        />
+      )}
       <Text look="small" style={{ marginTop: 32, marginBottom: 10 }}>
         {t('settings.signedInAs', book.user.email)}
       </Text>
