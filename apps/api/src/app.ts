@@ -193,6 +193,10 @@ export function createApp({ db, auth, appUrl, webDir, log = console.error }: App
     const input = await body(c, justChange);
     return change(c, (tx, ws) => rules.resumeRule(tx, ws, paramId(c), input.change));
   });
+  app.post('/api/rules/:id/delete', async (c) => {
+    const input = await body(c, justChange);
+    return change(c, (tx, ws) => rules.deleteRule(tx, ws, paramId(c), input.change));
+  });
   app.post('/api/rules/:id/undo', async (c) => {
     const input = await body(c, justChange);
     return change(c, (tx, ws) => rules.undoChange(tx, ws, paramId(c), input.change));

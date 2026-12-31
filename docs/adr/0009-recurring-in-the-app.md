@@ -13,6 +13,7 @@ Status: Accepted | Date: 2026-12-31
 3. **A transfer keeps the account that receives in `rule_version.category_id`.** In the ledger, a category and an account are both the other side of the record, so the type follows from its class. A repeating transfer has no fee yet.
 4. **Undo takes back only the last change.** The rule keeps a copy of how it was before that change. If something else changed since, Undo is refused instead of guessing.
 5. **Every change carries an ID made by the app.** Sending the same change again has no further effect.
+6. **Deleting a series lets go of its records.** They become ordinary records, which is safe because each one has its own name, category and amount. A month skipped earlier moves to the trash. The rule is archived so Undo can join them again, unless one of those records changed in the meantime. ADR-0007's "delete the rule and its history" is not built.
 
 ## Alternatives
 

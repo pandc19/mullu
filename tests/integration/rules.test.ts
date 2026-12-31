@@ -256,6 +256,60 @@ describe('stopping', () => {
   });
 });
 
+describe('editing the whole series', () => {
+  it('gives it another date and amount from the next payment on', async () => {
+    const { id } = await internet({ ago: 2 });
+    await payAll(id);
+    const before = shape(await detail(id));
+    const change = newId();
+    const body = { change, amount: '3500', date: '2027-04-20' };
+    const saved = await me.book('PATCH', `/rules/${id}`, body);
+    expect(balance(saved, card)).toBe('-9000');
+    expect(shape(await detail(id)).map(([, date, , amount]) => [date, amount])).toEqual([
+      ['2027-01-15', '3000'],
+      ['2027-02-15', '3000'],
+      ['2027-03-15', '3000'],
+      ['2027-04-20', '3500'],
+      ['2027-05-20', '3500'],
+      ['2027-06-20', '3500'],
+    ]);
+    const early = { change: newId(), date: '2027-03-15' };
+    expect(await me.code('PATCH', `/rules/${id}`, early)).toBe('date-too-early');
+    await act(id, 'undo', {}, change);
+    expect(shape(await detail(id))).toEqual(before);
+  });
+});
+
+describe('deleting the whole series', () => {
+  it('leaves its records as ordinary ones, and Undo joins them again', async () => {
+    const { id, record } = await internet({ ago: 2, auto: true });
+    await payAll(id);
+    await act(id, 'payments/1/skip');
+    const before = shape(await detail(id));
+    const change = newId();
+    const deleted = await act(id, 'delete', {}, change);
+    expect([deleted.rules, deleted.upcoming]).toEqual([[], []]);
+    expect(balance(deleted, card)).toBe('-6000');
+    expect(deleted.recent).toHaveLength(2);
+    expect(deleted.recent.every((r) => r.name === 'Internet' && r.ruleId === null)).toBe(true);
+    // The month that was deleted before can still be restored, now from the trash.
+    expect(deleted.trash).toHaveLength(1);
+    expect(await me.code('GET', `/rules/${id}`)).toBe('not-found');
+    expect((await act(id, 'delete', {}, change)).rules).toEqual([]);
+
+    const back = await act(id, 'undo', {}, change);
+    expect(back.trash).toEqual([]);
+    expect(shape(await detail(id))).toEqual(before);
+
+    // An ordinary record can be deleted, and start a new series. Then there is no way back.
+    const again = newId();
+    await act(id, 'delete', {}, again);
+    const body = { id: newId(), change: newId(), repeat: 'month:1', auto: false, name: 'Internet' };
+    await me.book('POST', `/records/${record.id}/repeat`, body);
+    expect(await me.code('POST', `/rules/${id}/undo`, { change: again })).toBe('undo-late');
+  });
+});
+
 describe('payments that record themselves', () => {
   /** Moves the series back in time, as if the app had not been opened since. */
   const openedLater = (id: string, days: number) =>
@@ -312,7 +366,7 @@ it('nobody else can see or change them', async () => {
   const { id } = await internet();
   const other = await api.person(`Payer${++people}`);
   expect(await other.code('GET', `/rules/${id}`)).toBe('not-found');
-  for (const path of ['stop', 'resume', 'undo', 'payments/0/skip'])
+  for (const path of ['stop', 'resume', 'delete', 'undo', 'payments/0/skip'])
     expect(await other.code('POST', `/rules/${id}/${path}`, { change: newId() })).toBe('not-found');
   expect((await other.book()).rules).toEqual([]);
 });

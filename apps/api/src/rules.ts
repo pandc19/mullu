@@ -354,10 +354,52 @@ async function changeRule(
   });
 }
 
+/**
+ * Deletes a series for good. Its records stay as ordinary ones, because each has its own name,
+ * category and amount. Undo needs the row, so it is archived and lets go of its records.
+ */
+export async function deleteRule(tx: Tx, workspaceId: string, id: string, change: string) {
+  const [row] = await tx.select().from(recurringRule).where(eq(recurringRule.id, id)).for('update');
+  if (row?.archivedAt && fromJson(row.undo)?.change === change) return;
+  const { rows } = await lockRule(tx, id);
+  await writeRows(
+    tx,
+    workspaceId,
+    id,
+    { ...rows, occurrences: [] },
+    { change, before: rows, created: [], transactions: [] },
+  );
+  await tx.update(recurringRule).set({ archivedAt: new Date() }).where(eq(recurringRule.id, id));
+}
+
+/** The records of a deleted series are ordinary: they may have been deleted or repeated since. */
+async function assertUntouched(tx: Tx, rows: Rows) {
+  const links = rows.occurrences.flatMap(({ transactionId, status }) =>
+    transactionId ? [{ transactionId, status: status === 'posted' ? 'posted' : 'void' }] : [],
+  );
+  if (!links.length) return;
+  const ids = links.map((l) => l.transactionId);
+  const now = await tx
+    .select({ id: transaction.id, status: transaction.status, linked: occurrence.id })
+    .from(transaction)
+    .leftJoin(occurrence, eq(occurrence.transactionId, transaction.id))
+    .where(inArray(transaction.id, ids));
+  for (const { transactionId, status } of links) {
+    const found = now.find((r) => r.id === transactionId);
+    if (found?.status !== status || found.linked) throw new AppError('undo-late');
+  }
+}
+
 /** Takes back the last change of a series, and only that one. */
 export async function undoChange(tx: Tx, workspaceId: string, id: string, change: string) {
-  const { undo } = await lockRule(tx, id);
+  const [row] = await tx.select().from(recurringRule).where(eq(recurringRule.id, id)).for('update');
+  if (!row) throw new AppError('not-found');
+  const undo = fromJson(row.undo);
   if (undo?.change !== change) throw new AppError('undo-late');
+  if (row.archivedAt && undo.before) {
+    await assertUntouched(tx, undo.before);
+    await tx.update(recurringRule).set({ archivedAt: null }).where(eq(recurringRule.id, id));
+  }
   if (undo.before) await writeRows(tx, workspaceId, id, undo.before);
   else {
     await tx.delete(occurrence).where(eq(occurrence.ruleId, id));
@@ -485,7 +527,7 @@ async function insertRule(
   });
 }
 
-/** The name, how often, and whether it records itself. The past keeps its name. */
+/** What a series is from its next payment on. The past keeps its name, amount and date. */
 export function updateRule(
   tx: Tx,
   workspaceId: string,
@@ -496,14 +538,17 @@ export function updateRule(
     let { rule, autoFrom } = draft;
     if (input.name !== undefined) rule = { ...rule, name: input.name };
     if (input.auto !== undefined) autoFrom = input.auto ? (autoFrom ?? date) : null;
-    if (input.repeat !== undefined) {
-      const last = rule.versions.at(-1)!;
-      const { unit, every } = unitOf(input.repeat);
-      if (unit !== last.unit || every !== last.every) {
-        const from = nextPending(rule, date);
-        if (!from) throw new AppError('invalid');
-        rule = edit(rule, from.seq, 'future', { repeat: { unit, every } }).rule;
-      }
+    const last = rule.versions.at(-1)!;
+    const repeat = input.repeat && unitOf(input.repeat);
+    const changes = {
+      ...(repeat && (repeat.unit !== last.unit || repeat.every !== last.every) ? { repeat } : {}),
+      ...(input.amount === undefined ? {} : { amount: input.amount }),
+      ...(input.date === undefined ? {} : { dueDate: input.date }),
+    };
+    if (Object.keys(changes).length) {
+      const from = nextPending(rule, date);
+      if (!from || (input.date && input.date > addMonths(date, 24))) throw new AppError('invalid');
+      rule = edit(rule, from.seq, 'future', changes).rule;
     }
     return { rule, autoFrom };
   });
@@ -667,8 +712,9 @@ export async function recordDue(tx: Tx, workspaceId: string) {
 
 // ---------------------------------------------------------------------------
 
+// The first payment can be two years away.
 const nextPending = (rule: Rule, date: string) =>
-  timeline(rule, addMonths(date, 13)).find((e) => e.status === 'pending');
+  timeline(rule, addMonths(date, 25)).find((e) => e.status === 'pending');
 
 const byDate = (a: { date: string }, b: { date: string }) => a.date.localeCompare(b.date);
 

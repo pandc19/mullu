@@ -504,7 +504,12 @@ test('a month is deleted and comes back, and a new price leaves the past alone',
   await expect(button(page, /Upcoming/).last()).toContainText('$20.00');
 
   await button(page, 'Edit').click();
-  await button(page, 'Stop this payment').click();
+  await page.getByLabel('Next amount').fill('22');
+  await exact(page, 'Save').click();
+  await expect(button(page, /Upcoming/).last()).toContainText('$22.00');
+  await expect(paid).toContainText('$20.00');
+  await button(page, 'Edit').click();
+  await exact(page, 'Stop').click();
   await expect(button(page, /Upcoming/)).toHaveCount(0);
   await expect(paid).toContainText('$20.00');
   await go(page, 'Home');
@@ -513,6 +518,15 @@ test('a month is deleted and comes back, and a new price leaves the past alone',
   await button(page, /^Gym/).click();
   await button(page, 'Start again').click();
   await expect(button(page, /Upcoming/)).toHaveCount(3);
+
+  // Deleted for good: what was paid is an ordinary record again.
+  await button(page, 'Edit').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+  await expect(page.getByRole('status')).toContainText('Deleted. Its past records stay');
+  await expect(button(page, /^Gym/)).toHaveCount(0);
+  await go(page, 'Home');
+  await button(page, /^Gym/).click();
+  await expect(page.getByText('Does it repeat?')).toBeVisible();
 });
 
 test('a transfer that starts later is recorded early', async ({ page, email }) => {

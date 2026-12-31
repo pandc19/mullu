@@ -38,6 +38,9 @@ export const ruleChange = z.object({
   name: name.optional(),
   repeat: repeat.optional(),
   auto: z.boolean().optional(),
+  // From the next payment on.
+  amount: positiveCents.optional(),
+  date: day.optional(),
 });
 export const justChange = z.object({ change });
 export const skipPayment = z.object({

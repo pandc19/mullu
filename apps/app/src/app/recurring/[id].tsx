@@ -1,10 +1,12 @@
+import { formatMinor, parseMinor } from '@mullu/core';
 import type { Payment, RuleDetail } from '@mullu/schemas';
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useBook } from '../../lib/book';
 import { useRule, useRuleChange } from '../../lib/rules';
 import { useText } from '../../lib/text';
+import { DateSheet } from '../../ui/date-sheet';
 import { Button, Field, Heading, Page, Row, Sheet, Text } from '../../ui/kit';
 import { PaymentAmount, PaymentSheet } from '../../ui/payment';
 import { AutoChips, RepeatChips } from '../../ui/repeat';
@@ -111,17 +113,32 @@ export default function RecurringPayment() {
   );
 }
 
+/** What it is from the next payment on. What was paid never changes here. */
 function EditRuleSheet({ rule, onClose }: { rule: RuleDetail; onClose: () => void }) {
-  const { t } = useText();
+  const { t, day } = useText();
   const { book, saving } = useBook();
+  const router = useRouter();
   const send = useRuleChange();
+  const next = rule.next;
+  const typedNow = next ? formatMinor(BigInt(next.amount)).replaceAll(',', '') : '';
   const [name, setName] = useState(rule.name);
+  const [amount, setAmount] = useState(typedNow);
+  const [date, setDate] = useState(next?.date ?? book.today);
   const [repeat, setRepeat] = useState(rule.repeat);
   const [auto, setAuto] = useState(rule.auto);
-  const clears = rule.payments.some((p) => p.status === 'skipped' && p.date > book.today);
+  const [picking, setPicking] = useState(false);
+  const cents = parseMinor(amount);
+  const valid = name.trim() && (!next || (cents && cents > 0n));
+  const later =
+    next && (repeat !== rule.repeat || date !== next.date || String(cents) !== next.amount);
+  const clears =
+    repeat !== rule.repeat &&
+    rule.payments.some((p) => p.status === 'skipped' && p.date > book.today);
   const save = async () => {
     const body = {
       name: name.trim(),
+      ...(next && cents && String(cents) !== next.amount ? { amount: String(cents) } : {}),
+      ...(next && date !== next.date ? { date } : {}),
       ...(repeat === rule.repeat ? {} : { repeat }),
       ...(auto === rule.auto ? {} : { auto }),
     };
@@ -130,13 +147,48 @@ function EditRuleSheet({ rule, onClose }: { rule: RuleDetail; onClose: () => voi
   const stop = async () => {
     if (await send(rule.id, 'POST', `/rules/${rule.id}/stop`, {}, t('rules.stopped'))) onClose();
   };
+  const remove = async () => {
+    if (await send(rule.id, 'POST', `/rules/${rule.id}/delete`, {}, t('rules.deleted')))
+      router.replace('/recurring');
+  };
+
+  if (picking) {
+    return (
+      <DateSheet
+        value={date}
+        today={book.today}
+        anyDay
+        onPick={(picked) => {
+          setDate(picked);
+          setPicking(false);
+        }}
+        onClose={() => setPicking(false)}
+      />
+    );
+  }
   return (
     <Sheet title={t('rules.edit')} onClose={onClose}>
       <Field label={t('name')} value={name} onChangeText={setName} />
+      {next && (
+        <>
+          <Field
+            label={t('rules.nextAmount')}
+            value={amount}
+            onChangeText={setAmount}
+            inputMode="decimal"
+            selectTextOnFocus
+          />
+          <Row
+            title={t('rules.nextDate')}
+            end={<Text look="quiet">{day(date, book.today)}</Text>}
+            onPress={() => setPicking(true)}
+          />
+        </>
+      )}
       {!rule.stopped && (
         <>
           <RepeatChips value={repeat} onPick={(picked) => picked && setRepeat(picked)} />
-          {repeat !== rule.repeat && (
+          {later && (
             <Text look="small">
               {t('rules.repeatHint')}
               {clears ? ` ${t('rules.repeatClears')}` : ''}
@@ -145,17 +197,22 @@ function EditRuleSheet({ rule, onClose }: { rule: RuleDetail; onClose: () => voi
           <AutoChips auto={auto} onPick={setAuto} />
         </>
       )}
-      <Button onPress={() => void save()} disabled={saving || !name.trim()}>
+      <Button onPress={() => void save()} disabled={saving || !valid}>
         {t('save')}
       </Button>
-      {!rule.stopped && (
-        <View style={{ gap: 6 }}>
-          <Button kind="second" onPress={() => void stop()} disabled={saving}>
-            {t('rules.stop')}
+      <View style={{ gap: 6 }}>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          {!rule.stopped && (
+            <Button kind="second" style={{ flex: 1 }} onPress={() => void stop()} disabled={saving}>
+              {t('rules.stop')}
+            </Button>
+          )}
+          <Button kind="second" style={{ flex: 1 }} onPress={() => void remove()} disabled={saving}>
+            {t('delete')}
           </Button>
-          <Text look="small">{t('rules.stopHint')}</Text>
         </View>
-      )}
+        <Text look="small">{t(rule.stopped ? 'rules.deleteHint' : 'rules.stopHint')}</Text>
+      </View>
       <Button kind="second" onPress={onClose}>
         {t('cancel')}
       </Button>
