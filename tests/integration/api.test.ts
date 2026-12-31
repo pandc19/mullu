@@ -63,6 +63,25 @@ describe('organizing', () => {
     expect(await me.code('PATCH', `/accounts/${card}`, { kind: 'cash' })).toBe('invalid');
   });
 
+  it('keeps investments out of the total until the user says otherwise', async () => {
+    const { book } = await withAccounts();
+    expect(book).toMatchObject({ total: '8000', notInTotal: null });
+    const fund = { id: newId(), name: 'Fund', kind: 'investment', balance: '5000' };
+    const added = await me.book('POST', '/accounts', fund);
+    expect(added).toMatchObject({ total: '8000', notInTotal: '5000' });
+    expect(added.groups.investments).toBe('5000');
+    const counted = await me.book('PATCH', `/accounts/${fund.id}`, { inTotal: true });
+    expect(counted).toMatchObject({ total: '13000', notInTotal: null });
+  });
+
+  it('has at most one default account, and hiding it takes the mark away', async () => {
+    const { bank, card } = await withAccounts();
+    const usual = (some: Book) => some.accounts.filter((a) => a.isDefault).map((a) => a.id);
+    expect(usual(await me.book('PATCH', `/accounts/${bank}`, { isDefault: true }))).toEqual([bank]);
+    expect(usual(await me.book('PATCH', `/accounts/${card}`, { isDefault: true }))).toEqual([card]);
+    expect(usual(await me.book('PATCH', `/accounts/${card}`, { hidden: true }))).toEqual([]);
+  });
+
   it('lists the records of one month only', async () => {
     const { book, lunch } = await withAccounts();
     const now = book.today.slice(0, 7);

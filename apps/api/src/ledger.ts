@@ -330,10 +330,15 @@ export async function changeAccount(tx: Tx, id: string, change: z.output<typeof 
   if (change.kind && isDebt(change.kind) !== (saved.class === 'liability')) {
     throw new AppError('invalid');
   }
+  if (change.isDefault) {
+    await tx.update(account).set({ isDefault: false }).where(eq(account.isDefault, true));
+  }
   await tx
     .update(account)
     .set({
       name: change.name ?? saved.name,
+      isDefault: change.hidden ? false : (change.isDefault ?? saved.isDefault),
+      inTotal: change.inTotal ?? saved.inTotal,
       kind: change.kind ?? saved.kind,
       icon: change.icon ?? saved.icon,
       color: change.color ?? saved.color,
