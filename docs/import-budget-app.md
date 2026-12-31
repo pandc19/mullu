@@ -61,7 +61,10 @@ For comparing with an earlier year when the budget was started by hand. `pnpm im
    | Answer | Meaning |
    |---|---|
    | `By name` | Run step 1 again: the category gets a row for each record name. Answers are kept |
-   | `Leave out` | Not imported, such as money invested, which was not spent |
+   | `New: Shopping > Courier` | Creates the category if it does not exist |
+   | `Account: Fund` | Not spending: a transfer to that investment account, or from it when the old record was income. The account is created if it does not exist |
+   | `Closed` | For an old account no longer used. It is created hidden, with nothing in it |
+   | `Leave out` | Not imported |
    | `No account` | For an old account that is not in the app. Its records count in the month, and its name is kept as a note |
 
 3. Add `--email <who signs in>` to try it on the database in `DATABASE_URL`. It shows the totals and saves nothing.
@@ -70,11 +73,13 @@ For comparing with an earlier year when the budget was started by hand. `pnpm im
 How it behaves:
 
 - **No balance changes.** The balances typed in the app already include that year. Each account's starting balance is lowered or raised by exactly what the records add. If any balance would differ, nothing is saved.
+- An investment the import creates starts with what was put in minus what came back, and never below zero. Correct its balance in the app afterwards.
+- A record with a tag and a note is named after both, as in `Delivery (Pizza place)`.
 - Income, spending, transfers and fees are imported. Opening balances, corrections and recurring series are not: old subscription charges arrive as separate records.
 - A transfer needs both accounts. Otherwise it is left out.
 - A second run adds only new records. To change where something goes, take the import out and repeat.
 - It warns about records already in the app with the same day, kind and amount.
-- `--remove --commit` with the email, and no file, takes it all out again.
+- `--remove --commit` with the email, and no file, takes it all out again, with the accounts and categories it created unless they are in use.
 - An imported record is like any other: deleting it in the app changes that account's balance.
 
 For staging, see [Deployment](deployment.md#running-a-command-on-staging-data).

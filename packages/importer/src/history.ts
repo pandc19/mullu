@@ -4,7 +4,8 @@ import type { Tx } from '@mullu/db';
 import { accountBalances, schema } from '@mullu/db';
 import { languageNames, isTextKey, translate } from '@mullu/i18n';
 import type { Language } from '@mullu/i18n';
-import { and, eq, inArray, ne } from 'drizzle-orm';
+import { and, eq, inArray, ne, notExists, or } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import type { Plan } from './budget-app.ts';
 import type { Row } from './workbook.ts';
 
@@ -21,6 +22,12 @@ export const LEAVE_OUT = 'Leave out';
 export const BY_NAME = 'By name';
 /** The answer for an old account that is not in the budget. */
 export const NO_ACCOUNT = 'No account';
+/** The answer for an old account that is no longer used. It is created hidden, with nothing in it. */
+export const CLOSED = 'Closed';
+/** "Account: Fund" turns a category into transfers with that investment, created if needed. */
+const TO_ACCOUNT = /^account:\s*(.+)$/i;
+/** "New: Shopping > Courier" creates the category if needed. */
+const NEW = /^new:\s*(.+)$/i;
 
 export interface HistoryLine {
   externalId: string;
@@ -74,8 +81,7 @@ export function historyLines(plan: Plan, year: string): HistoryLine[] {
               externalId: `${t.externalIds[0]!}:${i}`,
               type: category.class,
               category: parent ? `${parent.name} > ${category.name}` : category.name,
-              // Without a name of its own, a record shows its new category.
-              name: t.description === category.name ? '' : t.description,
+              name: nameOf(t, category.name),
               account: (sent ?? held[0])?.account.name ?? '',
               toAccount: '',
               amount: category.class === 'income' ? -amount : amount,
@@ -84,6 +90,13 @@ export function historyLines(plan: Plan, year: string): HistoryLine[] {
         }),
       ];
     });
+}
+
+/** The tag and the note, when both say something. Empty shows the new category instead. */
+function nameOf(t: Plan['transactions'][number], category: string): string {
+  const [tag] = t.tags;
+  if (tag && t.note && tag.toLowerCase() !== t.note.toLowerCase()) return `${tag} (${t.note})`;
+  return t.description === category ? '' : t.description;
 }
 
 export interface ReviewRow {
@@ -168,7 +181,8 @@ function answerFor(line: HistoryLine, answers: Map<string, string>): string | un
   return answers.get(key({ type, category, name: name || '(no name)' }));
 }
 
-type Category = typeof schema.account.$inferSelect;
+type NewRow = typeof schema.account.$inferInsert & { id: string };
+type Category = Pick<NewRow, 'id' | 'name' | 'class' | 'parentId' | 'starterKey'>;
 /** Finds a category by its name in any language: "Food > Groceries" or just "Groceries". */
 function finder(categories: Category[]) {
   const names = (c: Category) => {
@@ -199,6 +213,8 @@ function finder(categories: Category[]) {
 }
 
 export interface HistoryResult {
+  /** Accounts and categories that did not exist. */
+  created: string[];
   added: number;
   known: number;
   leftOut: number;
@@ -223,24 +239,59 @@ export async function saveHistory(
   if (workspace?.baseCurrency !== plan.baseCurrency)
     throw new Error(`The budget does not use ${plan.baseCurrency}`);
 
-  const find = finder(
-    await tx
-      .select()
-      .from(s.account)
-      .where(inArray(s.account.class, ['expense', 'income'])),
-  );
+  const categories = await tx
+    .select()
+    .from(s.account)
+    .where(inArray(s.account.class, ['expense', 'income']));
+  const created: NewRow[] = [];
+  const create = (row: Pick<NewRow, 'name' | 'class' | 'kind'> & Partial<NewRow>) => {
+    const full = { id: randomUUID(), workspaceId, currency: plan.baseCurrency, ...row };
+    created.push(full);
+    return full;
+  };
+  /** The category an answer means, created if it says so. */
+  const categoryOf = (type: 'expense' | 'income', answer: string): string | undefined => {
+    const path = NEW.exec(answer)?.[1];
+    if (!path) return finder(categories)(type, answer);
+    const known = finder([...categories, ...created])(type, path);
+    if (known) return known;
+    const [name, parent] = path
+      .split('>')
+      .map((n) => n.trim())
+      .reverse();
+    const parentId = parent ? finder(categories)(type, parent) : null;
+    if (!name || parentId === undefined) return undefined;
+    return create({ name, class: type, kind: 'category', parentId }).id;
+  };
   const missing = new Set<string>();
   const holders = await tx
     .select()
     .from(s.account)
     .where(inArray(s.account.class, ['asset', 'liability']));
+  const named = (name: string) =>
+    [...holders, ...created.filter((a) => a.class === 'asset' || a.class === 'liability')].filter(
+      (a) => a.name.toLowerCase() === name.toLowerCase(),
+    );
   /** The account of this budget. Null when the user said it has none. */
   const accountOf = (old: string): string | null => {
-    const answer = answers.get(key({ type: 'account', category: old })) ?? old;
-    if (!old || answer.toLowerCase() === NO_ACCOUNT.toLowerCase()) return null;
-    const found = holders.filter((a) => a.name.toLowerCase() === answer.toLowerCase());
+    const given = answers.get(key({ type: 'account', category: old })) ?? old;
+    if (!old || given.toLowerCase() === NO_ACCOUNT.toLowerCase()) return null;
+    const closed = given.toLowerCase() === CLOSED.toLowerCase();
+    const answer = closed ? old : given;
+    const found = named(answer);
+    if (closed && !found.length) {
+      const debt = plan.accounts.find((a) => a.name === old)?.class === 'liability';
+      return create({
+        name: old,
+        class: debt ? 'liability' : 'asset',
+        kind: debt ? 'card' : 'bank',
+        archivedAt: new Date(),
+      }).id;
+    }
     if (found.length !== 1)
-      missing.add(`account: ${old} -> ${answer}. Write its name in Mullu, or "${NO_ACCOUNT}"`);
+      missing.add(
+        `account: ${old} -> ${answer}. Write its name in Mullu, "${CLOSED}" or "${NO_ACCOUNT}"`,
+      );
     return found[0]?.id ?? null;
   };
   let leftOut = 0;
@@ -260,7 +311,29 @@ export async function saveHistory(
       leftOut++;
       return [];
     }
-    const otherId = answer && find(line.type, answer);
+    const investment = TO_ACCOUNT.exec(answer ?? '')?.[1]?.trim();
+    if (investment) {
+      const [known, ...more] = named(investment);
+      if (more.length) missing.add(`account: ${investment} is there more than once`);
+      const fund = (known ?? create({ name: investment, class: 'asset', kind: 'investment' })).id;
+      if (!accountId || accountId === fund) {
+        leftOut++;
+        return [];
+      }
+      // Money put in goes to the investment. Income, or money returned, comes from it.
+      const out = (line.type === 'expense') === line.amount > 0n;
+      return [
+        {
+          ...line,
+          type: 'transfer' as const,
+          answer: '',
+          amount: line.amount < 0n ? -line.amount : line.amount,
+          accountId: out ? accountId : fund,
+          otherId: out ? fund : accountId,
+        },
+      ];
+    }
+    const otherId = answer && categoryOf(line.type, answer);
     if (!otherId) {
       missing.add(
         answer
@@ -305,8 +378,10 @@ export async function saveHistory(
     .map((r) => `${r.date} ${formatMinor(r.amount < 0n ? -r.amount : r.amount)} ${r.name}`.trim());
 
   if (fresh.length) {
-    const before = await accountBalances(tx);
     const currency = plan.baseCurrency;
+    if (created.length) await tx.insert(s.account).values(created);
+    const before = await accountBalances(tx);
+    const funds = new Set(created.filter((a) => a.kind === 'investment').map((a) => a.id));
     const none = await systemAccount(tx, workspaceId, 'no-account', 'No account', currency);
     const opening = await systemAccount(tx, workspaceId, 'opening', 'Opening balances', currency);
     const batchId = randomUUID();
@@ -317,6 +392,18 @@ export async function saveHistory(
       exportId: plan.exportId,
       summary: { transactions: fresh.length },
     });
+    if (created.length)
+      await tx.insert(s.importItem).values(
+        created.map((a) => ({
+          workspaceId,
+          source: HISTORY,
+          externalId: `account:${a.id}`,
+          batchId,
+          entity: 'account',
+          entityId: a.id,
+          contentHash: a.name,
+        })),
+      );
     for (let i = 0; i < fresh.length; i += 1000) {
       const some = fresh.slice(i, i + 1000);
       await tx.insert(s.transaction).values(
@@ -361,7 +448,8 @@ export async function saveHistory(
     const now = new Map((await accountBalances(tx)).map((b) => [b.id, b.balance]));
     for (const { id: accountId, balance } of before) {
       const added = now.get(accountId)! - balance;
-      if (added === 0n) continue;
+      // A new investment holds what was put in, but never less than nothing.
+      if (added === 0n || (funds.has(accountId) && added > 0n)) continue;
       const id = randomUUID();
       const line = { workspaceId, transactionId: id, currency };
       await tx.insert(s.transaction).values({
@@ -387,10 +475,12 @@ export async function saveHistory(
         contentHash: String(added),
       });
     }
-    if (changedBalances(before, await accountBalances(tx)).length)
+    const kept = before.filter((b) => !funds.has(b.id));
+    if (changedBalances(kept, await accountBalances(tx)).length)
       throw new Error('A balance changed. Nothing was saved');
   }
   return {
+    created: fresh.length ? created.map((a) => a.name) : [],
     added: fresh.length,
     known: chosen.length - fresh.length,
     leftOut,
@@ -434,7 +524,7 @@ async function systemAccount(
 type Balances = Awaited<ReturnType<typeof accountBalances>>;
 const changedBalances = (before: Balances, after: Balances): string[] => {
   const now = new Map(after.map((b) => [b.id, b.balance]));
-  return before.filter((b) => now.get(b.id) !== b.balance).map((b) => b.name);
+  return before.filter((b) => now.has(b.id) && now.get(b.id) !== b.balance).map((b) => b.name);
 };
 
 /**
@@ -445,7 +535,9 @@ export async function removeHistory(tx: Tx): Promise<{ removed: number; changed:
   const s = schema;
   const before = await accountBalances(tx);
   const items = await tx.select().from(s.importItem).where(eq(s.importItem.source, HISTORY));
-  const ids = items.map((item) => item.entityId);
+  const idsOf = (entity: string) =>
+    items.filter((item) => item.entity === entity).map((item) => item.entityId);
+  const ids = idsOf('transaction');
   const linked = await tx.select({ id: s.occurrence.transactionId }).from(s.occurrence);
   if (linked.some((o) => o.id && ids.includes(o.id)))
     throw new Error('An imported record belongs to a recurring payment. Delete that payment first');
@@ -455,6 +547,27 @@ export async function removeHistory(tx: Tx): Promise<{ removed: number; changed:
     const some = ids.slice(i, i + 1000);
     await tx.delete(s.posting).where(inArray(s.posting.transactionId, some));
     await tx.delete(s.transaction).where(inArray(s.transaction.id, some));
+  }
+  // What it created goes too, unless it is in use by now.
+  const made = idsOf('account');
+  if (made.length) {
+    const { account: a, accountImage, budget, posting, ruleVersion } = s;
+    const child = alias(a, 'child');
+    await tx.delete(accountImage).where(inArray(accountImage.accountId, made));
+    await tx.delete(a).where(
+      and(
+        inArray(a.id, made),
+        notExists(tx.select().from(posting).where(eq(posting.accountId, a.id))),
+        notExists(tx.select().from(budget).where(eq(budget.categoryId, a.id))),
+        notExists(tx.select().from(child).where(eq(child.parentId, a.id))),
+        notExists(
+          tx
+            .select()
+            .from(ruleVersion)
+            .where(or(eq(ruleVersion.accountId, a.id), eq(ruleVersion.categoryId, a.id))),
+        ),
+      ),
+    );
   }
   return {
     removed: ids.length,

@@ -90,7 +90,8 @@ it('joins the accounts with the same name and leaves every balance as it was', a
   const bank = book.accounts.find((a) => a.name === 'bank')!;
   const january = await month('2026-01', bank.id);
   expect(january.records).toMatchObject([{ type: 'income', change: '200000' }]);
-  const dinner = (await month('2026-01')).records.find((r) => r.name === 'Pizza place');
+  // The tag and the note.
+  const dinner = (await month('2026-01')).records.find((r) => r.name === 'Delivery (Pizza place)');
   expect(book.categories.find((c) => c.id === dinner?.categoryId)?.starterKey).toBe('dinner');
 });
 
@@ -110,6 +111,46 @@ it('works for an old account that is no longer used', async () => {
   const book = await me.book();
   expect(balances(book)).toEqual(balances(start));
   expect((await month('2026-02')).records.some((r) => r.type === 'transfer')).toBe(false);
+});
+
+it('creates closed accounts, investments and categories when told to, and takes them out', async () => {
+  me = await api.person(`Historian${++people}`);
+  for (const [name, kind] of [
+    ['bank', 'bank'],
+    ['Card', 'card'],
+  ])
+    start = await me.book('POST', '/accounts', { id: newId(), name, kind, balance: '5000' });
+  const given = answers({
+    savings: 'Closed',
+    food: 'Account: Shares',
+    salary: 'Account: Fund',
+    'Food > Dinner': 'New: Food > Suppers',
+  });
+  const done = await save(given);
+  expect(done.created.toSorted()).toEqual(['Fund', 'Savings', 'Shares', 'Suppers']);
+
+  const book = await me.book();
+  const account = (name: string) => book.accounts.find((a) => a.name === name)!;
+  expect(balances(book).slice(0, 2)).toEqual(balances(start));
+  expect(account('Savings')).toMatchObject({ hidden: true, balance: '0' });
+  // It holds what was put in. What only came back can't leave it below nothing.
+  expect(account('Shares').kind).toBe('investment');
+  const put = lines.filter((l) => l.category.toLowerCase() === 'food');
+  expect(put.length).toBeGreaterThan(0);
+  expect(account('Shares').balance).toBe(String(put.reduce((sum, l) => sum + l.amount, 0n)));
+  expect(account('Fund').balance).toBe('0');
+  const january = await month('2026-01');
+  expect(january.income).toBe('0');
+  const food = book.categories.find((c) => c.starterKey === 'food')!;
+  const suppers = book.categories.find((c) => c.name === 'Suppers')!;
+  expect(suppers.parentId).toBe(food.id);
+  expect(january.records.some((r) => r.categoryId === suppers.id)).toBe(true);
+
+  expect(await save(given)).toMatchObject({ added: 0, created: [] });
+  await inWorkspace(connection.db, start.workspace.id, removeHistory);
+  const after = await me.book();
+  expect(balances(after)).toEqual(balances(start));
+  expect(after.categories.some((c) => c.name === 'Suppers')).toBe(false);
 });
 
 it('stops when an answer is missing or unknown, and warns about what was typed twice', async () => {

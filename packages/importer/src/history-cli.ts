@@ -103,8 +103,9 @@ async function main() {
         `  ${type.padEnd(8)} ${category.padEnd(38)} ${String(records).padStart(5)} ${formatMinor(total).padStart(12)}`,
       );
     console.log(
-      `\n${done.added} records to add, ${done.known} already there, ${done.leftOut} left out. ${done.transfers} are transfers. No balance changes`,
+      `\n${done.added} records to add, ${done.known} already there, ${done.leftOut} left out. ${done.transfers} are transfers. No balance you have changes`,
     );
+    if (done.created.length) console.log(`New: ${done.created.join(', ')}`);
     if (done.repeated.length)
       console.log(
         `\nAlready in Mullu, so they would count twice:\n  ${done.repeated.join('\n  ')}`,
