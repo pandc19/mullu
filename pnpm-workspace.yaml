@@ -6,3 +6,11 @@ packages:
 # esbuild works without its install script.
 allowBuilds:
   esbuild: false
+
+overrides:
+  # drizzle-kit still brings an old esbuild through a retired loader (GHSA-67mh-4wv8-2f99).
+  '@esbuild-kit/core-utils>esbuild': ^0.25.0
+  # Must match the React Native version Expo asks for.
+  '@react-native/metro-config': 0.88.2
+  # The icon library asks for a CSS parser with known flaws (GHSA-42h4-gpjh-8xhf). We don't use it.
+  'react-native-svg>css-select': ^7.0.0

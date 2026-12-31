@@ -100,6 +100,8 @@ export const account = pgTable(
     currency: text('currency').notNull(),
     /** Marks accounts the app itself relies on, such as opening balances. */
     systemKey: text('system_key'),
+    /** Set on starter categories until the user renames them, so they follow the language. */
+    starterKey: text('starter_key'),
     archivedAt: at('archived_at'),
     createdAt: createdAt(),
   },

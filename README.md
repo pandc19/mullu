@@ -2,7 +2,7 @@
 
 A personal finance app: accounts, income and expenses, transfers, credit cards, recurring payments, budgets, and an AI analyst that explains where money goes and proposes what to cut.
 
-**Status:** phase 0. The ledger, database, importer and a clickable prototype exist. There is no app to use yet.
+**Status:** phase 1 has started. You can sign in, add income, expenses and transfers, and set up accounts and categories, in English and Spanish. Recurring payments exist in the ledger and the prototype, not yet in the app.
 
 It starts as a single-user tool that replaces the iPhone app "Budget". It is designed so it can later be sold as a SaaS.
 
@@ -14,7 +14,7 @@ It starts as a single-user tool that replaces the iPhone app "Budget". It is des
 | [Roadmap](docs/roadmap.md) | In what order, and how we know each phase is done |
 | [Architecture](docs/architecture.md) | Stack, components, security, AI design |
 | [Data model](docs/data-model.md) | Ledger tables, rules, worked examples |
-| [Deployment](docs/deployment.md) | How staging will run on the shared droplet |
+| [Deployment](docs/deployment.md) | How staging runs on the shared droplet |
 | [Testing](docs/testing.md) | The three test suites and how to run them |
 | [CI](docs/ci.md) | What runs on each pull request, and what we left out |
 | [Brand](docs/brand.md) | Logo, colours, type and voice |
@@ -32,14 +32,25 @@ Needs Node 24 (`.nvmrc`), pnpm 12 and a PostgreSQL 18 container named `postgres1
 
 ```sh
 pnpm install
-pnpm db:setup                  # creates mullu-dev and mullu-test
-cp .env.example .env
+pnpm db:setup                  # creates mullu-dev, mullu-test and mullu-e2e
+cp .env.example .env           # then fill in BETTER_AUTH_SECRET
 pnpm db:migrate
 pnpm --filter @mullu/e2e-tests exec playwright install chromium   # once
 pnpm check                     # lint, format, types and every test
 pnpm import:budget data/Budget.xlsx            # dry run, saves nothing
 pnpm import:budget data/Budget.xlsx --commit   # saves to mullu-dev
 ```
+
+To use the app:
+
+```sh
+pnpm owner:create                    # your sign-in, with a new budget
+pnpm owner:create --workspace <id>   # or with one the importer filled; it prints the ID
+pnpm dev                             # http://localhost:8081
+./scripts/check-image.sh             # builds the Docker image and checks that it starts
+```
+
+`pnpm dev` applies pending migrations to `mullu-dev`.
 
 `design/prototype/index.html` is a clickable prototype that runs the real recurring logic. Edit `src.html` and rebuild it with `pnpm prototype`.
 

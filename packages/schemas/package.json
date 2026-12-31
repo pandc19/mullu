@@ -1,0 +1,14 @@
+{
+  "name": "@mullu/schemas",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./requests": "./src/requests.ts"
+  },
+  "dependencies": {
+    "@mullu/core": "workspace:*",
+    "zod": "^4.6.7"
+  }
+}

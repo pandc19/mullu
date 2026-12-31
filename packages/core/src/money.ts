@@ -21,3 +21,10 @@ export const sum = (amounts: Iterable<Minor>): Minor => {
   for (const amount of amounts) total += amount;
   return total;
 };
+
+/** Reads what a person types: "6.5", "1250" or "6,50". Undefined when it is not an amount. */
+export function parseMinor(text: string): Minor | undefined {
+  const match = /^(\d{1,12})(?:[.,](\d{0,2}))?$/.exec(text.trim());
+  if (!match) return undefined;
+  return BigInt(match[1]!) * 100n + BigInt((match[2] ?? '').padEnd(2, '0'));
+}

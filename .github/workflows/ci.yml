@@ -79,7 +79,16 @@ jobs:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ['5432:5432']
+        options: >-
+          --name postgres18
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 10
     steps:
       - uses: actions/checkout@v7
       - run: corepack enable
@@ -89,9 +98,12 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @mullu/e2e-tests exec playwright install --with-deps chromium
+      - run: pnpm db:setup
       - run: pnpm test:e2e
       - name: The committed prototype is up to date
         run: git diff --exit-code design/prototype/index.html
+      - name: The image builds, starts and passes its health check
+        run: ./scripts/check-image.sh
       - if: failure()
         uses: actions/upload-artifact@v7
         with:

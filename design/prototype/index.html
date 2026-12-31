@@ -94,7 +94,9 @@ var MulluCore = (() => {
     markPosted: () => markPosted,
     minorFromNumber: () => minorFromNumber,
     monthsBetween: () => monthsBetween,
+    newId: () => newId,
     occurrenceAt: () => occurrenceAt,
+    parseMinor: () => parseMinor,
     parts: () => parts,
     restore: () => restore,
     resume: () => resume,
@@ -150,6 +152,16 @@ var MulluCore = (() => {
     }).format(instant);
   }
 
+  // packages/core/src/ids.ts
+  function newId(now = Date.now()) {
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    for (let i = 0; i < 6; i++) bytes[i] = Math.floor(now / 2 ** (8 * (5 - i))) % 256;
+    bytes[6] = bytes[6] & 15 | 112;
+    bytes[8] = bytes[8] & 63 | 128;
+    const hex = [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+    return hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
+  }
+
   // packages/core/src/money.ts
   function minorFromNumber(value) {
     if (!Number.isFinite(value)) throw new Error(`Not an amount: ${value}`);
@@ -168,6 +180,11 @@ var MulluCore = (() => {
     for (const amount of amounts) total += amount;
     return total;
   };
+  function parseMinor(text) {
+    const match = /^(\d{1,12})(?:[.,](\d{0,2}))?$/.exec(text.trim());
+    if (!match) return void 0;
+    return BigInt(match[1]) * 100n + BigInt((match[2] ?? "").padEnd(2, "0"));
+  }
 
   // packages/core/src/ledger.ts
   var LedgerError = class extends Error {
@@ -612,7 +629,9 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(
 document.addEventListener('submit',ev=>{ev.preventDefault();const f=ev.target.dataset,n=own($('new').value);if(!n){adding.err='Write a name';draw();return focus('#new')}const b=book();
  if(f.form==='acc'){if(S.acc.some(a=>nm(a).toLowerCase()===n.toLowerCase())){Object.assign(adding,{err:'That name is already used',v:n});draw();return focus('#new')}S.acc=[...S.acc,n]}
  else{const type=f.form.split(':')[1]||(sheet?cat(f.up).type:S.entry.type),id=addCat(n,type,f.up);if(S.view==='add'&&!sheet)S.entry.cat=id}
- adding=null;say(t('{0} added',n),b);draw()});
+ adding=null;
+ // In the entry screen the new name appears chosen, and a message would cover Save.
+ if(S.view==='add'&&!sheet){clearTimeout(timer);toast=null}else say(t('{0} added',n),b);draw()});
 document.addEventListener('input',ev=>{const f=ev.target.dataset.f;if(f){S.entry[f]=ev.target.value;keep()}else if(ev.target.id==='new'&&adding)adding.v=ev.target.value;else if(ev.target.id==='cn')sheet.n=ev.target.value});
 document.addEventListener('change',ev=>{if(ev.target.dataset.f&&ev.target.id!=='note'){if(ev.target.id==='rep')S.entry.pad=false;draw()}});
 document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&(sheet||adding)){if(adding)adding=null;else sheet=null;draw()}else if(S.view==='add'&&!sheet&&!/INPUT|SELECT/.test(ev.target.tagName)&&/^[\d.]$|^Backspace$/.test(ev.key)){act.key(ev.key==='Backspace'?'del':ev.key);draw()}});

@@ -7,6 +7,9 @@
     "test:e2e": "playwright test"
   },
   "devDependencies": {
-    "@playwright/test": "1.66.0"
+    "@playwright/test": "1.66.0",
+    "@mullu/api": "workspace:*",
+    "@mullu/core": "workspace:*",
+    "@mullu/db": "workspace:*"
   }
 }

@@ -4,7 +4,7 @@
 |---|---|---|
 | `pnpm test` | Unit tests, next to the code as `*.test.ts` | Nothing |
 | `pnpm test:integration` | `tests/integration`, against real PostgreSQL with row-level security on | `postgres18`, `pnpm db:setup` |
-| `pnpm test:e2e` | `tests/e2e`, Playwright in Chromium | The browser, installed once |
+| `pnpm test:e2e` | Builds the app, then `tests/e2e`, Playwright in Chromium | `postgres18`, `pnpm db:setup`, the browser installed once |
 | `pnpm check` | Lint, format, types and the three suites, in parallel | All of the above |
 
 Install the browser with `pnpm --filter @mullu/e2e-tests exec playwright install chromium`.
@@ -16,15 +16,18 @@ Money, ledger, recurrence and import rules. No database, no network, and dates a
 ## Integration
 
 - They run as `mullu_app`, the role the app uses, so row-level security applies.
-- Each file rebuilds `mullu-test` from the migrations. The helper refuses any database whose name doesn't end in `-test`, so `mullu-dev` is safe.
+- Each file rebuilds `mullu-test` from the migrations. The helper refuses any database whose name doesn't end in `-test` or `-e2e`, so `mullu-dev` is safe.
 - Files run one at a time because they share that database.
 - One test reads the catalog and fails if any table lacks forced row-level security. New tables are covered without editing it.
 
 ## End to end
 
-They open the app as a phone would, and find things by the text or label a person uses. Until the app exists they run against `design/prototype/`, which uses the real `packages/core`, on a fixed date.
+They open the app as a phone would, and find things by the text or label a person uses.
 
-In Phase 1 they move to the built app with its own database, `mullu-e2e`, and cover sign-in too.
+- `app.spec.ts` drives the built app, served as in the Docker image, on `mullu-e2e`. That database is emptied at the start. Each test creates its own person, so tests run in parallel.
+- `prototype.spec.ts` drives `design/prototype/` on a fixed date. Its recurring screens are not in the app yet; its tests go when they are.
+- A click may take five seconds at most. Messages stay for seven, so one that covers a button fails the test.
+- Any error in the browser's console fails the test, blocked scripts included.
 
 ## Fixtures
 

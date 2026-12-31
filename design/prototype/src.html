@@ -210,7 +210,9 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(
 document.addEventListener('submit',ev=>{ev.preventDefault();const f=ev.target.dataset,n=own($('new').value);if(!n){adding.err='Write a name';draw();return focus('#new')}const b=book();
  if(f.form==='acc'){if(S.acc.some(a=>nm(a).toLowerCase()===n.toLowerCase())){Object.assign(adding,{err:'That name is already used',v:n});draw();return focus('#new')}S.acc=[...S.acc,n]}
  else{const type=f.form.split(':')[1]||(sheet?cat(f.up).type:S.entry.type),id=addCat(n,type,f.up);if(S.view==='add'&&!sheet)S.entry.cat=id}
- adding=null;say(t('{0} added',n),b);draw()});
+ adding=null;
+ // In the entry screen the new name appears chosen, and a message would cover Save.
+ if(S.view==='add'&&!sheet){clearTimeout(timer);toast=null}else say(t('{0} added',n),b);draw()});
 document.addEventListener('input',ev=>{const f=ev.target.dataset.f;if(f){S.entry[f]=ev.target.value;keep()}else if(ev.target.id==='new'&&adding)adding.v=ev.target.value;else if(ev.target.id==='cn')sheet.n=ev.target.value});
 document.addEventListener('change',ev=>{if(ev.target.dataset.f&&ev.target.id!=='note'){if(ev.target.id==='rep')S.entry.pad=false;draw()}});
 document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&(sheet||adding)){if(adding)adding=null;else sheet=null;draw()}else if(S.view==='add'&&!sheet&&!/INPUT|SELECT/.test(ev.target.tagName)&&/^[\d.]$|^Backspace$/.test(ev.key)){act.key(ev.key==='Backspace'?'del':ev.key);draw()}});
