@@ -39,6 +39,7 @@ Phases are ordered by dependency. Each one ends with something usable and a clea
 - [x] Docker image, built and started in CI
 - [ ] Test deployment, with a tested backup restore
 - [x] Accounts in sections, settings as a menu, and every record month by month
+- [x] Each account opens with its records, and has an icon or the user's own picture (adding a picture needs the web app until the iOS build has its own picker)
 - [ ] Recurring payments in the app
 - [ ] Editing a record
 - [ ] Monthly budgets, and reports with charts

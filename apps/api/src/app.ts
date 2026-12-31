@@ -4,10 +4,10 @@ import type { Book, ErrorCode } from '@mullu/schemas';
 import {
   accountChange,
   categoryChange,
-  month,
   newAccount,
   newCategory,
   newRecord,
+  recordsQuery,
 } from '@mullu/schemas/requests';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { sql } from 'drizzle-orm';
@@ -114,9 +114,19 @@ export function createApp({ db, auth, appUrl, webDir, log = console.error }: App
 
   app.get('/api/book', (c) => change(c, () => Promise.resolve()));
   app.get('/api/records', async (c) => {
-    const which = month.safeParse(c.req.query('month'));
-    if (!which.success) throw new AppError('invalid');
-    return c.json(await inWorkspace(db, c.get('workspaceId'), (tx) => readMonth(tx, which.data)));
+    const query = recordsQuery.safeParse(c.req.query());
+    if (!query.success) throw new AppError('invalid');
+    const { month, account } = query.data;
+    return c.json(
+      await inWorkspace(db, c.get('workspaceId'), (tx) => readMonth(tx, month, account)),
+    );
+  });
+  app.get('/api/images/:id', async (c) => {
+    const id = paramId(c);
+    const data = await inWorkspace(db, c.get('workspaceId'), (tx) => ledger.readImage(tx, id));
+    // Its ID changes with the picture. Private: only this person's browser may keep it.
+    c.header('Cache-Control', 'private, max-age=31536000, immutable');
+    return c.body(new Uint8Array(data), 200, { 'Content-Type': 'image/jpeg' });
   });
   app.post('/api/records', async (c) => {
     const input = await body(c, newRecord);

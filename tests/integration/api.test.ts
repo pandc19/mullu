@@ -86,6 +86,48 @@ describe('organizing', () => {
   });
 });
 
+describe('the records of one account', () => {
+  it('include transfers, seen from that account, and what a fee added', async () => {
+    const { book, lunch, bank, card } = await withAccounts();
+    await me.book('POST', '/records', lunch({ name: 'Lunch' }));
+    await me.book('POST', '/records', lunch({ name: 'On the card', accountId: card }));
+    await me.book('POST', '/records', {
+      id: newId(),
+      type: 'transfer',
+      amount: '2000',
+      date: book.today,
+      name: 'Payment',
+      accountId: bank,
+      toAccountId: card,
+      fee: { amount: '40', categoryId: starter(book, 'fees').id },
+    });
+    const of = async (account: string) => {
+      const path = `/records?month=${book.today.slice(0, 7)}&account=${account}`;
+      return (await (await me.call('GET', path)).json()) as MonthRecords;
+    };
+    const fromBank = await of(bank);
+    expect(fromBank).toMatchObject({ spending: '2690', income: '0' });
+    expect(fromBank.records.map((r) => [r.name, r.change])).toEqual([
+      ['Payment', '-2040'],
+      ['Lunch', '-650'],
+    ]);
+    const fromCard = await of(card);
+    expect(fromCard).toMatchObject({ spending: '650', income: '2000' });
+    expect(fromCard.records.map((r) => [r.name, r.change])).toEqual([
+      ['Payment', '2000'],
+      ['On the card', '-650'],
+    ]);
+
+    const other = await api.person(`Person${++people}`);
+    const month = `month=${book.today.slice(0, 7)}`;
+    expect(await other.code('GET', `/records?${month}&account=${bank}`)).toBe('not-found');
+    expect(await me.code('GET', `/records?${month}&account=x`)).toBe('invalid');
+    expect(await me.code('GET', `/records?${month}&account=${starter(book, 'food').id}`)).toBe(
+      'invalid',
+    );
+  });
+});
+
 describe('signing in', () => {
   it('needs a session for everything but health', async () => {
     expect((await api.send('GET', '/api/health')).status).toBe(200);
@@ -276,6 +318,39 @@ describe('two people', () => {
       }),
     ).toBe('already-used');
     expect(balances(await me.book())).toEqual({ Bank: '9350', Card: '-2000' });
+  });
+
+  it('an account can have a picture that only its workspace can see', async () => {
+    const { bank } = await withAccounts();
+    const jpeg = Buffer.concat([Buffer.from('ffd8ff', 'hex'), Buffer.alloc(200)]);
+    const imageOf = (book: Book) => accountNamed(book, 'Bank').image;
+    const send = (data: Buffer | string) =>
+      me.book('PATCH', `/accounts/${bank}`, { image: Buffer.from(data).toString('base64') });
+    const first = imageOf(await send(jpeg))!;
+    const answer = await me.call('GET', `/images/${first}`);
+    expect(answer.headers.get('content-type')).toBe('image/jpeg');
+    expect(answer.headers.get('cache-control')).toContain('private');
+    expect(Buffer.from(await answer.arrayBuffer())).toEqual(jpeg);
+
+    const other = await api.person(`Person${++people}`);
+    expect(await other.code('GET', `/images/${first}`)).toBe('not-found');
+    expect((await api.send('GET', `/api/images/${first}`)).status).toBe(401);
+
+    // A new picture replaces the old one and has its own address.
+    const second = imageOf(await send(jpeg));
+    expect(second).not.toBe(first);
+    expect(await me.code('GET', `/images/${first}`)).toBe('not-found');
+
+    const refused = (data: Buffer | string) =>
+      me.code('PATCH', `/accounts/${bank}`, { image: Buffer.from(data).toString('base64') });
+    expect(await refused('<svg onload="alert(1)"/>')).toBe('invalid');
+    expect(await refused(Buffer.concat([jpeg, Buffer.alloc(40_960)]))).toBe('invalid');
+    expect(imageOf(await me.book())).toBe(second);
+
+    const look = { icon: 'house', color: 'blue', image: null };
+    const plain = await me.book('PATCH', `/accounts/${bank}`, look);
+    expect(accountNamed(plain, 'Bank')).toMatchObject(look);
+    expect(await me.code('PATCH', `/accounts/${bank}`, { icon: 'nope' })).toBe('invalid');
   });
 
   it('membership is visible to its owner only', async () => {

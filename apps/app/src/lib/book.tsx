@@ -29,10 +29,11 @@ interface BookValue {
 const Context = createContext<BookValue | null>(null);
 
 /** The records of one month. A change marks every month as out of date. */
-export const useMonth = (month: string) =>
+export const useMonth = (month: string, account?: string) =>
   useQuery({
-    queryKey: ['records', month],
-    queryFn: () => call<MonthRecords>('GET', `/records?month=${month}`),
+    queryKey: ['records', month, account],
+    queryFn: () =>
+      call<MonthRecords>('GET', `/records?month=${month}${account ? `&account=${account}` : ''}`),
   });
 
 export const useBookQuery = () =>

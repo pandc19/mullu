@@ -1,5 +1,5 @@
 import { newId, parseMinor } from '@mullu/core';
-import type { LedgerRecord, NewRecord } from '@mullu/schemas';
+import type { Account, LedgerRecord, NewRecord } from '@mullu/schemas';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, View } from 'react-native';
@@ -7,6 +7,7 @@ import Svg, { Path } from 'react-native-svg';
 import { useBook } from '../lib/book';
 import { mainCategories, press, usual } from '../lib/entry';
 import { money, useText } from '../lib/text';
+import { Badge, lookOf } from '../ui/badge';
 import { DateSheet } from '../ui/date-sheet';
 import { AddName, Button, Chip, Field, NewChip, Scroller, Sheet, Text } from '../ui/kit';
 import { brand, fonts, useColors, useCompact } from '../ui/theme';
@@ -200,13 +201,21 @@ export default function Add() {
       </Scroller>
     );
 
-  const box = (label: string, value: string, open: 'account' | 'to' | 'date') => (
+  const box = (
+    label: string,
+    value: string,
+    open: 'account' | 'to' | 'date',
+    accountOf?: Account,
+  ) => (
     <Pressable
       role="button"
       aria-label={`${label}: ${value}`}
       onPress={() => setSheet(open)}
       style={{
         flex: 1,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
         backgroundColor: brand.plum,
         borderRadius: 12,
         paddingHorizontal: 12,
@@ -214,12 +223,15 @@ export default function Add() {
         minHeight: 48,
       }}
     >
-      <Text look="small" style={{ color: brand.white, fontSize: 13 }}>
-        {label}
-      </Text>
-      <Text look="bold" numberOfLines={1} style={{ color: brand.white }}>
-        {value}
-      </Text>
+      {accountOf && <Badge look={lookOf(accountOf)} size={28} />}
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text look="small" style={{ color: brand.white, fontSize: 13 }}>
+          {label}
+        </Text>
+        <Text look="bold" numberOfLines={1} style={{ color: brand.white }}>
+          {value}
+        </Text>
+      </View>
     </Pressable>
   );
   const chosenDate = date ?? book.today;
@@ -291,9 +303,15 @@ export default function Add() {
               t(transfer ? 'add.from' : type === 'income' ? 'add.into' : 'add.paidWith'),
               nameOfAccount(accountId),
               'account',
+              accounts.find((a) => a.id === accountId),
             )}
             {transfer
-              ? box(t('add.to'), nameOfAccount(toId), 'to')
+              ? box(
+                  t('add.to'),
+                  nameOfAccount(toId),
+                  'to',
+                  accounts.find((a) => a.id === toId),
+                )
               : box(
                   t('add.date'),
                   chosenDate === book.today ? t('add.today') : day(chosenDate, book.today),
@@ -471,6 +489,7 @@ export default function Add() {
             {accounts.map((a) => (
               <Chip
                 key={a.id}
+                start={<Badge look={lookOf(a)} size={28} />}
                 on={a.id === (sheet === 'to' ? toId : accountId)}
                 onPress={() => {
                   (sheet === 'to' ? setTo : setAccount)(a.id);

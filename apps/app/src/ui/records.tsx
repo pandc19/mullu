@@ -4,6 +4,7 @@ import { useColorScheme, View } from 'react-native';
 import { useBook } from '../lib/book';
 import { money, useText } from '../lib/text';
 import { Button, Row, Sheet, Text } from './kit';
+import { RecordBadge } from './badge';
 import { Bead } from './marks';
 import { brand, useColors } from './theme';
 
@@ -17,7 +18,10 @@ export function useDetail() {
       r.name && r.type !== 'transfer'
         ? category(book.categories.find((x) => x.id === r.categoryId))
         : '',
-      r.toAccountId ? `${account(r.accountId)} → ${account(r.toAccountId)}` : account(r.accountId),
+      r.toAccountId
+        ? `${account(r.accountId)} → ${account(r.toAccountId)}`
+        : // In the list of one account, its name is already the title.
+          r.change === undefined && account(r.accountId),
       withDay ? day(r.date, book.today) : '',
     ]
       .filter(Boolean)
@@ -41,6 +45,15 @@ export function Records({ records, byDay }: { records: LedgerRecord[]; byDay?: b
   const [open, setOpen] = useState<LedgerRecord | null>(null);
   const currency = book.workspace.currency;
 
+  const account = (id: string | null) => book.accounts.find((a) => a.id === id);
+  // In the list of one account, the amount is what changed there, a transfer's fee included.
+  const entered = (r: LedgerRecord) =>
+    r.change === undefined ? r.type === 'income' : BigInt(r.change) > 0n;
+  const shown = (r: LedgerRecord) => {
+    const cents = BigInt(r.change ?? r.amount);
+    return r.change !== undefined && cents < 0n ? -cents : cents;
+  };
+
   const remove = async (id: string) => {
     setOpen(null);
     await change('POST', `/records/${id}/delete`, undefined, {
@@ -62,10 +75,16 @@ export function Records({ records, byDay }: { records: LedgerRecord[]; byDay?: b
             title={recordName(r, book)}
             detail={detail(r, !byDay)}
             recurring={r.recurring}
+            start={
+              // In the list of one account they would all be the same.
+              r.change === undefined && (
+                <RecordBadge from={account(r.accountId)} to={account(r.toAccountId)} />
+              )
+            }
             end={
               <Text look="number" style={r.type === 'income' ? { color: c.income } : undefined}>
-                {r.type === 'income' ? '+' : ''}
-                {money(r.amount, currency)}
+                {entered(r) ? '+' : ''}
+                {money(shown(r), currency)}
               </Text>
             }
             onPress={r.type === 'adjustment' ? undefined : () => setOpen(r)}

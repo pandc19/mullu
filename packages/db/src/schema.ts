@@ -4,6 +4,7 @@ import {
   bigint,
   boolean,
   check,
+  customType,
   date,
   foreignKey,
   index,
@@ -36,6 +37,7 @@ const workspaceId = () =>
     .references((): AnyPgColumn => workspace.id, { onDelete: 'cascade' });
 const at = (name: string) => timestamp(name, { withTimezone: true });
 const createdAt = () => at('created_at').notNull().defaultNow();
+const bytes = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
 const minor = (name: string) => bigint(name, { mode: 'bigint' });
 
 export const accountClass = pgEnum('account_class', [
@@ -102,6 +104,9 @@ export const account = pgTable(
     systemKey: text('system_key'),
     /** Set on starter categories until the user renames them, so they follow the language. */
     starterKey: text('starter_key'),
+    /** Chosen by the user from the app's own sets. Without one, the kind decides. */
+    icon: text('icon'),
+    color: text('color'),
     archivedAt: at('archived_at'),
     createdAt: createdAt(),
   },
@@ -111,6 +116,26 @@ export const account = pgTable(
     unique('account_system_key').on(t.workspaceId, t.systemKey, t.currency),
     foreignKey({ columns: [t.parentId, t.workspaceId], foreignColumns: [t.id, t.workspaceId] }),
     check('account_currency_code', sql`${t.currency} ~ '^[A-Z]{3}$'`),
+  ],
+);
+
+/** A picture for an account, such as a bank's logo. Small JPEGs only, made by the app. */
+export const accountImage = pgTable(
+  'account_image',
+  {
+    /** New for every picture, so an address can be cached for good. */
+    id: id(),
+    workspaceId: workspaceId(),
+    accountId: uuid('account_id').notNull().unique(),
+    data: bytes('data').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.accountId, t.workspaceId],
+      foreignColumns: [account.id, account.workspaceId],
+    }).onDelete('cascade'),
+    check('account_image_size', sql`octet_length(${t.data}) <= 40960`),
   ],
 );
 

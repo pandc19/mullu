@@ -66,7 +66,8 @@ erDiagram
 |---|---|
 | `workspace` | name, base currency, time zone, locale |
 | `member` | workspace, user, role |
-| `account` | class, kind, name, starter key, parent, currency, archived |
+| `account` | class, kind, name, starter key, parent, currency, icon, colour, archived |
+| `account_image` | account, small JPEG (40 KB at most) |
 | `card_terms` | credit limit, statement day, due day |
 | `transaction` | description, local date, timestamp, status (draft, posted, void), merchant, note, source |
 | `posting` | transaction, account, amount in minor units, currency, reconciled |

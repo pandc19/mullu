@@ -18,9 +18,11 @@ export function NavBar() {
   // Screens opened from a tab keep it marked.
   const path = at.startsWith('/settings')
     ? '/settings'
-    : at === '/records' || at === '/trash'
-      ? '/home'
-      : at;
+    : at.startsWith('/accounts')
+      ? '/accounts'
+      : at === '/records' || at === '/trash'
+        ? '/home'
+        : at;
   const router = useRouter();
   return (
     <View

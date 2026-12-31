@@ -26,6 +26,37 @@ export const groupOf = (kind: AccountKind) =>
   (Object.keys(accountGroups) as AccountGroup[]).find((group) =>
     (accountGroups[group] as readonly AccountKind[]).includes(kind),
   )!;
+/** What an account can look like. The app draws each icon. */
+export const accountIcons = [
+  'bank',
+  'card',
+  'cash',
+  'wallet',
+  'safe',
+  'chart',
+  'calendar',
+  'house',
+  'car',
+  'travel',
+  'gift',
+  'heart',
+  'study',
+  'work',
+  'phone',
+  'star',
+] as const;
+export type AccountIcon = (typeof accountIcons)[number];
+export const accountColors = [
+  'coral',
+  'pink',
+  'violet',
+  'blue',
+  'sea',
+  'green',
+  'gold',
+  'grey',
+] as const;
+export type AccountColor = (typeof accountColors)[number];
 /** Accounts where the balance is money the user owes. */
 export const isDebt = (kind: AccountKind) => kind === 'card' || kind === 'loan';
 
@@ -36,6 +67,11 @@ export interface Account {
   currency: string;
   /** Cents. Negative when money is owed. */
   balance: string;
+  /** Null until the user chooses one. */
+  icon: AccountIcon | null;
+  color: AccountColor | null;
+  /** The ID of its picture, which goes before the icon. */
+  image: string | null;
   hidden: boolean;
 }
 
@@ -62,6 +98,8 @@ export interface LedgerRecord {
   toAccountId: string | null;
   categoryId: string | null;
   recurring: boolean;
+  /** Only in the list of one account: cents that entered it, negative when they left. */
+  change?: string;
 }
 
 /** Everything the main screens need, in one request. */
@@ -80,7 +118,10 @@ export interface Book {
   trash: LedgerRecord[];
 }
 
-/** Every record of one month, newest first. */
+/**
+ * Every record of one month, newest first. For a single account, `spending` and `income` are all
+ * the money that left and entered it, transfers included.
+ */
 export interface MonthRecords {
   month: string;
   /** The oldest month with records. */

@@ -75,7 +75,13 @@ export function Button({
 }
 
 /** One choice among several. */
-export function Chip({ on, label, children, onPress }: PressProps & { on: boolean }) {
+export function Chip({
+  on,
+  label,
+  start,
+  children,
+  onPress,
+}: PressProps & { on: boolean; start?: ReactNode }) {
   const c = useColors();
   return (
     <Pressable
@@ -86,9 +92,11 @@ export function Chip({ on, label, children, onPress }: PressProps & { on: boolea
       style={({ pressed }) => [
         s.chip,
         { backgroundColor: on ? c.action : c.fill },
+        start !== undefined && s.withStart,
         pressed && s.pressed,
       ]}
     >
+      {start}
       <Text look="bold" style={{ color: on ? c.onAction : c.text }}>
         {children}
       </Text>
@@ -136,10 +144,15 @@ export const Scroller = ({ children, label }: { children: ReactNode; label?: str
   </ScrollView>
 );
 
-export function Field({ label, style, ...rest }: TextInputProps & { label: string }) {
+export function Field({
+  label,
+  style,
+  containerStyle,
+  ...rest
+}: TextInputProps & { label: string; containerStyle?: StyleProp<ViewStyle> }) {
   const c = useColors();
   return (
-    <View style={{ gap: 4 }}>
+    <View style={[{ gap: 4 }, containerStyle]}>
       <Text look="small">{label}</Text>
       <TextInput
         aria-label={label}
@@ -196,6 +209,7 @@ export function AddName({
 }
 
 export function Row({
+  start,
   title,
   detail,
   end,
@@ -208,11 +222,13 @@ export function Row({
   end?: ReactNode;
   onPress?: (() => void) | undefined;
   inset?: boolean;
+  start?: ReactNode;
   recurring?: boolean;
 }) {
   const c = useColors();
   const content = (
     <>
+      {start}
       <View style={{ flex: 1, minWidth: 0 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
           <Text look="bold" numberOfLines={1} style={{ flexShrink: 1 }}>
@@ -336,12 +352,14 @@ export const Tiles = ({ children }: { children: ReactNode }) => (
 
 /** One of a few things side by side, so a long list fits on the screen. */
 export function Tile({
+  badge,
   title,
   detail,
   end,
   dark,
   onPress,
 }: {
+  badge?: ReactNode;
   title: string;
   detail?: string | undefined;
   end?: string;
@@ -364,16 +382,25 @@ export function Tile({
       <Text look="bold" numberOfLines={end === undefined ? 2 : 1} style={color}>
         {title}
       </Text>
-      {detail ? (
-        <Text look="small" style={dark && { color: brand.rose }}>
-          {detail}
-        </Text>
-      ) : null}
-      {end !== undefined && (
-        <Text look="number" style={[{ marginTop: 'auto' }, color]}>
-          {end}
-        </Text>
-      )}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 'auto' }}>
+        {badge}
+        <View style={{ flex: 1, minWidth: 0 }}>
+          {detail ? (
+            <Text look="small" style={dark && { color: brand.rose }}>
+              {detail}
+            </Text>
+          ) : null}
+          {end !== undefined && (
+            // Smaller when long: an amount must never be cut off.
+            <Text
+              look="number"
+              style={[{ fontSize: end.length > 11 ? 13 : end.length > 9 ? 15 : 19 }, color]}
+            >
+              {end}
+            </Text>
+          )}
+        </View>
+      </View>
     </Pressable>
   );
 }
@@ -399,6 +426,7 @@ const s = StyleSheet.create({
   },
   plain: { minHeight: 44, paddingHorizontal: 4, justifyContent: 'center', borderRadius: 8 },
   pressed: { opacity: 0.7 },
+  withStart: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: 10 },
   chip: { minHeight: 44, paddingHorizontal: 14, borderRadius: 12, justifyContent: 'center' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   scroller: { marginHorizontal: -20, flexGrow: 0 },
