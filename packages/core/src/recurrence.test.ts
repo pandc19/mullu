@@ -202,3 +202,18 @@ describe('editing', () => {
     expect(rule).toEqual(copy);
   });
 });
+
+it('gives errors a code, so the interface can say them in the user’s language', () => {
+  const rule = createRule({
+    id: 'r',
+    name: 'Gym',
+    firstDate: '2026-01-10',
+    unit: 'month',
+    amount: 100n,
+    accountId: 'a',
+    categoryId: 'c',
+  });
+  expect(() => edit(rule, 1, 'future', { amount: 0n })).toThrow(
+    expect.objectContaining({ code: 'bad-amount' }),
+  );
+});

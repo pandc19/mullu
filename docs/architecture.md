@@ -27,7 +27,8 @@ flowchart LR
 | Files | DigitalOcean Spaces | Receipts, later |
 | Database access | Drizzle, with SQL migrations for tables, constraints and policies | Close to SQL, typed, and light at runtime |
 | AI | Claude API, called only from the server | [ADR-0005](adr/0005-ai-explains-code-computes.md) |
-| Tests | Vitest, pgTAP, Maestro | Ledger logic, database rules, app flows |
+| Languages | One typed text file per language, English and Spanish, in a shared package | A missing text is a type error; app, emails and AI prompts use the same names |
+| Tests | Vitest, Playwright | Ledger logic, database rules, app flows ([ADR-0008](adr/0008-testing.md)) |
 | Repository | pnpm workspaces | Shared packages, strict dependencies, fast installs |
 
 At the time of writing Expo SDK 58 is stable and SDK 59 is due in early January 2027. Start on whichever is stable when phase 0 begins.

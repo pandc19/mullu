@@ -84,3 +84,5 @@ Gabarito for amounts and titles: round like the arches, with clear numbers. Figt
 ## Voice
 
 Short, plain and calm. Say what happened and what can be done: "Skipped. You can restore it any time." No accounting terms, and no guilt about spending.
+
+English and Spanish are written separately, not translated word by word. Spanish uses *tú* and words common in Ecuador, such as *arriendo* and *sueldo*. Errors come from the code as a short key, and each language has its own sentence for it.
