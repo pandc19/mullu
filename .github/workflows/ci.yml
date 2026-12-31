@@ -1,8 +1,8 @@
 name: CI
 
-# docs/ci.md. Everything runs on pull requests and again on main, because a private repository on
-# GitHub's free plan can't require a branch to be up to date before merging. A change that only
-# touches docs skips the checks.
+# docs/ci.md. Everything runs on pull requests, where main's ruleset requires it, and again on
+# main. A change that only touches docs skips the checks.
+# The ruleset names these jobs: renaming one here means updating it there.
 on:
   pull_request:
     branches: [main]
