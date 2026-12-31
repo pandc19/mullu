@@ -91,7 +91,7 @@ it('joins the accounts with the same name and leaves every balance as it was', a
   const january = await month('2026-01', bank.id);
   expect(january.records).toMatchObject([{ type: 'income', change: '200000' }]);
   // The tag and the note.
-  const dinner = (await month('2026-01')).records.find((r) => r.name === 'Delivery (Pizza place)');
+  const dinner = (await month('2026-01')).records.find((r) => r.name === 'Delivery - Pizza place');
   expect(book.categories.find((c) => c.id === dinner?.categoryId)?.starterKey).toBe('dinner');
 });
 
@@ -138,7 +138,8 @@ it('creates closed accounts, investments and categories when told to, and takes 
   const put = lines.filter((l) => l.category.toLowerCase() === 'food');
   expect(put.length).toBeGreaterThan(0);
   expect(account('Shares').balance).toBe(String(put.reduce((sum, l) => sum + l.amount, 0n)));
-  expect(account('Fund').balance).toBe('0');
+  expect(account('Shares').hidden).toBe(false);
+  expect(account('Fund')).toMatchObject({ balance: '0', hidden: true });
   const january = await month('2026-01');
   expect(january.income).toBe('0');
   const food = book.categories.find((c) => c.starterKey === 'food')!;

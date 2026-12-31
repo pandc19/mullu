@@ -95,7 +95,11 @@ export function historyLines(plan: Plan, year: string): HistoryLine[] {
 /** The tag and the note, when both say something. Empty shows the new category instead. */
 function nameOf(t: Plan['transactions'][number], category: string): string {
   const [tag] = t.tags;
-  if (tag && t.note && tag.toLowerCase() !== t.note.toLowerCase()) return `${tag} (${t.note})`;
+  // An old subscription with a note arrives as "Name (note)".
+  const end = ` (${t.note})`;
+  if (t.note && t.description.endsWith(end))
+    return `${t.description.slice(0, -end.length)} - ${t.note}`;
+  if (tag && t.note && tag.toLowerCase() !== t.note.toLowerCase()) return `${tag} - ${t.note}`;
   return t.description === category ? '' : t.description;
 }
 
@@ -446,6 +450,12 @@ export async function saveHistory(
       );
     }
     const now = new Map((await accountBalances(tx)).map((b) => [b.id, b.balance]));
+    const empty = [...funds].filter((id) => now.get(id)! <= 0n);
+    if (empty.length)
+      await tx
+        .update(s.account)
+        .set({ archivedAt: new Date() })
+        .where(inArray(s.account.id, empty));
     for (const { id: accountId, balance } of before) {
       const added = now.get(accountId)! - balance;
       // A new investment holds what was put in, but never less than nothing.

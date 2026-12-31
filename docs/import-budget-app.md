@@ -73,8 +73,8 @@ For comparing with an earlier year when the budget was started by hand. `pnpm im
 How it behaves:
 
 - **No balance changes.** The balances typed in the app already include that year. Each account's starting balance is lowered or raised by exactly what the records add. If any balance would differ, nothing is saved.
-- An investment the import creates starts with what was put in minus what came back, and never below zero. Correct its balance in the app afterwards.
-- A record with a tag and a note is named after both, as in `Delivery (Pizza place)`.
+- An investment the import creates starts with what was put in minus what came back, and never below zero. With nothing left in it, it is created hidden. Correct its balance in the app afterwards.
+- A record with a tag and a note is named after both, as in `Delivery - Pizza place`.
 - Income, spending, transfers and fees are imported. Opening balances, corrections and recurring series are not: old subscription charges arrive as separate records.
 - A transfer needs both accounts. Otherwise it is left out.
 - A second run adds only new records. To change where something goes, take the import out and repeat.
