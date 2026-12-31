@@ -330,6 +330,19 @@ test('a balance is corrected with a record, or without one', async ({ page, emai
   await expect(page.getByText('$200.00')).toBeVisible();
 });
 
+test('an investment shows its profit after correcting its balance', async ({ page, email }) => {
+  await signIn(page, email);
+  await addAccount(page, 'Fund', 'Investment', '100');
+  await go(page, 'Accounts');
+  await button(page, /^Fund/).click();
+  await expect(page.getByText('Put in, minus taken out: $100.00')).toBeVisible();
+  await button(page, 'Correct balance').click();
+  await page.getByLabel('How much is really in it?').fill('130');
+  await expect(page.getByText('The difference is shown as profit or loss.')).toBeVisible();
+  await exact(page, 'Save').click();
+  await expect(page.getByText('Profit: $30.00')).toBeVisible();
+});
+
 test('the data can be downloaded', async ({ page, email }) => {
   await signIn(page, email);
   await go(page, 'Settings');
@@ -630,6 +643,7 @@ test('the year shows each month, and one can be opened', async ({ page, email })
   await type(page, '200');
   await choice(page, 'Salary').click();
   await button(page, 'Save $200.00').click();
+  await expect(button(page, 'Amount: $0')).toBeVisible();
   await type(page, '50');
   await choice(page, 'Home').click();
   await button(page, 'Save $50.00').click();

@@ -73,6 +73,8 @@ export interface Account {
   currency: string;
   /** Cents. Negative when money is owed. */
   balance: string;
+  /** Cents an investment gained, negative when it lost. The rest of its balance was put in. */
+  gain: string | null;
   /** Null until the user chooses one. */
   icon: AccountIcon | null;
   color: AccountColor | null;

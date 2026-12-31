@@ -117,7 +117,15 @@ export function CorrectBalanceSheet({
             {t('accounts.noRecord')}
           </Chip>
         </Wrap>
-        <Text look="small">{t(record ? 'accounts.withRecordHint' : 'accounts.noRecordHint')}</Text>
+        <Text look="small">
+          {t(
+            !record
+              ? 'accounts.noRecordHint'
+              : account.kind === 'investment'
+                ? 'accounts.gainHint'
+                : 'accounts.withRecordHint',
+          )}
+        </Text>
       </View>
       <Button onPress={() => void save()} disabled={saving || same}>
         {t('save')}
