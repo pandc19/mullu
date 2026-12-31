@@ -38,8 +38,11 @@ Phases are ordered by dependency. Each one ends with something usable and a clea
 - [x] Accounts, categories and subcategories; English and Spanish
 - [x] Docker image, built and started in CI
 - [ ] Test deployment, with a tested backup restore
+- [x] Accounts in sections, settings as a menu, and every record month by month
 - [ ] Recurring payments in the app
-- [ ] Editing a record; budgets, reports, search, export
+- [ ] Editing a record
+- [ ] Monthly budgets, and reports with charts
+- [ ] Search and export
 - [ ] Entry without a connection, sent later
 - [ ] Native iOS build
 

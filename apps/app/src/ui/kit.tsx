@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useRouter } from 'expo-router';
 import { useEffect } from 'react';
 import type { StyleProp, TextInputProps, TextProps, TextStyle, ViewStyle } from 'react-native';
 import {
@@ -13,7 +14,7 @@ import {
 import Svg, { Path } from 'react-native-svg';
 import { useBook } from '../lib/book';
 import { useText } from '../lib/text';
-import { fonts, useColors, WIDTH } from './theme';
+import { brand, fonts, useColors, WIDTH } from './theme';
 
 type Look = 'body' | 'bold' | 'quiet' | 'small' | 'title' | 'heading' | 'number' | 'action';
 
@@ -62,6 +63,7 @@ export function Button({
         kind === 'plain' ? s.plain : s.button,
         { backgroundColor: kind === 'plain' ? undefined : main && !disabled ? c.action : c.fill },
         pressed && s.pressed,
+        kind === 'second' && disabled && { opacity: 0.4 },
         style,
       ]}
     >
@@ -295,6 +297,87 @@ export function Sheet({
   );
 }
 
+/** Name, back button and one action, at the top of a screen. */
+export function Heading({
+  title,
+  back,
+  children,
+}: {
+  title: string;
+  /** Where Back goes when the screen was opened directly. */
+  back?: string;
+  children?: ReactNode;
+}) {
+  const router = useRouter();
+  const { t } = useText();
+  return (
+    <View style={[s.inline, { marginBottom: 16 }]}>
+      {back && (
+        <Button
+          kind="second"
+          label={t('back')}
+          style={{ minHeight: 44, width: 44, paddingHorizontal: 0, borderRadius: 12 }}
+          onPress={() => (router.canGoBack() ? router.back() : router.replace(back))}
+        >
+          ‹
+        </Button>
+      )}
+      <Text look="title" style={{ flex: 1, fontSize: 28 }}>
+        {title}
+      </Text>
+      {children}
+    </View>
+  );
+}
+
+export const Tiles = ({ children }: { children: ReactNode }) => (
+  <View style={s.tiles}>{children}</View>
+);
+
+/** One of a few things side by side, so a long list fits on the screen. */
+export function Tile({
+  title,
+  detail,
+  end,
+  dark,
+  onPress,
+}: {
+  title: string;
+  detail?: string | undefined;
+  end?: string;
+  /** Credit cards look like one. */
+  dark?: boolean;
+  onPress: () => void;
+}) {
+  const c = useColors();
+  const color = dark ? { color: brand.white } : undefined;
+  return (
+    <Pressable
+      role="button"
+      onPress={onPress}
+      style={({ pressed }) => [
+        s.tile,
+        { backgroundColor: dark ? brand.plum : c.fill, borderColor: dark ? c.line : c.fill },
+        pressed && s.pressed,
+      ]}
+    >
+      <Text look="bold" numberOfLines={end === undefined ? 2 : 1} style={color}>
+        {title}
+      </Text>
+      {detail ? (
+        <Text look="small" style={dark && { color: brand.rose }}>
+          {detail}
+        </Text>
+      ) : null}
+      {end !== undefined && (
+        <Text look="number" style={[{ marginTop: 'auto' }, color]}>
+          {end}
+        </Text>
+      )}
+    </Pressable>
+  );
+}
+
 /** The usual frame of a screen that scrolls. */
 export const Page = ({ children }: { children: ReactNode }) => (
   <ScrollView
@@ -337,6 +420,8 @@ const s = StyleSheet.create({
     paddingVertical: 8,
     borderBottomWidth: 1,
   },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 },
+  tile: { width: '48.5%', minHeight: 64, borderRadius: 16, borderWidth: 1, padding: 12, gap: 2 },
   veil: { flex: 1, backgroundColor: '#220A23AA', justifyContent: 'flex-end', alignItems: 'center' },
   sheet: {
     width: '100%',

@@ -1,6 +1,15 @@
 import type { Tx } from '@mullu/db';
 import { accountBalances, monthlyTotals, schema } from '@mullu/db';
-import type { Account, AccountKind, Book, Category, LedgerRecord } from '@mullu/schemas';
+import type {
+  Account,
+  AccountGroup,
+  AccountKind,
+  Book,
+  Category,
+  LedgerRecord,
+  MonthRecords,
+} from '@mullu/schemas';
+import { accountGroups, groupOf } from '@mullu/schemas';
 import { and, desc, eq, exists, inArray, ne, sql } from 'drizzle-orm';
 import { AppError } from './errors.ts';
 import { today } from './ledger.ts';
@@ -8,8 +17,12 @@ import { today } from './ledger.ts';
 const { account, occurrence, posting, transaction, workspace } = schema;
 
 /** Records as people see them: one line with an amount, instead of postings. */
-async function records(tx: Tx, status: 'posted' | 'void', limit: number): Promise<LedgerRecord[]> {
-  const rows = await tx
+async function records(
+  tx: Tx,
+  status: 'posted' | 'void',
+  only: { limit: number } | { month: string },
+): Promise<LedgerRecord[]> {
+  const query = tx
     .select({
       id: transaction.id,
       type: transaction.type,
@@ -23,13 +36,21 @@ async function records(tx: Tx, status: 'posted' | 'void', limit: number): Promis
       ).mapWith(Boolean),
     })
     .from(transaction)
-    .where(and(eq(transaction.status, status), ne(transaction.type, 'opening')))
+    .where(
+      and(
+        eq(transaction.status, status),
+        ne(transaction.type, 'opening'),
+        'month' in only
+          ? sql`to_char(${transaction.localDate}, 'YYYY-MM') = ${only.month}`
+          : undefined,
+      ),
+    )
     .orderBy(
       desc(status === 'void' ? transaction.updatedAt : transaction.localDate),
       desc(transaction.createdAt),
       desc(transaction.id),
-    )
-    .limit(limit);
+    );
+  const rows = await ('limit' in only ? query.limit(only.limit) : query);
   if (!rows.length) return [];
   const lines = await tx
     .select({
@@ -113,19 +134,42 @@ export async function readBook(tx: Tx, user: Book['user']): Promise<Book> {
         ]
       : [],
   );
+  const sum = (list: Account[]) =>
+    String(
+      list
+        .filter((a) => a.currency === ws.baseCurrency)
+        .reduce((total, a) => total + BigInt(a.balance), 0n),
+    );
   return {
     workspace: { id: ws.id, name: ws.name, currency: ws.baseCurrency, timeZone: ws.timeZone },
     user,
     today: date,
-    total: String(
-      accounts
-        .filter((a) => a.currency === ws.baseCurrency)
-        .reduce((sum, a) => sum + BigInt(a.balance), 0n),
-    ),
+    total: sum(accounts),
+    groups: Object.fromEntries(
+      (Object.keys(accountGroups) as AccountGroup[]).map((group) => [
+        group,
+        sum(accounts.filter((a) => !a.hidden && groupOf(a.kind) === group)),
+      ]),
+    ) as Book['groups'],
     month: { spending: String(month?.spending ?? 0n), income: String(month?.income ?? 0n) },
     accounts,
     categories,
-    recent: await records(tx, 'posted', 40),
-    trash: await records(tx, 'void', 20),
+    recent: await records(tx, 'posted', { limit: 40 }),
+    trash: await records(tx, 'void', { limit: 20 }),
+  };
+}
+
+export async function readMonth(tx: Tx, month: string): Promise<MonthRecords> {
+  const [totals] = await monthlyTotals(tx, month);
+  const [oldest] = await tx
+    .select({ month: sql<string | null>`to_char(min(${transaction.localDate}), 'YYYY-MM')` })
+    .from(transaction)
+    .where(and(eq(transaction.status, 'posted'), ne(transaction.type, 'opening')));
+  return {
+    month,
+    first: oldest?.month ?? month,
+    spending: String(totals?.spending ?? 0n),
+    income: String(totals?.income ?? 0n),
+    records: await records(tx, 'posted', { month }),
   };
 }

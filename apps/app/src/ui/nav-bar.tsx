@@ -14,7 +14,13 @@ const tabs = [
 export function NavBar() {
   const c = useColors();
   const { t } = useText();
-  const path = usePathname();
+  const at = usePathname();
+  // Screens opened from a tab keep it marked.
+  const path = at.startsWith('/settings')
+    ? '/settings'
+    : at === '/records' || at === '/trash'
+      ? '/home'
+      : at;
   const router = useRouter();
   return (
     <View

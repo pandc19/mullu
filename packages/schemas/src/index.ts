@@ -13,6 +13,19 @@ export type {
 
 export const accountKinds = ['bank', 'savings', 'cash', 'card', 'investment', 'loan'] as const;
 export type AccountKind = (typeof accountKinds)[number];
+/** The sections of the accounts screen, in order. */
+export const accountGroups = {
+  everyday: ['bank', 'cash'],
+  savings: ['savings'],
+  cards: ['card'],
+  investments: ['investment'],
+  loans: ['loan'],
+} as const satisfies Record<string, readonly AccountKind[]>;
+export type AccountGroup = keyof typeof accountGroups;
+export const groupOf = (kind: AccountKind) =>
+  (Object.keys(accountGroups) as AccountGroup[]).find((group) =>
+    (accountGroups[group] as readonly AccountKind[]).includes(kind),
+  )!;
 /** Accounts where the balance is money the user owes. */
 export const isDebt = (kind: AccountKind) => kind === 'card' || kind === 'loan';
 
@@ -58,11 +71,23 @@ export interface Book {
   today: string;
   /** Everything held minus everything owed, in the workspace's currency. */
   total: string;
+  /** Cents in the visible accounts of each section. */
+  groups: Record<AccountGroup, string>;
   month: { spending: string; income: string };
   accounts: Account[];
   categories: Category[];
   recent: LedgerRecord[];
   trash: LedgerRecord[];
+}
+
+/** Every record of one month, newest first. */
+export interface MonthRecords {
+  month: string;
+  /** The oldest month with records. */
+  first: string;
+  spending: string;
+  income: string;
+  records: LedgerRecord[];
 }
 
 /** The app shows its own text for each code, in the user's language. */

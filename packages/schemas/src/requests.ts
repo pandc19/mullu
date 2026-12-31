@@ -38,7 +38,13 @@ export const categoryChange = z.object({
 
 /** `balance` is what the account holds or, for a card or loan, what is owed. */
 export const newAccount = z.object({ id, name, kind: z.enum(accountKinds), balance: cents });
-export const accountChange = z.object({ name: name.optional(), hidden: z.boolean().optional() });
+export const accountChange = z.object({
+  name: name.optional(),
+  kind: z.enum(accountKinds).optional(),
+  hidden: z.boolean().optional(),
+});
+
+export const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
 
 export type NewRecord = z.input<typeof newRecord>;
 export type NewCategory = z.input<typeof newCategory>;

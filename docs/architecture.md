@@ -57,7 +57,7 @@ docs/
 3. PostgreSQL rejects any transaction whose postings do not sum to zero.
 4. Repeating a command with the same ID has no further effect, so retries are safe.
 
-5. The answer to every change is the whole book: balances, categories and recent records. The app replaces what it had, so it never works out a balance itself.
+5. The answer to every change is the whole book: balances, categories and recent records. The app replaces what it had, so it never works out a balance itself. Older records are read one month at a time.
 
 The app never connects to the database. The API sets the current workspace for each database transaction, and row-level security is a second barrier if a query forgets to filter.
 

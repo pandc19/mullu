@@ -62,6 +62,8 @@ Priority: **P0** needed to switch from the current app, **P1** the reason to pre
 | A16 | Rename, move or hide a category. Its records keep it, and totals of the parent include its subcategories | P0 |
 | A17 | Start with a short set of categories, or with the imported ones. No setup wizard | P0 |
 | A18 | Add an account with its name, type and current balance on one screen | P0 |
+| A19 | Accounts are shown in sections (everyday, savings, credit cards, investments, loans), each with its total | P0 |
+| A20 | Long lists stay behind a tap: Home shows the five latest records, and Settings opens one topic at a time | P0 |
 
 ### Recurring payments
 

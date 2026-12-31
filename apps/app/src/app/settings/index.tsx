@@ -1,0 +1,78 @@
+import type { Language } from '@mullu/i18n';
+import { languageNames } from '@mullu/i18n';
+import { useQueryClient } from '@tanstack/react-query';
+import { useRouter } from 'expo-router';
+import { useState } from 'react';
+import { signOut } from '../../lib/api';
+import { useBook } from '../../lib/book';
+import { useText } from '../../lib/text';
+import { Button, Chip, Heading, Page, Row, Sheet, Text, Wrap } from '../../ui/kit';
+
+/** A short menu. Each line opens one thing. */
+export default function Settings() {
+  const { t, choice, choose } = useText();
+  const { book } = useBook();
+  const router = useRouter();
+  const client = useQueryClient();
+  const [languages, setLanguages] = useState(false);
+  const pick = (language: Language | null) => {
+    choose(language);
+    setLanguages(false);
+  };
+  const count = (type: 'expense' | 'income') =>
+    book.categories.filter((c) => c.type === type && !c.parentId && !c.hidden).length;
+
+  return (
+    <Page>
+      <Heading title={t('nav.settings')} />
+      <Row
+        title={t('settings.language')}
+        end={
+          <Text look="quiet">{choice ? languageNames[choice] : t('settings.phoneLanguage')}</Text>
+        }
+        onPress={() => setLanguages(true)}
+      />
+      <Row
+        title={t('settings.spending')}
+        end={<Text look="quiet">{count('expense')}</Text>}
+        onPress={() => router.navigate('/settings/expense')}
+      />
+      <Row
+        title={t('settings.income')}
+        end={<Text look="quiet">{count('income')}</Text>}
+        onPress={() => router.navigate('/settings/income')}
+      />
+      <Text look="small" style={{ marginTop: 32, marginBottom: 10 }}>
+        {t('settings.signedInAs', book.user.email)}
+      </Text>
+      <Button
+        kind="second"
+        onPress={() => {
+          void signOut()
+            .then(() => client.resetQueries())
+            .catch(() => client.invalidateQueries({ queryKey: ['book'] }));
+        }}
+      >
+        {t('signOut')}
+      </Button>
+
+      {languages && (
+        <Sheet title={t('settings.language')} onClose={() => setLanguages(false)}>
+          <Wrap label={t('settings.language')}>
+            <Chip on={choice === null} onPress={() => pick(null)}>
+              {t('settings.phoneLanguage')}
+            </Chip>
+            {(Object.keys(languageNames) as Language[]).map((language) => (
+              <Chip key={language} on={choice === language} onPress={() => pick(language)}>
+                {languageNames[language]}
+              </Chip>
+            ))}
+          </Wrap>
+          <Button kind="second" onPress={() => setLanguages(false)}>
+            {t('close')}
+          </Button>
+        </Sheet>
+      )}
+    </Page>
+  );
+}

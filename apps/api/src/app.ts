@@ -4,6 +4,7 @@ import type { Book, ErrorCode } from '@mullu/schemas';
 import {
   accountChange,
   categoryChange,
+  month,
   newAccount,
   newCategory,
   newRecord,
@@ -18,7 +19,7 @@ import { routePath } from 'hono/route';
 import { secureHeaders } from 'hono/secure-headers';
 import { z } from 'zod';
 import type { Auth } from './auth.ts';
-import { readBook } from './book.ts';
+import { readBook, readMonth } from './book.ts';
 import { AppError } from './errors.ts';
 import * as ledger from './ledger.ts';
 
@@ -112,6 +113,11 @@ export function createApp({ db, auth, appUrl, webDir, log = console.error }: App
   };
 
   app.get('/api/book', (c) => change(c, () => Promise.resolve()));
+  app.get('/api/records', async (c) => {
+    const which = month.safeParse(c.req.query('month'));
+    if (!which.success) throw new AppError('invalid');
+    return c.json(await inWorkspace(db, c.get('workspaceId'), (tx) => readMonth(tx, which.data)));
+  });
   app.post('/api/records', async (c) => {
     const input = await body(c, newRecord);
     return change(c, (tx, ws) => ledger.addRecord(tx, ws, input));

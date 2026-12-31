@@ -1,0 +1,107 @@
+import type { LedgerRecord } from '@mullu/schemas';
+import { useState } from 'react';
+import { useColorScheme, View } from 'react-native';
+import { useBook } from '../lib/book';
+import { money, useText } from '../lib/text';
+import { Button, Row, Sheet, Text } from './kit';
+import { Bead } from './marks';
+import { brand, useColors } from './theme';
+
+/** The second line of a record: its category, its accounts and, unless it is above, its day. */
+export function useDetail() {
+  const { category, day } = useText();
+  const { book } = useBook();
+  const account = (id: string | null) => book.accounts.find((a) => a.id === id)?.name;
+  return (r: LedgerRecord, withDay = true) =>
+    [
+      r.name && r.type !== 'transfer'
+        ? category(book.categories.find((x) => x.id === r.categoryId))
+        : '',
+      r.toAccountId ? `${account(r.accountId)} → ${account(r.toAccountId)}` : account(r.accountId),
+      withDay ? day(r.date, book.today) : '',
+    ]
+      .filter(Boolean)
+      .join(', ');
+}
+
+export function useRestore() {
+  const { t } = useText();
+  const { change } = useBook();
+  return (id: string) =>
+    void change('POST', `/records/${id}/restore`, undefined, { message: t('home.restored') });
+}
+
+/** Records that open when tapped. With `byDay`, each day has its own heading. */
+export function Records({ records, byDay }: { records: LedgerRecord[]; byDay?: boolean }) {
+  const c = useColors();
+  const { t, day, recordName } = useText();
+  const { book, change } = useBook();
+  const detail = useDetail();
+  const restore = useRestore();
+  const [open, setOpen] = useState<LedgerRecord | null>(null);
+  const currency = book.workspace.currency;
+
+  const remove = async (id: string) => {
+    setOpen(null);
+    await change('POST', `/records/${id}/delete`, undefined, {
+      message: t('home.deleted'),
+      undo: () => restore(id),
+    });
+  };
+
+  return (
+    <>
+      {records.map((r, i) => (
+        <View key={r.id}>
+          {byDay && r.date !== records[i - 1]?.date && (
+            <Text look="quiet" role="heading" style={{ marginTop: 18 }}>
+              {day(r.date, book.today)}
+            </Text>
+          )}
+          <Row
+            title={recordName(r, book)}
+            detail={detail(r, !byDay)}
+            recurring={r.recurring}
+            end={
+              <Text look="number" style={r.type === 'income' ? { color: c.income } : undefined}>
+                {r.type === 'income' ? '+' : ''}
+                {money(r.amount, currency)}
+              </Text>
+            }
+            onPress={r.type === 'adjustment' ? undefined : () => setOpen(r)}
+          />
+        </View>
+      ))}
+      {open && (
+        <Sheet
+          title={`${recordName(open, book)}, ${money(open.amount, currency)}`}
+          detail={detail(open)}
+          onClose={() => setOpen(null)}
+        >
+          {open.recurring ? (
+            <Text>{t('home.recurringSoon')}</Text>
+          ) : (
+            <Button kind="second" onPress={() => void remove(open.id)}>
+              {t('delete')}
+            </Button>
+          )}
+          <Button kind="second" onPress={() => setOpen(null)}>
+            {t('close')}
+          </Button>
+        </Sheet>
+      )}
+    </>
+  );
+}
+
+export function Empty({ children }: { children: string }) {
+  const dark = useColorScheme() === 'dark';
+  return (
+    <View style={{ alignItems: 'center', gap: 12, paddingVertical: 32 }}>
+      <Bead size={72} top={brand.coral} bottom={dark ? brand.rose : brand.plum} />
+      <Text look="small" style={{ textAlign: 'center' }}>
+        {children}
+      </Text>
+    </View>
+  );
+}

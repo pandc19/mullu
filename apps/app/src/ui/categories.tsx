@@ -1,96 +1,13 @@
 import { newId } from '@mullu/core';
-import type { Language } from '@mullu/i18n';
-import { languageNames } from '@mullu/i18n';
 import type { Category } from '@mullu/schemas';
-import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { View } from 'react-native';
-import { signOut } from '../lib/api';
 import { useBook } from '../lib/book';
 import { useText } from '../lib/text';
-import { AddName, Button, Chip, Field, NewChip, Page, Row, Sheet, Text, Wrap } from '../ui/kit';
+import { AddName, Button, Chip, Field, NewChip, Sheet, Text, Wrap } from './kit';
 
-export default function Settings() {
-  const { t, choice, choose, category: nameOf } = useText();
-  const { book } = useBook();
-  const client = useQueryClient();
-  const [openId, setOpenId] = useState<string | null>(null);
-  const open = book.categories.find((c) => c.id === openId);
-
-  const list = (type: Category['type']) => {
-    const row = (c: Category) => (
-      <Row
-        key={c.id}
-        title={nameOf(c)}
-        inset={c.parentId !== null}
-        end={c.hidden ? <Text look="quiet">{t('hidden')}</Text> : null}
-        onPress={() => setOpenId(c.id)}
-      />
-    );
-    return book.categories
-      .filter((c) => c.type === type && !c.parentId)
-      .flatMap((main) => [
-        row(main),
-        ...book.categories.filter((c) => c.parentId === main.id).map(row),
-      ]);
-  };
-
-  return (
-    <Page>
-      <Text look="title">{t('nav.settings')}</Text>
-      <Text look="heading" style={{ marginTop: 24, marginBottom: 10 }}>
-        {t('settings.language')}
-      </Text>
-      <Wrap label={t('settings.language')}>
-        <Chip on={choice === null} onPress={() => choose(null)}>
-          {t('settings.phoneLanguage')}
-        </Chip>
-        {(Object.keys(languageNames) as Language[]).map((language) => (
-          <Chip key={language} on={choice === language} onPress={() => choose(language)}>
-            {languageNames[language]}
-          </Chip>
-        ))}
-      </Wrap>
-
-      {(['expense', 'income'] as const).map((type) => (
-        <View key={type}>
-          <Text look="heading" style={{ marginTop: 28 }}>
-            {t(type === 'expense' ? 'settings.spending' : 'settings.income')}
-          </Text>
-          {list(type)}
-          <View style={{ marginTop: 12, alignItems: 'flex-start' }}>
-            <CategoryAdder type={type} parentId={null} label={t('add.newCategory')} />
-          </View>
-        </View>
-      ))}
-
-      <Text look="small" style={{ marginTop: 36, marginBottom: 10 }}>
-        {t('settings.signedInAs', book.user.email)}
-      </Text>
-      <Button
-        kind="second"
-        onPress={() => {
-          void signOut()
-            .then(() => client.resetQueries({ queryKey: ['book'] }))
-            .catch(() => client.invalidateQueries({ queryKey: ['book'] }));
-        }}
-      >
-        {t('signOut')}
-      </Button>
-
-      {open && (
-        <CategorySheet
-          key={open.id}
-          category={open}
-          onOpen={setOpenId}
-          onClose={() => setOpenId(null)}
-        />
-      )}
-    </Page>
-  );
-}
-
-function CategoryAdder({
+/** Adds a category with only its name. */
+export function CategoryAdder({
   type,
   parentId,
   label,
@@ -121,7 +38,7 @@ function CategoryAdder({
   );
 }
 
-function CategorySheet({
+export function CategorySheet({
   category,
   onOpen,
   onClose,
@@ -134,6 +51,8 @@ function CategorySheet({
   const { book, change, saving } = useBook();
   const [name, setName] = useState(nameOf(category));
   const [parentId, setParentId] = useState(category.parentId);
+  const [moving, setMoving] = useState(false);
+  const parent = book.categories.find((c) => c.id === parentId);
   const subs = book.categories.filter((c) => c.parentId === category.id);
   const records = [category, ...subs].reduce((sum, c) => sum + c.records, 0);
   const send = async (body: object, message: string) => {
@@ -162,7 +81,17 @@ function CategorySheet({
       onClose={onClose}
     >
       <Field label={t('category.name')} value={name} onChangeText={setName} />
-      {subs.length === 0 && (
+      {subs.length === 0 && !moving && (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Text style={{ flex: 1 }}>
+            {`${t('category.partOf')}: ${parent ? nameOf(parent) : t('category.alone')}`}
+          </Text>
+          <Button kind="plain" onPress={() => setMoving(true)}>
+            {t('category.move')}
+          </Button>
+        </View>
+      )}
+      {subs.length === 0 && moving && (
         <View style={{ gap: 6 }}>
           <Text look="small">{t('category.partOf')}</Text>
           <Wrap label={t('category.partOf')}>

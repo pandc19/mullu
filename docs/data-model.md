@@ -95,7 +95,8 @@ All tables except `workspace` carry `workspace_id`. Users, sessions and password
 8. A recurring rule with history cannot be deleted; it is ended or archived.
 9. A posted transaction keeps its own description and category, so it never depends on its rule to be understood.
 10. A category has at most one level above it, of the same class. Hiding one keeps its records.
-11. A person can read which workspaces they belong to, and nothing else, before one is chosen.
+11. An account's type can change only between places that hold money, or between debts (checked by the API).
+12. A person can read which workspaces they belong to, and nothing else, before one is chosen.
 
 A starter category keeps a key until the user renames it, so its name follows the language.
 

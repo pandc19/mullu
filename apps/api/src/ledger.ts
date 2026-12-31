@@ -255,10 +255,15 @@ export async function changeAccount(tx: Tx, id: string, change: z.output<typeof 
   if (change.name !== undefined && change.name !== saved.name) {
     await assertNameFree(tx, { ...saved, name: change.name });
   }
+  // Money held can't turn into money owed: every record would change its meaning.
+  if (change.kind && isDebt(change.kind) !== (saved.class === 'liability')) {
+    throw new AppError('invalid');
+  }
   await tx
     .update(account)
     .set({
       name: change.name ?? saved.name,
+      kind: change.kind ?? saved.kind,
       ...(change.hidden === undefined ? {} : { archivedAt: change.hidden ? new Date() : null }),
     })
     .where(eq(account.id, id));

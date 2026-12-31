@@ -133,18 +133,28 @@ test('trash, restore and repeat', async ({ page, email }) => {
     .first()
     .click();
   await button(page, 'Delete').click();
-  await expect(page.getByRole('heading', { name: 'Trash' })).toBeVisible();
   await expect(button(page, /^Bakery/)).toHaveCount(1);
   await button(page, 'Undo').click();
   await expect(button(page, /^Bakery/)).toHaveCount(2);
-  await expect(page.getByRole('heading', { name: 'Trash' })).toBeHidden();
+
+  await button(page, /^Bakery/)
+    .first()
+    .click();
+  await button(page, 'Delete').click();
+  await button(page, 'See all').click();
+  await expect(button(page, /^Bakery/)).toHaveCount(1);
+  await button(page, 'Trash').click();
+  await button(page, 'Restore').click();
+  await expect(page.getByText('The trash is empty.')).toBeVisible();
+  await button(page, 'Back').click();
+  await expect(button(page, /^Bakery/)).toHaveCount(2);
 });
 
 test('paying the card is not spending', async ({ page, email }) => {
   await signIn(page, email);
   await addAccount(page, 'Bank', 'Bank', '100');
   await addAccount(page, 'Visa', 'Credit card', '30');
-  await expect(button(page, /^Visa/)).toContainText('You owe $30.00');
+  await expect(button(page, /^Visa/)).toContainText('You owe$30.00');
   await go(page, 'Add');
   await choice(page, 'Transfer').click();
   await type(page, '20');
@@ -156,10 +166,49 @@ test('paying the card is not spending', async ({ page, email }) => {
   await page.getByLabel('Fee').fill('0.40');
   await button(page, 'Save $20.00').click();
   await go(page, 'Accounts');
-  await expect(button(page, /^Visa/)).toContainText('You owe $10.00');
+  await expect(button(page, /^Visa/)).toContainText('You owe$10.00');
   await expect(button(page, /^Bank/)).toContainText('$79.60');
   await go(page, 'Home');
   await expect(page.getByText('$0.40', { exact: true })).toBeVisible();
+});
+
+test('accounts are grouped, and one can move to another section', async ({ page, email }) => {
+  await signIn(page, email);
+  await addAccount(page, 'Bank', 'Bank', '100');
+  await addAccount(page, 'Rainy day', 'Bank', '40');
+  await addAccount(page, 'Visa', 'Credit card', '30');
+  const section = (name: string) => page.getByRole('group', { name });
+  await expect(section('Everyday')).toContainText('$140.00');
+  await expect(section('Credit cards').getByRole('button')).toHaveCount(1);
+  await button(page, /^Rainy day/).click();
+  // A place that holds money can't become a debt.
+  await expect(page.getByRole('dialog').getByRole('radio')).toHaveCount(4);
+  await choice(page, 'Savings').click();
+  await exact(page, 'Save').click();
+  await expect(section('Savings')).toContainText('$40.00');
+  await button(page, /^Rainy day/).click();
+  await exact(page, 'Hide').click();
+  await expect(section('Savings')).toHaveCount(0);
+  await button(page, 'Hidden accounts (1)').click();
+  await expect(button(page, /^Rainy day/)).toBeVisible();
+});
+
+test('older records are found month by month', async ({ page, email }) => {
+  await signIn(page, email);
+  await addAccount(page, 'Cash', 'Cash', '50');
+  await go(page, 'Add');
+  await type(page, '4');
+  await choice(page, 'Food').click();
+  await button(page, 'Date: Today').click();
+  await button(page, 'Previous month').click();
+  await button(page, / 1$/).first().click();
+  await button(page, 'Save $4.00').click();
+  await go(page, 'Home');
+  await button(page, 'See all').click();
+  await expect(page.getByText('Nothing in this month.')).toBeVisible();
+  await button(page, 'Previous month').click();
+  await expect(button(page, /^Food/)).toContainText('$4.00');
+  await expect(button(page, 'Previous month')).toBeDisabled();
 });
 
 test('a name already in use is explained where it is typed', async ({ page, email }) => {
@@ -188,10 +237,13 @@ test('a new category is chosen at once, and can be renamed and hidden', async ({
   await button(page, 'Save $15.00').click();
 
   await go(page, 'Settings');
+  await button(page, /^Spending categories/).click();
+  await button(page, /^Pets/).click();
   await exact(page, 'Vet').click();
   await expect(page.getByRole('dialog')).toContainText('Used in 1 record');
   await page.getByLabel('Category name').fill('Doctor');
   await exact(page, 'Save').click();
+  await button(page, /^Pets/).click();
   await exact(page, 'Doctor').click();
   await exact(page, 'Hide').click();
   await expect(page.getByRole('dialog')).toBeHidden();
@@ -251,11 +303,15 @@ test.describe('on a Spanish phone', () => {
     await page.getByLabel('Contraseña').fill(password);
     await button(page, 'Entrar').click();
     await go(page, 'Ajustes');
-    await expect(exact(page, 'Supermercado')).toBeVisible();
+    await button(page, /^Categorías de gasto/).click();
+    await expect(button(page, /^Comida/)).toBeVisible();
+    await button(page, 'Volver').click();
+    await button(page, /^Idioma/).click();
     await choice(page, 'English').click();
-    await expect(exact(page, 'Groceries')).toBeVisible();
+    await button(page, /^Spending categories/).click();
+    await expect(button(page, /^Food/)).toBeVisible();
     await page.reload();
-    await expect(exact(page, 'Groceries')).toBeVisible();
+    await expect(button(page, /^Food/)).toBeVisible();
   });
 });
 

@@ -23,11 +23,11 @@ async function send(method: string, path: string, body?: unknown): Promise<Respo
   }
 }
 
-/** Every request about money answers with the whole book, already added up by the server. */
-export async function call(method: string, path: string, body?: unknown): Promise<Book> {
+/** Every change answers with the whole book, already added up by the server. */
+export async function call<T = Book>(method: string, path: string, body?: unknown): Promise<T> {
   const response = await send(method, `/api${path}`, body);
   const data: unknown = await response.json().catch(() => undefined);
-  if (response.ok && data) return data as Book;
+  if (response.ok && data) return data as T;
   const code = (data as { code?: string } | undefined)?.code;
   throw new ApiError(errorCodes.find((known) => known === code) ?? 'unexpected');
 }

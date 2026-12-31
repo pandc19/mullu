@@ -1,7 +1,7 @@
 import { testApi, testPassword } from '@mullu/api/testing';
 import { newId } from '@mullu/core';
 import { freshTestDatabase } from '@mullu/db/testing';
-import type { Book } from '@mullu/schemas';
+import type { Book, MonthRecords } from '@mullu/schemas';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -41,6 +41,50 @@ async function withAccounts() {
   });
   return { book, lunch, bank: accountNamed(book, 'Bank').id, card: card.id };
 }
+
+describe('organizing', () => {
+  it('adds up each section, without hidden accounts, and lets an account change section', async () => {
+    const { book, bank, card } = await withAccounts();
+    expect(book.groups).toEqual({
+      everyday: '10000',
+      savings: '0',
+      cards: '-2000',
+      investments: '0',
+      loans: '0',
+    });
+    const saved = await me.book('PATCH', `/accounts/${bank}`, { kind: 'savings' });
+    expect(saved.groups).toMatchObject({ everyday: '0', savings: '10000' });
+    expect(saved.total).toBe('8000');
+    const hidden = await me.book('PATCH', `/accounts/${bank}`, { hidden: true });
+    expect(hidden.groups.savings).toBe('0');
+    expect(hidden.total).toBe('8000');
+    // Money held can't become money owed, nor the other way round.
+    expect(await me.code('PATCH', `/accounts/${bank}`, { kind: 'card' })).toBe('invalid');
+    expect(await me.code('PATCH', `/accounts/${card}`, { kind: 'cash' })).toBe('invalid');
+  });
+
+  it('lists the records of one month only', async () => {
+    const { book, lunch } = await withAccounts();
+    const now = book.today.slice(0, 7);
+    const deleted = lunch();
+    await me.book('POST', '/records', lunch({ date: '2025-03-31', name: 'Old' }));
+    await me.book('POST', '/records', lunch({ name: 'New' }));
+    await me.book('POST', '/records', deleted);
+    await me.book('POST', `/records/${deleted.id}/delete`);
+    const month = async (which: string) =>
+      (await (await me.call('GET', `/records?month=${which}`)).json()) as MonthRecords;
+    expect(await month(now)).toMatchObject({ first: '2025-03', spending: '650', income: '0' });
+    expect((await month(now)).records.map((r) => r.name)).toEqual(['New']);
+    expect((await month('2025-03')).records.map((r) => r.name)).toEqual(['Old']);
+    expect(await month('2025-04')).toMatchObject({ spending: '0', records: [] });
+    expect(await me.code('GET', '/records?month=2025-13')).toBe('invalid');
+    expect(await me.code('GET', '/records')).toBe('invalid');
+
+    const other = await api.person(`Person${++people}`);
+    const theirs = await other.call('GET', `/records?month=${now}`);
+    expect(await theirs.json()).toMatchObject({ first: now, records: [] });
+  });
+});
 
 describe('signing in', () => {
   it('needs a session for everything but health', async () => {
