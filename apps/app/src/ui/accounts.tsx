@@ -1,6 +1,6 @@
 import { formatMinor, newId, parseMinor } from '@mullu/core';
 import type { Account, AccountChange, AccountKind, BalanceChange } from '@mullu/schemas';
-import { accountColors, accountIcons, accountKinds, isDebt } from '@mullu/schemas';
+import { accountColors, accountIcons, accountKinds, countsByKind, isDebt } from '@mullu/schemas';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
@@ -9,7 +9,7 @@ import { canPickPicture, pickPicture } from '../lib/picture';
 import { money, useText } from '../lib/text';
 import type { Look } from './badge';
 import { Badge, badgeColors, drawnLook, lookOf } from './badge';
-import { Button, Chip, Field, Sheet, Text, Wrap } from './kit';
+import { Button, Check, Chip, Field, Sheet, Text, Wrap } from './kit';
 import { useColors } from './theme';
 
 /** An overdrawn account can be negative. What is owed is always typed as a plain amount. */
@@ -117,7 +117,15 @@ export function CorrectBalanceSheet({
             {t('accounts.noRecord')}
           </Chip>
         </Wrap>
-        <Text look="small">{t(record ? 'accounts.withRecordHint' : 'accounts.noRecordHint')}</Text>
+        <Text look="small">
+          {t(
+            !record
+              ? 'accounts.noRecordHint'
+              : account.kind === 'investment'
+                ? 'accounts.gainHint'
+                : 'accounts.withRecordHint',
+          )}
+        </Text>
       </View>
       <Button onPress={() => void save()} disabled={saving || same}>
         {t('save')}
@@ -243,6 +251,8 @@ export function EditAccountSheet({ account, onClose }: { account: Account; onClo
   const { change, saving } = useBook();
   const [name, setName] = useState(account.name);
   const [kind, setKind] = useState(account.kind);
+  const [isDefault, setDefault] = useState(account.isDefault);
+  const [inTotal, setInTotal] = useState(account.inTotal);
   const before = lookOf(account);
   const [look, setLook] = useState(before);
   const [choosing, setChoosing] = useState(false);
@@ -254,6 +264,8 @@ export function EditAccountSheet({ account, onClose }: { account: Account; onClo
     send({
       name: name.trim(),
       kind,
+      ...(isDefault === account.isDefault ? {} : { isDefault }),
+      ...(inTotal === account.inTotal ? {} : { inTotal }),
       ...(look.icon ? { icon: look.icon } : {}),
       ...(look.color ? { color: look.color } : {}),
       ...(look.picture === before.picture
@@ -281,8 +293,19 @@ export function EditAccountSheet({ account, onClose }: { account: Account; onClo
           <KindPicker
             kinds={accountKinds.filter((k) => isDebt(k) === isDebt(account.kind))}
             value={kind}
-            onPick={setKind}
+            onPick={(next) => {
+              setKind(next);
+              if (countsByKind(next) !== countsByKind(kind)) setInTotal(countsByKind(next));
+            }}
           />
+          <View style={{ gap: 6 }}>
+            <Check on={isDefault} onPress={() => setDefault(!isDefault)}>
+              {t('accounts.useFirst')}
+            </Check>
+            <Check on={inTotal} onPress={() => setInTotal(!inTotal)}>
+              {t('accounts.inTotal')}
+            </Check>
+          </View>
         </>
       )}
       <Button onPress={() => void save()} disabled={saving || !name.trim()}>

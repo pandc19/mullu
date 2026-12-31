@@ -51,6 +51,9 @@ export default function Accounts() {
           <Text look="title" role="none" style={{ fontSize: 40 }}>
             {money(book.total, currency)}
           </Text>
+          {book.notInTotal !== null && (
+            <Text look="small">{t('accounts.notInTotal', money(book.notInTotal, currency))}</Text>
+          )}
         </View>
         <Button
           kind="second"

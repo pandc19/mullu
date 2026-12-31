@@ -66,7 +66,7 @@ erDiagram
 |---|---|
 | `workspace` | name, base currency, time zone, locale |
 | `member` | workspace, user, role |
-| `account` | class, kind, name, starter key, parent, currency, icon, colour, archived |
+| `account` | class, kind, name, starter key, parent, currency, icon, colour, used first, counts in the total, archived |
 | `account_image` | account, small JPEG (40 KB at most) |
 | `card_terms` | credit limit, statement day, due day |
 | `transaction` | description, local date, timestamp, status (draft, posted, void), merchant, note, source |
@@ -110,7 +110,7 @@ Editing a posted transaction (not built yet) replaces its postings in one databa
 - **Income:** sum of income postings with the sign reversed. Repayments are excluded.
 - **Savings rate:** (income - spending) / income.
 - **Net worth:** sum of asset and liability balances.
-- **Corrected balance:** the difference is posted against equity, as an `adjustment` dated today or as another `opening` on the day the account started. Neither is income or spending. An `opening` is not listed as a record.
+- **Corrected balance:** the difference is posted against equity, as an `adjustment` dated today or as another `opening` on the day the account started. Neither is income or spending. An `opening` is not listed as a record. In an investment, whatever is not an `opening` or a `transfer` is its profit or loss.
 - **Backup file:** one hidden sheet per tenant table, with every row as text and amounts in minor units. A new tenant table must be added to `backupTables`; a test fails otherwise.
 
 ## Dates and currencies

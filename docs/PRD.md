@@ -63,9 +63,12 @@ Priority: **P0** needed to switch from the current app, **P1** the reason to pre
 | A17 | Start with ready categories, sorted by what the money was for, or with the imported ones. No setup wizard | P0 |
 | A18 | Add an account with its name, type and current balance on one screen | P0 |
 | A19 | Accounts are shown in sections (everyday, savings, credit cards, investments, loans), each with its total | P0 |
+| A25 | An investment shows what was put in and its profit or loss. Correcting its balance to the real value updates it | P1 |
 | A20 | Long lists stay behind a tap: Home shows the next three payments the latest four or five records and, if there are budgets, what is left, and Settings opens one topic at a time | P0 |
 | A21 | Opening an account shows its balance and records; editing it is one tap away | P0 |
 | A22 | An account has an icon and colour from a set, or a picture the user adds, shown wherever the account appears. No bank logos ship with the app, because they are trademarks | P1 |
+| A23 | One account can be marked to be used first when adding a record. Without it, the last one used is chosen | P0 |
+| A24 | Each account says whether it counts in the total. Investments start out of it, and what is not counted is shown apart | P0 |
 
 ### Recurring payments
 

@@ -104,6 +104,38 @@ export function Chip({
   );
 }
 
+/** A yes or no that is saved with the rest of the form. */
+export function Check({ on, children, onPress }: PressProps & { on: boolean }) {
+  const c = useColors();
+  return (
+    <Pressable
+      role="checkbox"
+      aria-checked={on}
+      onPress={onPress}
+      style={({ pressed }) => [
+        { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
+        pressed && s.pressed,
+      ]}
+    >
+      <View
+        style={{
+          width: 24,
+          height: 24,
+          borderRadius: 7,
+          borderWidth: 2,
+          alignItems: 'center',
+          justifyContent: 'center',
+          borderColor: on ? c.action : c.quiet,
+          backgroundColor: on ? c.action : 'transparent',
+        }}
+      >
+        {on && <Text style={{ color: c.onAction, fontSize: 15, lineHeight: 18 }}>✓</Text>}
+      </View>
+      <Text style={{ flex: 1 }}>{children}</Text>
+    </Pressable>
+  );
+}
+
 /** Adds something to the list it closes. */
 export function NewChip({ label, children, onPress }: PressProps) {
   const c = useColors();

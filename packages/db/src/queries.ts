@@ -21,6 +21,24 @@ export async function accountBalances(
   return rows.map((r) => ({ ...r, balance: BigInt(r.balance) }));
 }
 
+/**
+ * What each investment gained or lost: every change that is not its starting balance or money
+ * moved in or out.
+ */
+export async function investmentGains(tx: Tx): Promise<Map<string, bigint>> {
+  const rows = await tx
+    .select({
+      id: account.id,
+      gain: sql<string>`coalesce(sum(${posting.amount}) filter (where ${transaction.status} = 'posted' and ${transaction.type} not in ('opening', 'transfer')), 0)`,
+    })
+    .from(account)
+    .leftJoin(posting, eq(posting.accountId, account.id))
+    .leftJoin(transaction, eq(transaction.id, posting.transactionId))
+    .where(eq(account.kind, 'investment'))
+    .groupBy(account.id);
+  return new Map(rows.map((r) => [r.id, BigInt(r.gain)]));
+}
+
 /** Income and spending per month, or only one such as "2026-01", as defined in docs/data-model.md. */
 export async function monthlyTotals(
   tx: Tx,

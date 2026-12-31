@@ -63,6 +63,8 @@ export const accountColors = [
 export type AccountColor = (typeof accountColors)[number];
 /** Accounts where the balance is money the user owes. */
 export const isDebt = (kind: AccountKind) => kind === 'card' || kind === 'loan';
+/** Until the user decides: money invested is not at hand, so it stays out of the total. */
+export const countsByKind = (kind: AccountKind) => kind !== 'investment';
 
 export interface Account {
   id: string;
@@ -71,12 +73,18 @@ export interface Account {
   currency: string;
   /** Cents. Negative when money is owed. */
   balance: string;
+  /** Cents an investment gained, negative when it lost. The rest of its balance was put in. */
+  gain: string | null;
   /** Null until the user chooses one. */
   icon: AccountIcon | null;
   color: AccountColor | null;
   /** The ID of its picture, which goes before the icon. */
   image: string | null;
   hidden: boolean;
+  /** Already chosen when a record is added. At most one. */
+  isDefault: boolean;
+  /** Whether `total` adds it. */
+  inTotal: boolean;
 }
 
 export interface Category {
@@ -153,8 +161,10 @@ export interface Book {
   workspace: { id: string; name: string; currency: string; timeZone: string };
   user: { name: string; email: string };
   today: string;
-  /** Everything held minus everything owed, in the workspace's currency. */
+  /** What is held minus what is owed in the accounts that count, in the workspace's currency. */
   total: string;
+  /** The same for the accounts that don't count. Null when there are none. */
+  notInTotal: string | null;
   /** Cents in the visible accounts of each section. */
   groups: Record<AccountGroup, string>;
   month: { spending: string; income: string };

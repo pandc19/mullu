@@ -206,6 +206,25 @@ test('accounts are grouped, and one can move to another section', async ({ page,
   await expect(button(page, /^Rainy day/)).toBeVisible();
 });
 
+test('the account to use first is already chosen, and one can stay out of the total', async ({
+  page,
+  email,
+}) => {
+  await signIn(page, email);
+  await addAccount(page, 'Bank', 'Bank', '100');
+  await addAccount(page, 'Visa', 'Credit card', '30');
+  await addAccount(page, 'Fund', 'Investment', '500');
+  await expect(page.getByText('$70.00', { exact: true })).toBeVisible();
+  await expect(page.getByText('Not counted here: $500.00')).toBeVisible();
+  await button(page, /^Visa/).click();
+  await exact(page, 'Edit').click();
+  await page.getByRole('checkbox', { name: 'Use first when adding a record' }).click();
+  await exact(page, 'Save').click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await page.goto('/');
+  await expect(button(page, /Visa/)).toBeVisible();
+});
+
 test('an account opens with its own records', async ({ page, email }) => {
   await signIn(page, email);
   await addAccount(page, 'Bank', 'Bank', '100');
@@ -309,6 +328,19 @@ test('a balance is corrected with a record, or without one', async ({ page, emai
   await expect(button(page, /Balance adjustment/)).toBeHidden();
   await exact(page, 'Undo').click();
   await expect(page.getByText('$200.00')).toBeVisible();
+});
+
+test('an investment shows its profit after correcting its balance', async ({ page, email }) => {
+  await signIn(page, email);
+  await addAccount(page, 'Fund', 'Investment', '100');
+  await go(page, 'Accounts');
+  await button(page, /^Fund/).click();
+  await expect(page.getByText('Put in, minus taken out: $100.00')).toBeVisible();
+  await button(page, 'Correct balance').click();
+  await page.getByLabel('How much is really in it?').fill('130');
+  await expect(page.getByText('The difference is shown as profit or loss.')).toBeVisible();
+  await exact(page, 'Save').click();
+  await expect(page.getByText('Profit: $30.00')).toBeVisible();
 });
 
 test('the data can be downloaded', async ({ page, email }) => {
@@ -611,6 +643,7 @@ test('the year shows each month, and one can be opened', async ({ page, email })
   await type(page, '200');
   await choice(page, 'Salary').click();
   await button(page, 'Save $200.00').click();
+  await expect(button(page, 'Amount: $0')).toBeVisible();
   await type(page, '50');
   await choice(page, 'Home').click();
   await button(page, 'Save $50.00').click();

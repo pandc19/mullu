@@ -1,3 +1,4 @@
+import type { Account } from '@mullu/schemas';
 import { isDebt } from '@mullu/schemas';
 import { Redirect, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
@@ -8,6 +9,27 @@ import { CorrectBalanceSheet, EditAccountSheet } from '../../ui/accounts';
 import { Badge, lookOf } from '../../ui/badge';
 import { Button, Heading, Page, Text } from '../../ui/kit';
 import { Months } from '../../ui/month';
+import { useColors } from '../../ui/theme';
+
+/** What was put in an investment, and what it earned or lost since. */
+function Gain({ account, gain }: { account: Account; gain: bigint }) {
+  const { t } = useText();
+  const c = useColors();
+  return (
+    <>
+      <Text look="small">
+        {t('accounts.putIn', money(BigInt(account.balance) - gain, account.currency))}
+      </Text>
+      {gain !== 0n && (
+        <Text look="bold" style={{ color: gain > 0n ? c.income : c.action }}>
+          {gain > 0n
+            ? t('accounts.profit', money(gain, account.currency))
+            : t('accounts.loss', money(-gain, account.currency))}
+        </Text>
+      )}
+    </>
+  );
+}
 
 /** One account: what it holds, and its records. */
 export default function AccountScreen() {
@@ -34,6 +56,7 @@ export default function AccountScreen() {
           <Text look="title" role="none">
             {money(owes ? -BigInt(account.balance) : account.balance, account.currency)}
           </Text>
+          {account.gain !== null && <Gain account={account} gain={BigInt(account.gain)} />}
         </View>
       </View>
       <View style={{ marginBottom: 20 }}>

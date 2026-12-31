@@ -1,5 +1,5 @@
 import type { Tx } from '@mullu/db';
-import { accountBalances, monthlyTotals, schema } from '@mullu/db';
+import { accountBalances, investmentGains, monthlyTotals, schema } from '@mullu/db';
 import type {
   Account,
   AccountColor,
@@ -11,7 +11,7 @@ import type {
   LedgerRecord,
   MonthRecords,
 } from '@mullu/schemas';
-import { accountGroups, groupOf } from '@mullu/schemas';
+import { accountGroups, countsByKind, groupOf } from '@mullu/schemas';
 import { and, desc, eq, exists, inArray, isNull, ne, sql } from 'drizzle-orm';
 import { AppError } from './errors.ts';
 import { moneyAccount, today } from './ledger.ts';
@@ -127,6 +127,7 @@ export async function readBook(tx: Tx, user: Book['user']): Promise<Book> {
   const date = await today(tx);
   const rows = await tx.select().from(account).orderBy(account.createdAt, account.id);
   const balances = new Map((await accountBalances(tx)).map((row) => [row.id, row.balance]));
+  const gains = await investmentGains(tx);
   const uses = new Map(
     (
       await tx
@@ -153,14 +154,18 @@ export async function readBook(tx: Tx, user: Book['user']): Promise<Book> {
             kind: row.kind as AccountKind,
             currency: row.currency,
             balance: String(balances.get(row.id) ?? 0n),
+            gain: row.kind === 'investment' ? String(gains.get(row.id) ?? 0n) : null,
             icon: row.icon as AccountIcon | null,
             color: row.color as AccountColor | null,
             image: images.get(row.id) ?? null,
             hidden: row.archivedAt !== null,
+            isDefault: row.isDefault,
+            inTotal: row.inTotal ?? countsByKind(row.kind as AccountKind),
           },
         ]
       : [],
   );
+  const apart = accounts.filter((a) => !a.inTotal && BigInt(a.balance) !== 0n);
   const categories = rows.flatMap((row): Category[] =>
     row.class === 'expense' || row.class === 'income'
       ? [
@@ -186,7 +191,8 @@ export async function readBook(tx: Tx, user: Book['user']): Promise<Book> {
     workspace: { id: ws.id, name: ws.name, currency: ws.baseCurrency, timeZone: ws.timeZone },
     user,
     today: date,
-    total: sum(accounts),
+    total: sum(accounts.filter((a) => a.inTotal)),
+    notInTotal: apart.length ? sum(apart) : null,
     groups: Object.fromEntries(
       (Object.keys(accountGroups) as AccountGroup[]).map((group) => [
         group,

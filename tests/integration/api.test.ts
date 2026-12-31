@@ -63,6 +63,25 @@ describe('organizing', () => {
     expect(await me.code('PATCH', `/accounts/${card}`, { kind: 'cash' })).toBe('invalid');
   });
 
+  it('keeps investments out of the total until the user says otherwise', async () => {
+    const { book } = await withAccounts();
+    expect(book).toMatchObject({ total: '8000', notInTotal: null });
+    const fund = { id: newId(), name: 'Fund', kind: 'investment', balance: '5000' };
+    const added = await me.book('POST', '/accounts', fund);
+    expect(added).toMatchObject({ total: '8000', notInTotal: '5000' });
+    expect(added.groups.investments).toBe('5000');
+    const counted = await me.book('PATCH', `/accounts/${fund.id}`, { inTotal: true });
+    expect(counted).toMatchObject({ total: '13000', notInTotal: null });
+  });
+
+  it('has at most one default account, and hiding it takes the mark away', async () => {
+    const { bank, card } = await withAccounts();
+    const usual = (some: Book) => some.accounts.filter((a) => a.isDefault).map((a) => a.id);
+    expect(usual(await me.book('PATCH', `/accounts/${bank}`, { isDefault: true }))).toEqual([bank]);
+    expect(usual(await me.book('PATCH', `/accounts/${card}`, { isDefault: true }))).toEqual([card]);
+    expect(usual(await me.book('PATCH', `/accounts/${card}`, { hidden: true }))).toEqual([]);
+  });
+
   it('lists the records of one month only', async () => {
     const { book, lunch } = await withAccounts();
     const now = book.today.slice(0, 7);
@@ -265,6 +284,32 @@ describe('correcting a balance', () => {
     const path = `/records/${after.recent[0]!.id}`;
     expect(balances(await me.book('POST', `${path}/delete`)).Card).toBe('-2000');
     expect(balances(await me.book('POST', `${path}/restore`)).Card).toBe('-2550');
+  });
+
+  it('shows on an investment what it gained, apart from what was put in', async () => {
+    const { book, bank } = await withAccounts();
+    const fund = { id: newId(), name: 'Fund', kind: 'investment', balance: '1000' };
+    await me.book('POST', '/accounts', fund);
+    const sent = {
+      id: newId(),
+      type: 'transfer',
+      amount: '500',
+      date: book.today,
+      name: '',
+      accountId: bank,
+      toAccountId: fund.id,
+    };
+    const gain = (some: Book) => accountNamed(some, 'Fund').gain;
+    expect(gain(await me.book('POST', '/records', sent))).toBe('0');
+    const correct = (balance: string, record: boolean) =>
+      me.book('POST', `/accounts/${fund.id}/balance`, { id: newId(), balance, record });
+    const lost = await correct('1200', true);
+    expect(gain(lost)).toBe('-300');
+    expect(accountNamed(lost, 'Bank').gain).toBeNull();
+    // Never income or spending.
+    expect(lost.month).toEqual(book.month);
+    // A corrected start is money put in.
+    expect(gain(await correct('1300', false))).toBe('-300');
   });
 
   it('or changes only the balance, on the day the account started', async () => {
