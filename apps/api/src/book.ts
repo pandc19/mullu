@@ -16,22 +16,27 @@ import { and, desc, eq, exists, inArray, isNull, ne, sql } from 'drizzle-orm';
 import { AppError } from './errors.ts';
 import { moneyAccount, today } from './ledger.ts';
 import { readRules } from './rules.ts';
+import { familyOf, readSpending } from './spending.ts';
 
 const { account, accountImage, occurrence, posting, transaction, workspace } = schema;
 
-const has = (tx: Tx, accountId: string) =>
+const has = (tx: Tx, accountIds: string[]) =>
   exists(
     tx
       .select({ one: sql`1` })
       .from(posting)
-      .where(and(eq(posting.transactionId, transaction.id), eq(posting.accountId, accountId))),
+      .where(
+        and(eq(posting.transactionId, transaction.id), inArray(posting.accountId, accountIds)),
+      ),
   );
 
 /** Records as people see them: one line with an amount, instead of postings. */
 async function records(
   tx: Tx,
   status: 'posted' | 'void',
-  only: { limit: number; single?: boolean } | { month: string; accountId?: string | undefined },
+  only:
+    | { limit: number; single?: boolean }
+    | { month: string; within?: string[] | undefined; sign?: bigint },
 ): Promise<LedgerRecord[]> {
   const query = tx
     .select({
@@ -51,7 +56,7 @@ async function records(
           ? sql`to_char(${transaction.localDate}, 'YYYY-MM') = ${only.month}`
           : undefined,
         'single' in only ? isNull(occurrence.id) : undefined,
-        'month' in only && only.accountId ? has(tx, only.accountId) : undefined,
+        'month' in only && only.within ? has(tx, only.within) : undefined,
       ),
     )
     .orderBy(
@@ -77,6 +82,7 @@ async function records(
       ),
     );
 
+  const sign = ('sign' in only && only.sign) || 1n;
   return rows.map((row) => {
     const own = lines.filter((line) => line.transactionId === row.id);
     const money = own.filter((line) => line.class === 'asset' || line.class === 'liability');
@@ -96,12 +102,14 @@ async function records(
       accountId: from?.accountId ?? null,
       toAccountId: to?.accountId ?? null,
       categoryId: category?.accountId ?? null,
-      ...('month' in only && only.accountId
+      ...('month' in only && only.within
         ? {
+            // What a category receives is what the person spends.
             change: String(
-              own
-                .filter((line) => line.accountId === only.accountId)
-                .reduce((sum, line) => sum + line.amount, 0n),
+              sign *
+                own
+                  .filter((line) => only.within!.includes(line.accountId))
+                  .reduce((sum, line) => sum + line.amount, 0n),
             ),
           }
         : {}),
@@ -186,6 +194,7 @@ export async function readBook(tx: Tx, user: Book['user']): Promise<Book> {
       ]),
     ) as Book['groups'],
     month: { spending: String(month?.spending ?? 0n), income: String(month?.income ?? 0n) },
+    budget: (await readSpending(tx, date.slice(0, 7), rows)).budget,
     accounts,
     categories,
     ...(await readRules(tx, rows)),
@@ -195,8 +204,8 @@ export async function readBook(tx: Tx, user: Book['user']): Promise<Book> {
   };
 }
 
-export async function readMonth(tx: Tx, month: string, accountId?: string): Promise<MonthRecords> {
-  if (accountId) await moneyAccount(tx, accountId);
+/** The oldest month with records. */
+export async function firstMonth(tx: Tx, within?: string[]): Promise<string | null> {
   const [oldest] = await tx
     .select({ month: sql<string | null>`to_char(min(${transaction.localDate}), 'YYYY-MM')` })
     .from(transaction)
@@ -204,12 +213,30 @@ export async function readMonth(tx: Tx, month: string, accountId?: string): Prom
       and(
         eq(transaction.status, 'posted'),
         ne(transaction.type, 'opening'),
-        accountId ? has(tx, accountId) : undefined,
+        within ? has(tx, within) : undefined,
       ),
     );
-  const list = await records(tx, 'posted', { month, accountId });
-  const first = oldest?.month ?? month;
-  if (accountId) {
+  return oldest?.month ?? null;
+}
+
+export async function readMonth(
+  tx: Tx,
+  month: string,
+  only: { account?: string | undefined; category?: string | undefined } = {},
+): Promise<MonthRecords> {
+  if (only.account) await moneyAccount(tx, only.account);
+  const within = only.account
+    ? [only.account]
+    : only.category
+      ? await familyOf(tx, only.category)
+      : undefined;
+  const list = await records(tx, 'posted', {
+    month,
+    within,
+    sign: only.category ? -1n : 1n,
+  });
+  const first = (await firstMonth(tx, within)) ?? month;
+  if (within) {
     const changes = list.map((r) => BigInt(r.change ?? 0));
     const sum = (some: bigint[]) => String(some.reduce((total, n) => total + n, 0n));
     return {

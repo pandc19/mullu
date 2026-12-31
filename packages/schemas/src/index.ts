@@ -158,6 +158,8 @@ export interface Book {
   /** Cents in the visible accounts of each section. */
   groups: Record<AccountGroup, string>;
   month: { spending: string; income: string };
+  /** This month's budgets together. Null when there are none. */
+  budget: BudgetTotal | null;
   accounts: Account[];
   categories: Category[];
   /** Recurring payments, the next one to happen first. Stopped ones go last. */
@@ -170,8 +172,51 @@ export interface Book {
   trash: LedgerRecord[];
 }
 
+export interface BudgetTotal {
+  limit: string;
+  /** Only in the categories that have a budget. */
+  spent: string;
+  /** Below zero when more was spent. */
+  left: string;
+}
+export interface MonthTotal {
+  month: string;
+  spending: string;
+  income: string;
+  saved: string;
+}
+export interface CategorySpending {
+  id: string;
+  /** For a main category, with all its subcategories. */
+  spent: string;
+  /** Recorded in the category itself, in none of its subcategories. */
+  direct: string;
+  limit: string | null;
+  left: string | null;
+}
+/** Where the money went in a month, and how its year is going. */
+export interface Spending {
+  month: string;
+  /** The oldest month with records. */
+  first: string;
+  total: MonthTotal;
+  /** Categories with spending or a budget, the largest first. */
+  categories: CategorySpending[];
+  budget: BudgetTotal | null;
+  /** Spent in this month where there is no budget. */
+  unbudgeted: string;
+  year: {
+    months: MonthTotal[];
+    spending: string;
+    income: string;
+    saved: string;
+    /** Part of the income that was kept, in percent. Null without income. */
+    rate: number | null;
+  };
+}
+
 /**
- * Every record of one month, newest first. For a single account, `spending` and `income` are all
+ * Every record of one month, newest first. For a single account or category, `spending` and `income` are all
  * the money that left and entered it, transfers included.
  */
 export interface MonthRecords {

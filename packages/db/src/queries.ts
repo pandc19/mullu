@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, between, eq, inArray, sql } from 'drizzle-orm';
 import type { Tx } from './client.ts';
 import { account, posting, transaction } from './schema.ts';
 
@@ -49,5 +49,36 @@ export async function monthlyTotals(
     month: r.month,
     income: BigInt(r.income),
     spending: BigInt(r.spending),
+  }));
+}
+
+/** What moved in each category, by month, between two days. Spending is positive, income too. */
+export async function categoryTotals(
+  tx: Tx,
+  from: string,
+  to: string,
+): Promise<{ month: string; id: string; class: 'income' | 'expense'; amount: bigint }[]> {
+  const month = sql<string>`to_char(${transaction.localDate}, 'YYYY-MM')`;
+  const rows = await tx
+    .select({
+      month,
+      id: account.id,
+      class: sql<'income' | 'expense'>`${account.class}`,
+      amount: sql<string>`sum(${posting.amount})`,
+    })
+    .from(transaction)
+    .innerJoin(posting, eq(posting.transactionId, transaction.id))
+    .innerJoin(account, eq(account.id, posting.accountId))
+    .where(
+      and(
+        eq(transaction.status, 'posted'),
+        inArray(account.class, ['income', 'expense']),
+        between(transaction.localDate, from, to),
+      ),
+    )
+    .groupBy(month, account.id);
+  return rows.map((r) => ({
+    ...r,
+    amount: r.class === 'income' ? -BigInt(r.amount) : BigInt(r.amount),
   }));
 }

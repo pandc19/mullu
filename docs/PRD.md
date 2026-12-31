@@ -63,7 +63,7 @@ Priority: **P0** needed to switch from the current app, **P1** the reason to pre
 | A17 | Start with ready categories, sorted by what the money was for, or with the imported ones. No setup wizard | P0 |
 | A18 | Add an account with its name, type and current balance on one screen | P0 |
 | A19 | Accounts are shown in sections (everyday, savings, credit cards, investments, loans), each with its total | P0 |
-| A20 | Long lists stay behind a tap: Home shows the next three payments and the latest four or five records, and Settings opens one topic at a time | P0 |
+| A20 | Long lists stay behind a tap: Home shows the next three payments the latest four or five records and, if there are budgets, what is left, and Settings opens one topic at a time | P0 |
 | A21 | Opening an account shows its balance and records; editing it is one tap away | P0 |
 | A22 | An account has an icon and colour from a set, or a picture the user adds, shown wherever the account appears. No bank logos ship with the app, because they are trademarks | P1 |
 
@@ -89,7 +89,9 @@ Priority: **P0** needed to switch from the current app, **P1** the reason to pre
 
 | ID | Requirement | Priority |
 |---|---|---|
-| B1 | Monthly budget per category, with optional rollover | P0 |
+| B1 | Monthly budget per main category, set on one form. A change starts this month, and past months keep theirs | P0 |
+| B6 | Carry over what was left of a budget to the next month | P2 |
+| B7 | See spending by category, by month and against the budget, and open a category to its subcategories and records | P0 |
 | B2 | Monthly income, spending, savings rate and net worth | P0 |
 | B3 | Search and filter by account, category, merchant and date | P0 |
 | B4 | Savings goals | P1 |

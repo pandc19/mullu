@@ -31,9 +31,13 @@ export const backupTables = {
   rule_version: s.ruleVersion,
   rule_pause: s.rulePause,
   occurrence: s.occurrence,
+  budget: s.budget,
   import_batch: s.importBatch,
   import_item: s.importItem,
 } satisfies Record<string, AnyPgTable>;
+
+/** Tables that files made by an earlier version don't have. */
+const newer = new Set(['budget']);
 
 export type Cell = string | number | Date | null;
 export interface PeopleSheet {
@@ -143,6 +147,7 @@ export function readBackup(file: Uint8Array): Backup {
 
   const tables = Object.fromEntries(
     Object.entries(backupTables).map(([name, table]) => {
+      if (newer.has(name) && !book.Sheets[`_${name}`]) return [name, []];
       const columns = Object.entries<Column>(getTableColumns(table));
       const rows = XLSX.utils.sheet_to_json<Record<string, string | null>>(read(name), {
         defval: null,

@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { View } from 'react-native';
 import { useBook } from '../lib/book';
 import { money, useText } from '../lib/text';
+import { BudgetSummary } from '../ui/budgets';
 import { Button, Page, Text } from '../ui/kit';
 import { Upcoming } from '../ui/payment';
 import { Empty, Records } from '../ui/records';
@@ -21,11 +22,21 @@ export default function Home() {
 
   return (
     <Page>
-      <Text look="quiet">{t('home.spent')}</Text>
+      <View style={line}>
+        <Text look="quiet">{t('home.spent')}</Text>
+        <Button kind="plain" onPress={() => router.navigate('/spending')}>
+          {t('spending.open')}
+        </Button>
+      </View>
       <Text look="title" role="none" style={{ fontSize: 52 }}>
         {money(book.month.spending, currency)}
       </Text>
       <Text look="quiet">{t('home.income', money(book.month.income, currency))}</Text>
+      {book.budget && (
+        <View style={{ marginTop: 10 }}>
+          <BudgetSummary budget={book.budget} />
+        </View>
+      )}
 
       <View style={[line, { marginTop: 14 }]}>
         <Text look="heading">

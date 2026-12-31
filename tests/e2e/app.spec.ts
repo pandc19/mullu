@@ -563,6 +563,69 @@ test('a transfer that starts later is recorded early', async ({ page, email }) =
   await expect(button(page, /^Safe/)).toContainText('$100.00');
 });
 
+test('budgets say what is left, and which category went over', async ({ page, email }) => {
+  await signIn(page, email);
+  await addAccount(page, 'Bank', 'Bank', '1000');
+  await go(page, 'Add');
+  await type(page, '30');
+  await choice(page, 'Food').click();
+  await choice(page, 'Dinner').click();
+  await button(page, 'Save $30.00').click();
+  await go(page, 'Home');
+  await button(page, 'See spending').click();
+
+  // Without budgets it opens where the money went.
+  await expect(choice(page, 'Categories')).toBeChecked();
+  await expect(button(page, /^Food/)).toContainText('$30.00');
+  await choice(page, 'Budgets').click();
+  await button(page, 'Set budgets').click();
+  await page.getByLabel('Food').fill('100');
+  await page.getByLabel('Fun').fill('x');
+  await expect(exact(page, 'Save')).toBeDisabled();
+  await page.getByLabel('Fun').fill('50');
+  await expect(page.getByText('Total each month: $150.00')).toBeVisible();
+  await exact(page, 'Save').click();
+  await expect(page.getByText('$30.00 of $150.00 in budgets')).toBeVisible();
+  await expect(button(page, /^Food/)).toContainText('$70.00 left');
+
+  await button(page, 'Edit budgets').click();
+  await page.getByLabel('Food').fill('20');
+  await exact(page, 'Save').click();
+  await expect(button(page, /^Food/)).toContainText('$10.00 over');
+  await button(page, 'Undo').click();
+  await expect(button(page, /^Food/)).toContainText('$70.00 left');
+
+  await go(page, 'Home');
+  await expect(page.getByText('$120.00 left')).toBeVisible();
+  await button(page, 'See spending').click();
+  await button(page, /^Food/).click();
+  await expect(page.getByText('$30.00 of $100.00')).toBeVisible();
+  await expect(button(page, /^Dinner/)).toBeVisible();
+});
+
+test('the year shows each month, and one can be opened', async ({ page, email }) => {
+  await signIn(page, email);
+  await addAccount(page, 'Bank', 'Bank', '1000');
+  await go(page, 'Add');
+  await choice(page, 'Income').click();
+  await type(page, '200');
+  await choice(page, 'Salary').click();
+  await button(page, 'Save $200.00').click();
+  await type(page, '50');
+  await choice(page, 'Home').click();
+  await button(page, 'Save $50.00').click();
+  await go(page, 'Home');
+  await button(page, 'See spending').click();
+  await choice(page, 'Year').click();
+  await expect(page.getByText('Saved, 75%')).toBeVisible();
+  await expect(page.getByRole('radio', { checked: true }).last()).toHaveAccessibleName(
+    /: Spent \$50\.00, Money in \$200\.00$/,
+  );
+  await button(page, /^See /).click();
+  await expect(choice(page, 'Categories')).toBeChecked();
+  await expect(button(page, /^Home/)).toContainText('$50.00');
+});
+
 test('signing out closes the door', async ({ page, email }) => {
   await signIn(page, email);
   await go(page, 'Settings');
@@ -627,6 +690,14 @@ for (const [width, height] of [
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
         screen,
+      ).toBe(true);
+    }
+    for (const view of ['budgets', 'categories', 'year']) {
+      await page.goto(`/spending?view=${view}`);
+      await expect(page.getByRole('heading', { name: 'Spending' })).toBeVisible();
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+        view,
       ).toBe(true);
     }
   });

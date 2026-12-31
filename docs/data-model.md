@@ -78,7 +78,7 @@ erDiagram
 | `occurrence` | rule, due date, status (pending, posted, skipped), overrides, skip reason, transaction |
 | `charge_rule` | condition, percentage or fixed amount, target category |
 | `installment_plan` | purchase, number of payments, first due date |
-| `budget` | category, month, amount, rollover |
+| `budget` | category, first month, amount (empty: no budget from then on) |
 | `import_batch`, `import_item` | source, external ID, resulting transaction |
 | `ai_run` | feature, model, tokens, cost, user feedback |
 
@@ -106,6 +106,7 @@ Editing a posted transaction (not built yet) replaces its postings in one databa
 ## Definitions used in every report
 
 - **Spending:** sum of expense postings. Refunds reduce it. Transfers, investments and card payments are excluded.
+- **Budget:** spending in a main category and its subcategories, against the latest amount set on or before that month. Hidden categories have none ([ADR-0010](adr/0010-budgets.md)).
 - **Income:** sum of income postings with the sign reversed. Repayments are excluded.
 - **Savings rate:** (income - spending) / income.
 - **Net worth:** sum of asset and liability balances.

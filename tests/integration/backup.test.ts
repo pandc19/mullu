@@ -8,6 +8,7 @@ import { sampleExport } from '@mullu/importer/testing';
 import type { Tx } from '@mullu/db';
 import { sql } from 'drizzle-orm';
 import type { AnyPgTable } from 'drizzle-orm/pg-core';
+import * as XLSX from 'xlsx';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -100,6 +101,17 @@ describe('the downloaded file', () => {
     await inWorkspace(db, ws, (tx) => tx.delete(schema.workspace));
     await restore();
     expect(await inWorkspace(db, ws, everything)).toEqual(before);
+  });
+
+  it('from before there were budgets can still be loaded', async () => {
+    const me = await testApi(connection.db).person('Early');
+    const response = await me.call('GET', '/export?language=en');
+    const book = XLSX.read(new Uint8Array(await response.arrayBuffer()));
+    book.SheetNames = book.SheetNames.filter((name) => name !== '_budget');
+    delete book.Sheets['_budget'];
+    book.Workbook!.Sheets = book.Workbook!.Sheets!.filter((sheet) => sheet.name !== '_budget');
+    const old = XLSX.write(book, { type: 'buffer', bookType: 'xlsx' }) as Buffer;
+    expect(readBackup(old).tables['budget']).toEqual([]);
   });
 
   it('refuses a file that is not whole', () => {

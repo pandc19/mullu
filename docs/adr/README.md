@@ -11,5 +11,6 @@
 | [0007](0007-recurring-rules-and-occurrences.md) | Recurring rules, versions and occurrences | Accepted |
 | [0008](0008-testing.md) | Three test suites, one real database | Accepted |
 | [0009](0009-recurring-in-the-app.md) | Recurring payments record themselves when the app is opened | Accepted |
+| [0010](0010-budgets.md) | Budgets belong to main categories and change from a month on | Accepted |
 
 Copy [template.md](template.md) for new records. Statuses: Proposed, Accepted, Superseded by ADR-NNNN.

@@ -43,6 +43,13 @@
       "when": 1798741269808,
       "tag": "0005_recurring_app",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798747865856,
+      "tag": "0006_budgets",
+      "breakpoints": true
     }
   ]
 }

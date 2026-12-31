@@ -20,7 +20,10 @@ export function NavBar() {
     ? '/settings'
     : at.startsWith('/accounts')
       ? '/accounts'
-      : at === '/records' || at === '/trash' || at.startsWith('/recurring')
+      : at === '/records' ||
+          at === '/trash' ||
+          at.startsWith('/recurring') ||
+          at.startsWith('/spending')
         ? '/home'
         : at;
   const router = useRouter();

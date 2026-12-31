@@ -7,11 +7,14 @@
     "test:integration": "vitest run"
   },
   "dependencies": {
+    "@mullu/api": "workspace:*",
     "@mullu/core": "workspace:*",
     "@mullu/db": "workspace:*",
     "@mullu/importer": "workspace:*",
-    "drizzle-orm": "^0.45.4",
-    "@mullu/api": "workspace:*",
-    "@mullu/schemas": "workspace:*"
+    "@mullu/schemas": "workspace:*",
+    "drizzle-orm": "^0.45.4"
+  },
+  "devDependencies": {
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   }
 }
