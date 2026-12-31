@@ -22,7 +22,7 @@ flowchart LR
 |---|---|
 | Domain | `mullu.novaej.com`, covered by the existing wildcard DNS |
 | Database / role | `mullu-staging` / `mullu_app`. Quote the name in SQL: `CREATE DATABASE "mullu-staging"` |
-| Source | GitHub App (private repository), branch `main` |
+| Source | GitHub App, branch `main` |
 | Build pack / port | Dockerfile / 3000 |
 | Auto-deploy | On |
 | Health check | From the image; Coolify's own check off, as in `poketrain` |
@@ -44,7 +44,7 @@ All are runtime only, with Coolify's **Build Variable** option off.
 - **Build memory:** cap Node's heap at 1 GB, as `poketrain` does. If the web export is too heavy for the droplet, build the image in GitHub Actions and let Coolify pull it.
 - **Entrypoint:** runs a small script that applies pending Drizzle migrations, then starts the server. The migration command-line tool is not needed in the image. A failed migration exits, so the previous version keeps serving.
 - **`/api/health`:** returns 200 only when the database answers.
-- **CI job named `check`:** lint, type check, tests, and database tests against PostgreSQL 18.
+- **CI:** lint, type check, tests, and database tests against PostgreSQL 18.
 - **Compatible migrations:** they run while the old version is still serving, so add first and remove in a later deploy.
 
 ## Rules specific to financial data
@@ -57,7 +57,7 @@ All are runtime only, with Coolify's **Build Variable** option off.
 
 ## First deployment
 
-1. Create the GitHub repository as **private**, protect `main`, and require `check`.
+1. Done: the GitHub repository exists and `main` is protected ([CI](ci.md)).
 2. Give Coolify's GitHub App access to it.
 3. Create the role and database, and revoke public access.
 4. Add the database to the `shared-postgres` backup schedule, run a backup, and confirm the file in Spaces.
