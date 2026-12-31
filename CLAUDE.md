@@ -10,7 +10,7 @@ Personal finance app, phase 1. Start with `docs/PRD.md` and `docs/architecture.m
 - Every tenant table has `workspace_id` and a row-level security policy, with a test proving another workspace cannot read it (ADR-0006).
 - Daily entry must stay fast and simple; follow the experience principles in `docs/PRD.md`. No accounting jargon in the interface.
 - Recurring changes must preserve history and be reversible (ADR-0007).
-- Use pnpm and Drizzle, not npm or Prisma. Follow the sibling repo `../poketrain` for Docker, CI and git flow: branches `type/short-description`, PRs only, squash merges, titles `type: short description`.
+- Use pnpm and Drizzle, not npm or Prisma. Follow the sibling repo `../poketrain` for Docker, CI and git flow: branches `type/short-description`, PRs only, squash merges, titles `type: short description`. Unlike there, merging to `main` deploys nothing: `pnpm deploy:staging` does, and only the user runs it (`docs/deployment.md`).
 - The test server is small and shared (`docs/deployment.md`). Keep the image and memory use lean.
 - Tenant tables need `FORCE ROW LEVEL SECURITY`.
 - Databases are named `mullu-<environment>`: `mullu-dev`, `mullu-test` and `mullu-e2e` (automated tests only, wiped freely), `mullu-staging` (droplet), later `mullu-prod`. The hyphen needs double quotes in SQL.

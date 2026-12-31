@@ -27,6 +27,8 @@ The repository is public for now. These settings live in GitHub, not in the code
 - Review comments must be resolved.
 - It can't be deleted or force-pushed.
 
+**`staging`** (ruleset `staging`): it can't be deleted or force-pushed.
+
 **Workflows:**
 
 - Only actions made by GitHub can run. A new one from elsewhere must be allowed in Settings first.
@@ -43,7 +45,7 @@ If the repository becomes private again on the free plan, GitHub stops applying 
 |---|---|---|
 | `ci.yml` | Adapted | One job for unit and integration, because both take seconds. End to end also runs on pull requests |
 | Docker image build | Adapted | Built and started once in the end-to-end job. Nothing is pushed: Coolify builds its own |
-| `main.yml`, `deploy-staging.yml`, `deploy.yml` | No | Coolify deploys `main` to the shared droplet, as in `poketrain` |
+| `main.yml`, `deploy-staging.yml`, `deploy.yml` | No | Coolify deploys the `staging` branch, which `pnpm deploy:staging` moves ([Git flow](deployment.md#git-flow)) |
 | `infrastructure.yml`, `infrastructure-job.yml` | No | The droplet and its database belong to `shared-infra` |
 | `docs.yml` | No | There is no public docs site |
 | `production.yml` | When production is decided | Its release by tag and approval step are worth copying |

@@ -19,6 +19,7 @@
     "format:check": "prettier --check .",
     "check": "pnpm run \"/^(lint|format:check|typecheck|test|test:integration|test:e2e)$/\"",
     "prototype": "./scripts/build-prototype.sh",
+    "deploy:staging": "./scripts/deploy.sh",
     "db:setup": "./scripts/setup-db.sh",
     "db:reset": "./scripts/reset-db.sh",
     "db:generate": "pnpm --filter @mullu/db generate",
