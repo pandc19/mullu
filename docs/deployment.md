@@ -9,12 +9,32 @@ Staging runs on `shared-apps-1` through Coolify. The general procedure lives in 
 ```mermaid
 flowchart LR
   PR["Pull request<br/>CI check"] --> Main["main"]
-  Main -->|"webhook"| Coolify["Coolify builds<br/>the Dockerfile"]
+  Main -->|"pnpm deploy:staging"| Staging["staging branch"]
+  Staging -->|"webhook"| Coolify["Coolify builds<br/>the Dockerfile"]
   Coolify --> C["One container<br/>API, web app, jobs"]
   Phone["Phone or browser"] -->|"HTTPS via Cloudflare"| T["Traefik"] --> C
   C --> DB[("shared-postgres<br/>own database and role")]
   DB -->|"daily backup"| S["Spaces"]
 ```
+
+## Git flow
+
+| Branch | Purpose |
+|---|---|
+| `type/short-description` | One change, off `main`. Deleted after merging |
+| `main` | Finished work. Only through pull requests that pass CI. Merging deploys nothing |
+| `staging` | What the server runs. Always a commit of `main`. Nobody commits to it |
+
+```sh
+pnpm deploy:staging --check   # what would go out
+pnpm deploy:staging           # shows it, asks, and deploys
+```
+
+The command refuses a commit whose checks on `main` have not passed, and says when the database changes. It moves the branch forward instead of merging, so `staging` never differs from the `main` that was tested.
+
+- **Urgent fix:** the same path, with a small pull request.
+- **Going back:** revert on `main` with a pull request, then deploy. Migrations are not undone.
+- **Production, later:** a `production` branch moved the same way, from what `staging` already runs.
 
 ## Settings
 
@@ -22,9 +42,9 @@ flowchart LR
 |---|---|
 | Domain | `mullu.novaej.com`, covered by the existing wildcard DNS |
 | Database / role | `mullu-staging` / `mullu_app`. Quote the name in SQL: `CREATE DATABASE "mullu-staging"` |
-| Source | GitHub App, branch `main` |
+| Source | GitHub App, branch `staging` |
 | Build pack / port | Dockerfile / 3000 |
-| Auto-deploy | On |
+| Auto-deploy | On. Only `staging` triggers it, so merging to `main` deploys nothing |
 | Health check | From the image; Coolify's own check off, as in `poketrain` |
 
 ## Environment variables
@@ -62,7 +82,7 @@ All are runtime only, with Coolify's **Build Variable** option off.
 2. Give Coolify's GitHub App access to it.
 3. Create the role and database, and revoke public access.
 4. Add the database to the `shared-postgres` backup schedule, run a backup, and confirm the file in Spaces.
-5. Create the application in Coolify with the settings above and deploy.
+5. Run `pnpm deploy:staging` once, which creates the `staging` branch. Then create the application in Coolify with the settings above and deploy.
 6. Create the owner's account from the container's terminal in Coolify: `node create-owner.mjs`. Add `--workspace <id>` to use imported data. Then confirm that sign-up is refused.
 7. Restore a backup into a scratch database and compare balances.
 8. Add the app to the table in `shared-infra/docs/deployment-reference.md`.
@@ -73,4 +93,4 @@ Check free memory and disk on the droplet before step 5 (`free -h`, `df -h /`).
 
 - Up to a day of entries can be lost, because backups are daily.
 - Moving the droplet back to its intended region replaces it and wipes its databases. Back up and verify first, as described in `shared-infra`.
-- Coolify's rollback is disabled on this server. Roll back with a revert and a new deploy. Migrations are not undone.
+- Coolify's rollback is disabled on this server. Go back as described in [Git flow](#git-flow).

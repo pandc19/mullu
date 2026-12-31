@@ -1,4 +1,4 @@
-# Built by Coolify on the droplet (push to main -> build -> deploy). docs/deployment.md
+# Built by Coolify on the droplet (push to staging -> build -> deploy). docs/deployment.md
 # Everything is packed into a few files, so the final image has no node_modules.
 
 FROM node:24-slim AS build
