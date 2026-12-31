@@ -5,6 +5,7 @@
 
 export type {
   AccountChange,
+  BalanceChange,
   CategoryChange,
   NewAccount,
   NewCategory,

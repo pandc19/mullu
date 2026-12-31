@@ -252,6 +252,57 @@ describe('records', () => {
   });
 });
 
+describe('correcting a balance', () => {
+  const correct = (id: string, balance: string, record: boolean) =>
+    me.book('POST', `/accounts/${id}/balance`, { id: newId(), balance, record });
+
+  it('leaves a record that is not spending and can be deleted and restored', async () => {
+    const { card } = await withAccounts();
+    const after = await correct(card, '2550', true);
+    expect(balances(after)).toEqual({ Bank: '10000', Card: '-2550' });
+    expect(after.month).toEqual({ spending: '0', income: '0' });
+    expect(after.recent.map((r) => [r.type, r.amount])).toEqual([['adjustment', '-550']]);
+    const path = `/records/${after.recent[0]!.id}`;
+    expect(balances(await me.book('POST', `${path}/delete`)).Card).toBe('-2000');
+    expect(balances(await me.book('POST', `${path}/restore`)).Card).toBe('-2550');
+  });
+
+  it('or changes only the balance, on the day the account started', async () => {
+    const { bank, card } = await withAccounts();
+    await correct(card, '2550', false);
+    const after = await correct(bank, '-300', false);
+    expect(balances(after)).toEqual({ Bank: '-300', Card: '-2550' });
+    expect(after.recent).toEqual([]);
+    expect(after.month).toEqual({ spending: '0', income: '0' });
+  });
+
+  it('works on an account that started empty, and does nothing when it already matches', async () => {
+    const { bank } = await withAccounts();
+    const id = newId();
+    await me.book('POST', '/accounts', { id, name: 'Wallet', kind: 'cash', balance: '0' });
+    expect(balances(await correct(id, '700', false)).Wallet).toBe('700');
+    expect((await correct(bank, '10000', true)).recent).toEqual([]);
+  });
+
+  it('sent twice, it does not swallow what was recorded in between', async () => {
+    const { bank, lunch } = await withAccounts();
+    const body = { id: newId(), balance: '9000', record: true };
+    await me.book('POST', `/accounts/${bank}/balance`, body);
+    await me.book('POST', '/records', lunch());
+    const again = await me.book('POST', `/accounts/${bank}/balance`, body);
+    expect(balances(again).Bank).toBe('8350');
+  });
+
+  it('refuses categories and other people’s accounts', async () => {
+    const { book, bank } = await withAccounts();
+    const body = { id: newId(), balance: '1', record: true };
+    const food = starter(book, 'food').id;
+    expect(await me.code('POST', `/accounts/${food}/balance`, body)).toBe('invalid');
+    const other = await api.person(`Person${++people}`);
+    expect(await other.code('POST', `/accounts/${bank}/balance`, body)).toBe('not-found');
+  });
+});
+
 describe('categories', () => {
   it('renaming stops following the language, hiding keeps records', async () => {
     const { lunch, book } = await withAccounts();

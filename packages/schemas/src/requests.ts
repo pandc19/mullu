@@ -48,6 +48,12 @@ export const accountChange = z.object({
   hidden: z.boolean().optional(),
 });
 
+/**
+ * What the account really holds or, for a card or loan, what is really owed. With `record`, the
+ * difference is a line dated today. Without it, the starting balance changes and no line appears.
+ */
+export const balanceChange = z.object({ id, balance: cents, record: z.boolean() });
+
 export const recordsQuery = z.object({
   month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
   account: id.optional(),
@@ -57,4 +63,5 @@ export type NewRecord = z.input<typeof newRecord>;
 export type NewCategory = z.input<typeof newCategory>;
 export type CategoryChange = z.input<typeof categoryChange>;
 export type NewAccount = z.input<typeof newAccount>;
+export type BalanceChange = z.input<typeof balanceChange>;
 export type AccountChange = z.input<typeof accountChange>;

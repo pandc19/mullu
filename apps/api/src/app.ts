@@ -3,6 +3,7 @@ import { inWorkspace, workspacesOf } from '@mullu/db';
 import type { Book, ErrorCode } from '@mullu/schemas';
 import {
   accountChange,
+  balanceChange,
   categoryChange,
   newAccount,
   newCategory,
@@ -19,8 +20,10 @@ import { routePath } from 'hono/route';
 import { secureHeaders } from 'hono/secure-headers';
 import { z } from 'zod';
 import type { Auth } from './auth.ts';
+import { languageFrom } from '@mullu/i18n';
 import { readBook, readMonth } from './book.ts';
 import { AppError } from './errors.ts';
+import { exportBudget } from './export.ts';
 import * as ledger from './ledger.ts';
 
 export interface AppOptions {
@@ -121,6 +124,16 @@ export function createApp({ db, auth, appUrl, webDir, log = console.error }: App
       await inWorkspace(db, c.get('workspaceId'), (tx) => readMonth(tx, month, account)),
     );
   });
+  app.get('/api/export', async (c) => {
+    const language = languageFrom(c.req.query('language'));
+    const { file, name } = await inWorkspace(db, c.get('workspaceId'), (tx) =>
+      exportBudget(tx, c.get('user'), language),
+    );
+    return c.body(new Uint8Array(file), 200, {
+      'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'Content-Disposition': `attachment; filename="${name}"`,
+    });
+  });
   app.get('/api/images/:id', async (c) => {
     const id = paramId(c);
     const data = await inWorkspace(db, c.get('workspaceId'), (tx) => ledger.readImage(tx, id));
@@ -153,6 +166,10 @@ export function createApp({ db, auth, appUrl, webDir, log = console.error }: App
   app.patch('/api/accounts/:id', async (c) => {
     const input = await body(c, accountChange);
     return change(c, (tx) => ledger.changeAccount(tx, paramId(c), input));
+  });
+  app.post('/api/accounts/:id/balance', async (c) => {
+    const input = await body(c, balanceChange);
+    return change(c, (tx, ws) => ledger.correctBalance(tx, ws, paramId(c), input));
   });
   app.all('/api/*', () => {
     throw new AppError('not-found');
