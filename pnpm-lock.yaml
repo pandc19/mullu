@@ -337,6 +337,9 @@ importers:
       '@mullu/db':
         specifier: workspace:*
         version: link:../db
+      '@mullu/i18n':
+        specifier: workspace:*
+        version: link:../i18n
       drizzle-orm:
         specifier: ^0.45.4
         version: 0.45.4(@types/pg@8.23.1)(kysely@0.29.10)(pg@8.23.1)
