@@ -51,6 +51,34 @@ The importer first reproduces the old data exactly. These changes are then offer
 | Income from people paying their share | Settlement of money owed, or a reduction of the original expense |
 | VAT on digital services | Attach to the original purchase and propose a charge rule |
 
+## Bringing a past year into a budget in use
+
+For comparing with an earlier year when the budget was started by hand. `pnpm import:budget` creates a new budget; `pnpm import:history` adds to an existing one.
+
+1. `pnpm import:history data/<export>.xlsx --year 2026` writes `data/history-2026.xlsx`, a review file with one row per old account and category.
+2. Fill in **Goes to** with a category of the app, in English or Spanish: `Food > Groceries`, or only `Groceries` when no other has that name. Accounts are matched by name and need an answer only when the name differs. Other answers:
+
+   | Answer | Meaning |
+   |---|---|
+   | `By name` | Run step 1 again: the category gets a row for each record name. Answers are kept |
+   | `Leave out` | Not imported, such as money invested, which was not spent |
+   | `No account` | For an old account that is not in the app. Its records count in the month, and its name is kept as a note |
+
+3. Add `--email <who signs in>` to try it on the database in `DATABASE_URL`. It shows the totals and saves nothing.
+4. Add `--commit` to save.
+
+How it behaves:
+
+- **No balance changes.** The balances typed in the app already include that year. Each account's starting balance is lowered or raised by exactly what the records add. If any balance would differ, nothing is saved.
+- Income, spending, transfers and fees are imported. Opening balances, corrections and recurring series are not: old subscription charges arrive as separate records.
+- A transfer needs both accounts. Otherwise it is left out.
+- A second run adds only new records. To change where something goes, take the import out and repeat.
+- It warns about records already in the app with the same day, kind and amount.
+- `--remove --commit` with the email, and no file, takes it all out again.
+- An imported record is like any other: deleting it in the app changes that account's balance.
+
+For staging, see [Deployment](deployment.md#running-a-command-on-staging-data).
+
 ## Checks
 
 - Row counts match `_Manifest`.

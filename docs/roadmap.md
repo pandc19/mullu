@@ -41,6 +41,7 @@ Phases are ordered by dependency. Each one ends with something usable and a clea
 - [x] Accounts in sections, settings as a menu, and every record month by month
 - [x] Each account opens with its records, and has an icon or the user's own picture (adding a picture needs the web app until the iOS build has its own picker)
 - [x] Recurring payments in the app, transfers included, with a list of common services
+- [x] A past year brought into a budget in use, to compare with it ([import](import-budget-app.md))
 - [ ] Editing a record
 - [x] Monthly budgets, and charts by category and by month
 - [ ] Search and export
