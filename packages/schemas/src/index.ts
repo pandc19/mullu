@@ -94,7 +94,8 @@ export interface LedgerRecord {
   name: string;
   /** Cents. Only adjustments and money returned can be negative. */
   amount: string;
-  accountId: string;
+  /** Null in imported records that never had an account. */
+  accountId: string | null;
   toAccountId: string | null;
   categoryId: string | null;
   recurring: boolean;

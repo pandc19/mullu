@@ -83,15 +83,19 @@ async function records(
     const own = lines.filter((line) => line.transactionId === row.id);
     const money = own.filter((line) => line.class === 'asset' || line.class === 'liability');
     const category = own.find((line) => line.class === 'expense' || line.class === 'income');
-    const total = money.reduce((sum, line) => sum + line.amount, 0n);
+    // An imported record may have no account: the other side of its category is its amount.
+    const total = (money.length ? money : own.filter((line) => line.class === 'equity')).reduce(
+      (sum, line) => sum + line.amount,
+      0n,
+    );
     const type = row.type === 'opening' ? 'adjustment' : row.type;
     const to = type === 'transfer' ? money.find((line) => line.amount > 0n) : undefined;
-    const from = money.find((line) => line !== to) ?? own[0]!;
+    const from = money.find((line) => line !== to);
     return {
       ...row,
       type,
       amount: String(to ? to.amount : type === 'expense' ? -total : total),
-      accountId: from.accountId,
+      accountId: from?.accountId ?? null,
       toAccountId: to?.accountId ?? null,
       categoryId: category?.accountId ?? null,
       ...('month' in only && only.accountId

@@ -134,7 +134,7 @@ export default function Add() {
       amount: r.amount,
       date: book.today,
       name: r.name,
-      accountId: accounts.some((a) => a.id === r.accountId) ? r.accountId : accountId!,
+      accountId: accounts.find((a) => a.id === r.accountId)?.id ?? accountId!,
       categoryId: r.categoryId!,
     };
     void change('POST', '/records', body, {

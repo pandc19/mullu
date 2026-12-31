@@ -4,7 +4,7 @@ Based on a real export: format `com.budget.portable-xlsx`, schema version 7, app
 
 ## Before importing
 
-The owner confirmed that the 2026 export is all the history to import. A newer export will be used for the final move. Put files in `data/`, which git ignores.
+The first export covered 2026 only. Later ones hold the full history, including records from before the old app had accounts (trap 14). Put files in `data/`, which git ignores.
 
 ## Sheets
 
@@ -38,6 +38,7 @@ The owner confirmed that the 2026 export is all the history to import. A newer e
 
 12. **Small negative amounts exist.** One record was -0.01, a rounding correction. Import it as money returned.
 13. **A subscription's first bill can be later than its first charge.** Start the rule at the first charge.
+14. **Older records have no account.** `account_id` is empty in records made before accounts were in use. Post them against the hidden equity account `no-account`: they count in the history and in each month's totals, and no balance changes, as in the old app. Their recurring series are imported as separate records, since a rule needs an account to pay from.
 
 ## Reclassification, with the user's approval
 

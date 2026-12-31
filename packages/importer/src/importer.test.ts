@@ -78,6 +78,29 @@ describe('oddities seen in real exports', () => {
       { accountId: 'food', amount: -1n },
     ]);
   });
+  it('keeps records without an account in the months, outside every balance', () => {
+    const sheets = sampleExport();
+    const loose = { account_id: null, booking_id: 'old' };
+    sheets['Records']!.push(
+      record('o1', '2024-08-01', 12.5, loose),
+      record('o2', '2024-09-01', 12.5, loose),
+      record('o3', '2024-08-03', 700, {
+        account_id: null,
+        is_income: true,
+        category_id: 'salary',
+      }),
+    );
+    const plan = planBudgetImport(withManifest(sheets));
+    expect(plan.problems).toEqual([]);
+    expect(planBalances(plan)).toEqual(planBalances(planBudgetImport(sampleExport())));
+    expect(find(plan, 'o1').postings).toEqual([
+      { accountId: 'food', amount: 1250n },
+      { accountId: 'system:no-account', amount: -1250n },
+    ]);
+    expect(plan.rules).toHaveLength(3);
+    expect(plan.notes.join('\n')).toContain('3 records from 2024-08-01 to 2024-09-01');
+    expect(plan.notes.join('\n')).toContain('1 recurring series');
+  });
   it('starts a subscription at its first charge when the listed first bill is later', () => {
     const sheets = sampleExport();
     sheets['SubscriptionModels']![0]!['payment_date_utc'] = '2026-02-06T15:00:00.000Z';

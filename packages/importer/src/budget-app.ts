@@ -111,7 +111,8 @@ const shapes = {
     source_uid: required,
     category_id: required,
     subcategory_id: z.string().nullish(),
-    account_id: required,
+    /** Empty in records made before the old app had accounts, or without choosing one. */
+    account_id: required.nullable(),
     occurred_at_utc: instant,
     original_currency: required,
     original_amount: amount,
@@ -159,6 +160,7 @@ const shapes = {
 
 const OPENING = 'system:opening';
 const ADJUSTMENT = 'system:adjustment';
+const NO_ACCOUNT = 'system:no-account';
 const FEES = 'mullu:transfer-fees';
 const REVIEW_OUT = 'mullu:review-out';
 const REVIEW_IN = 'mullu:review-in';
@@ -316,23 +318,37 @@ export function planBudgetImport(sheets: Sheets): Plan {
     tags.set(l.record_id, [...(tags.get(l.record_id) ?? []), l.label]);
 
   // Income and expenses -----------------------------------------------------
-  type RecordRow = z.output<typeof shapes.Records>;
+  type RecordRow = z.output<typeof shapes.Records> & { account_id: string };
   const series = new Map<string, RecordRow[]>();
   const categoryOf = (r: RecordRow) =>
     r.subcategory_id && accounts.has(r.subcategory_id) ? r.subcategory_id : r.category_id;
   const labelOf = (r: RecordRow) =>
     r.note ?? tags.get(r.source_uid)?.[0] ?? accounts.get(categoryOf(r))?.name ?? 'No description';
 
-  for (const r of read('Records')) {
+  // They count in the history and in each month, but no balance changes, as in the old app.
+  const withoutAccount: LocalDate[] = [];
+  const looseSeries = new Set<string>();
+  for (const row of read('Records')) {
+    const r: RecordRow = {
+      ...row,
+      account_id: row.account_id ?? system(NO_ACCOUNT, 'equity', 'No account'),
+    };
     const what = `Record of ${day(r.occurred_at_utc)}`;
     if (!usable(r.account_id, r.original_currency, what)) continue;
     if (!accounts.has(r.category_id)) {
       problems.push(`${what} uses an unknown category`);
       continue;
     }
-    if (r.booking_id) series.set(r.booking_id, [...(series.get(r.booking_id) ?? []), r]);
+    if (row.account_id === null) {
+      withoutAccount.push(day(r.occurred_at_utc));
+      // A recurring payment needs an account to be paid from.
+      if (r.booking_id) looseSeries.add(r.booking_id);
+    } else if (r.booking_id) {
+      series.set(r.booking_id, [...(series.get(r.booking_id) ?? []), r]);
+    }
     if (r.original_amount === 0n) {
-      if (!r.booking_id) notes.push(`${what} "${labelOf(r)}" is zero and was left out`);
+      if (!r.booking_id || row.account_id === null)
+        notes.push(`${what} "${labelOf(r)}" is zero and was left out`);
       continue;
     }
     // A negative amount is a correction, such as a card rounding a cent in your favour.
@@ -358,6 +374,17 @@ export function planBudgetImport(sheets: Sheets): Plan {
         : expense(r.account_id, [{ accountId: categoryOf(r), amount: size }]),
     });
   }
+
+  if (withoutAccount.length) {
+    withoutAccount.sort();
+    notes.push(
+      `${withoutAccount.length} records from ${withoutAccount[0]!} to ${withoutAccount.at(-1)!} have no account. They count in each month, but not in any balance`,
+    );
+  }
+  if (looseSeries.size)
+    notes.push(
+      `${looseSeries.size} recurring series have records without an account, which were imported as separate records`,
+    );
 
   // Transfers, fees and adjustments -----------------------------------------
   const entries = read('AccountTransactions');

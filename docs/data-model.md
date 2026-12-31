@@ -14,7 +14,7 @@ Accounts have a class:
 | Liability | Credit card, loan | Account |
 | Expense | Food, transport, bank fees | Category |
 | Income | Salary, interest | Category |
-| Equity | Opening balances, adjustments | Hidden |
+| Equity | Opening balances, adjustments, imported records without an account | Hidden |
 
 Sign convention: positive increases assets and expenses. Money coming from income, liabilities or equity is negative.
 
