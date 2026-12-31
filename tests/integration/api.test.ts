@@ -267,6 +267,32 @@ describe('correcting a balance', () => {
     expect(balances(await me.book('POST', `${path}/restore`)).Card).toBe('-2550');
   });
 
+  it('shows on an investment what it gained, apart from what was put in', async () => {
+    const { book, bank } = await withAccounts();
+    const fund = { id: newId(), name: 'Fund', kind: 'investment', balance: '1000' };
+    await me.book('POST', '/accounts', fund);
+    const sent = {
+      id: newId(),
+      type: 'transfer',
+      amount: '500',
+      date: book.today,
+      name: '',
+      accountId: bank,
+      toAccountId: fund.id,
+    };
+    const gain = (some: Book) => accountNamed(some, 'Fund').gain;
+    expect(gain(await me.book('POST', '/records', sent))).toBe('0');
+    const correct = (balance: string, record: boolean) =>
+      me.book('POST', `/accounts/${fund.id}/balance`, { id: newId(), balance, record });
+    const lost = await correct('1200', true);
+    expect(gain(lost)).toBe('-300');
+    expect(accountNamed(lost, 'Bank').gain).toBeNull();
+    // Never income or spending.
+    expect(lost.month).toEqual(book.month);
+    // A corrected start is money put in.
+    expect(gain(await correct('1300', false))).toBe('-300');
+  });
+
   it('or changes only the balance, on the day the account started', async () => {
     const { bank, card } = await withAccounts();
     await correct(card, '2550', false);
