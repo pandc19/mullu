@@ -1,0 +1,45 @@
+# Weekly, Monday morning in Ecuador. Each pull request goes through CI and is merged by the owner.
+# - cooldown: a release is proposed only after 14 days, which keeps a hijacked one out.
+# - groups: minor and patch updates together. Majors, and the libraries that hold the data, alone.
+version: 2
+
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '08:00'
+      timezone: America/Guayaquil
+    cooldown:
+      default-days: 14
+    commit-message:
+      prefix: chore
+    ignore:
+      # Moves by hand, with .nvmrc.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
+      # typescript-eslint must support it first.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
+    groups:
+      routine:
+        patterns: ['*']
+        exclude-patterns: [drizzle-orm, drizzle-kit, pg]
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '08:00'
+      timezone: America/Guayaquil
+    cooldown:
+      default-days: 14
+    commit-message:
+      prefix: ci
+    groups:
+      actions:
+        patterns: ['*']
+        update-types: [minor, patch]

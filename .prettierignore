@@ -1,0 +1,8 @@
+*.md
+pnpm-lock.yaml
+docs/
+design/
+data/
+packages/db/migrations/meta/
+playwright-report/
+test-results/

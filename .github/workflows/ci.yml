@@ -1,5 +1,8 @@
 name: CI
 
+# docs/ci.md. Everything runs on pull requests and again on main, because a private repository on
+# GitHub's free plan can't require a branch to be up to date before merging. A change that only
+# touches docs skips the checks.
 on:
   pull_request:
     branches: [main]
@@ -8,21 +11,48 @@ on:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
 jobs:
-  check:
-    name: Types, unit and integration
+  changes:
+    name: What changed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          # A first push has no usable "before": check everything.
+          if ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            echo code=true >> "$GITHUB_OUTPUT"
+          elif git diff --name-only "$BASE...HEAD" | grep -qEv '^docs/|\.md$'; then
+            echo code=true >> "$GITHUB_OUTPUT"
+          else
+            echo code=false >> "$GITHUB_OUTPUT"
+            echo 'Docs only: checks skipped.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  checks:
+    name: Lint, types, unit, integration, audit
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     services:
       postgres:
         image: postgres:18
         env:
-          POSTGRES_PASSWORD: postgres
+          # An empty database that lives only for this run and is unreachable from outside it.
+          POSTGRES_HOST_AUTH_METHOD: trust
         ports: ['5432:5432']
         options: >-
           --name postgres18
@@ -32,16 +62,22 @@ jobs:
       - run: corepack enable
       - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm format:check
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm db:setup
       - run: pnpm test:integration
+      # High and critical fail the build; lower findings are reviewed by hand.
+      - run: pnpm audit --prod --audit-level high
 
   e2e:
     name: End to end
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -49,7 +85,7 @@ jobs:
       - run: corepack enable
       - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @mullu/e2e-tests exec playwright install --with-deps chromium
