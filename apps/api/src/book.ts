@@ -11,7 +11,7 @@ import type {
   LedgerRecord,
   MonthRecords,
 } from '@mullu/schemas';
-import { accountGroups, groupOf } from '@mullu/schemas';
+import { accountGroups, countsByKind, groupOf } from '@mullu/schemas';
 import { and, desc, eq, exists, inArray, isNull, ne, sql } from 'drizzle-orm';
 import { AppError } from './errors.ts';
 import { moneyAccount, today } from './ledger.ts';
@@ -159,10 +159,13 @@ export async function readBook(tx: Tx, user: Book['user']): Promise<Book> {
             color: row.color as AccountColor | null,
             image: images.get(row.id) ?? null,
             hidden: row.archivedAt !== null,
+            isDefault: row.isDefault,
+            inTotal: row.inTotal ?? countsByKind(row.kind as AccountKind),
           },
         ]
       : [],
   );
+  const apart = accounts.filter((a) => !a.inTotal && BigInt(a.balance) !== 0n);
   const categories = rows.flatMap((row): Category[] =>
     row.class === 'expense' || row.class === 'income'
       ? [
@@ -188,7 +191,8 @@ export async function readBook(tx: Tx, user: Book['user']): Promise<Book> {
     workspace: { id: ws.id, name: ws.name, currency: ws.baseCurrency, timeZone: ws.timeZone },
     user,
     today: date,
-    total: sum(accounts),
+    total: sum(accounts.filter((a) => a.inTotal)),
+    notInTotal: apart.length ? sum(apart) : null,
     groups: Object.fromEntries(
       (Object.keys(accountGroups) as AccountGroup[]).map((group) => [
         group,

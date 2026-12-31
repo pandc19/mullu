@@ -206,6 +206,25 @@ test('accounts are grouped, and one can move to another section', async ({ page,
   await expect(button(page, /^Rainy day/)).toBeVisible();
 });
 
+test('the account to use first is already chosen, and one can stay out of the total', async ({
+  page,
+  email,
+}) => {
+  await signIn(page, email);
+  await addAccount(page, 'Bank', 'Bank', '100');
+  await addAccount(page, 'Visa', 'Credit card', '30');
+  await addAccount(page, 'Fund', 'Investment', '500');
+  await expect(page.getByText('$70.00', { exact: true })).toBeVisible();
+  await expect(page.getByText('Not counted here: $500.00')).toBeVisible();
+  await button(page, /^Visa/).click();
+  await exact(page, 'Edit').click();
+  await page.getByRole('checkbox', { name: 'Use first when adding a record' }).click();
+  await exact(page, 'Save').click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await page.goto('/');
+  await expect(button(page, /Visa/)).toBeVisible();
+});
+
 test('an account opens with its own records', async ({ page, email }) => {
   await signIn(page, email);
   await addAccount(page, 'Bank', 'Bank', '100');
