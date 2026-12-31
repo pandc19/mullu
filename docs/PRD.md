@@ -48,8 +48,8 @@ Priority: **P0** needed to switch from the current app, **P1** the reason to pre
 | A2 | Record income and expenses with date, account, category, merchant, note and tags | P0 |
 | A3 | Transfer between accounts as one entry, with an optional fee | P0 |
 | A4 | Credit cards with limit, statement day, due day, amount owed and card payments | P0 |
-| A5 | ATM withdrawal moves money to a cash account instead of counting as spending | P0 |
-| A6 | Reconcile an account against the bank's balance, with an explicit adjustment | P0 |
+| A5 | An ATM withdrawal is spending in "Cash spending", so small cash payments need no record. Someone who tracks their cash adds a cash account and records a transfer instead | P0 |
+| A6 | Correct a balance by typing what the bank says, or what an investment is worth. Either a record is left, which can be deleted, or only the starting balance changes. It is never income or spending | P0 |
 | A7 | Split one transaction across several categories | P1 |
 | A8 | Track what other people owe: split an expense, then settle it when they pay | P1 |
 | A9 | Installment purchases (*diferidos*): full debt now, scheduled monthly charges | P1 |
@@ -60,7 +60,7 @@ Priority: **P0** needed to switch from the current app, **P1** the reason to pre
 | A14 | Categories with one level of subcategories. Choosing a subcategory is optional | P0 |
 | A15 | Add a category or subcategory from the entry screen: type its name and it is already chosen | P0 |
 | A16 | Rename, move or hide a category. Its records keep it, and totals of the parent include its subcategories | P0 |
-| A17 | Start with a short set of categories, or with the imported ones. No setup wizard | P0 |
+| A17 | Start with ready categories, sorted by what the money was for, or with the imported ones. No setup wizard | P0 |
 | A18 | Add an account with its name, type and current balance on one screen | P0 |
 | A19 | Accounts are shown in sections (everyday, savings, credit cards, investments, loans), each with its total | P0 |
 | A20 | Long lists stay behind a tap: Home shows the five latest records, and Settings opens one topic at a time | P0 |
@@ -91,7 +91,7 @@ Priority: **P0** needed to switch from the current app, **P1** the reason to pre
 | B2 | Monthly income, spending, savings rate and net worth | P0 |
 | B3 | Search and filter by account, category, tag, merchant and date | P0 |
 | B4 | Savings goals | P1 |
-| B5 | Export everything to CSV or JSON | P0 |
+| B5 | Download everything as one Excel file that people can read and that can be loaded into another database without losing anything | P0 |
 
 ### Import
 

@@ -1,0 +1,108 @@
+import { testApi } from '@mullu/api/testing';
+import { newId } from '@mullu/core';
+import { inWorkspace, schema } from '@mullu/db';
+import { freshTestDatabase } from '@mullu/db/testing';
+import { planBudgetImport, readWorkbook, savePlan } from '@mullu/importer';
+import { backupTables, readBackup, restoreBackup } from '@mullu/importer/backup';
+import { sampleExport } from '@mullu/importer/testing';
+import type { Tx } from '@mullu/db';
+import { sql } from 'drizzle-orm';
+import type { AnyPgTable } from 'drizzle-orm/pg-core';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+let connection: Awaited<ReturnType<typeof freshTestDatabase>>;
+beforeAll(async () => {
+  connection = await freshTestDatabase();
+});
+afterAll(() => connection.close());
+
+/** Every row of the budget, in an order that does not depend on when it was saved. */
+async function everything(tx: Tx) {
+  const all: Record<string, string[]> = {};
+  for (const [name, table] of Object.entries(backupTables)) {
+    const rows = await tx.select().from(table as AnyPgTable);
+    all[name] = rows
+      .map((row) =>
+        JSON.stringify(row, (_, v: unknown) => (typeof v === 'bigint' ? v.toString() : v)),
+      )
+      .sort();
+  }
+  return all;
+}
+
+describe('the downloaded file', () => {
+  it('has every table of a budget', async () => {
+    const { rows } = await connection.db.execute(
+      sql`select table_name from information_schema.columns
+          where table_schema = 'public' and column_name = 'workspace_id'`,
+    );
+    const tables = rows.map((row) => row['table_name'] as string).sort();
+    // Who can sign in is not part of a budget.
+    expect(
+      ['member', ...Object.keys(backupTables)].filter((t) => t !== 'workspace').sort(),
+    ).toEqual(tables);
+  });
+
+  it('brings back everything, to the cent, where the budget does not exist', async () => {
+    const { db } = connection;
+    const api = testApi(db);
+    const me = await api.person('Saver');
+    const { workspace, categories, today } = await me.book();
+    const ws = workspace.id;
+    await inWorkspace(db, ws, (tx) => savePlan(tx, ws, planBudgetImport(sampleExport())));
+    // The largest picture, one record without a name and another in the trash.
+    const image = Buffer.concat([Buffer.from('ffd8ff', 'hex'), Buffer.alloc(40_957, 7)]);
+    const { accounts } = await me.book();
+    const accountId = accounts[0]!.id;
+    await me.book('PATCH', `/accounts/${accountId}`, { image: image.toString('base64') });
+    const record = (name: string) => ({
+      id: newId(),
+      type: 'expense',
+      amount: '1234',
+      date: today,
+      name,
+      accountId,
+      categoryId: categories.find((c) => c.starterKey === 'groceries')!.id,
+    });
+    await me.book('POST', '/records', record(''));
+    const trashed = record('=1+1');
+    await me.book('POST', '/records', trashed);
+    await me.book('POST', `/records/${trashed.id}/delete`);
+
+    const response = await me.call('GET', '/export?language=es');
+    expect(response.status).toBe(200);
+    const file = new Uint8Array(await response.arrayBuffer());
+
+    // What a person sees when opening it.
+    const dir = mkdtempSync(join(tmpdir(), 'mullu-'));
+    writeFileSync(join(dir, 'a.xlsx'), file);
+    const sheets = readWorkbook(join(dir, 'a.xlsx'));
+    rmSync(dir, { recursive: true });
+    expect(Object.keys(sheets).filter((name) => !name.startsWith('_'))).toEqual([
+      'Registros',
+      'Cuentas',
+    ]);
+    expect(sheets['Registros']!.filter((r) => r['Monto'] === 12.34)).toMatchObject([
+      { Categoría: 'Comida', Subcategoría: 'Supermercado', Nombre: null, Eliminado: null },
+      { Nombre: '=1+1', Eliminado: 'Sí' },
+    ]);
+
+    const before = await inWorkspace(db, ws, everything);
+    expect(before['account_image']).toHaveLength(1);
+    expect(before['occurrence']!.length).toBeGreaterThan(5);
+    const backup = readBackup(file);
+    expect(backup.workspaceId).toBe(ws);
+    const restore = () => inWorkspace(db, ws, (tx) => restoreBackup(tx, backup));
+    await expect(restore()).rejects.toThrow('already exists');
+    await inWorkspace(db, ws, (tx) => tx.delete(schema.workspace));
+    await restore();
+    expect(await inWorkspace(db, ws, everything)).toEqual(before);
+  });
+
+  it('refuses a file that is not whole', () => {
+    expect(() => readBackup(new TextEncoder().encode('a,b\n1,2'))).toThrow('not a complete');
+  });
+});

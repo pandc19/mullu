@@ -111,6 +111,10 @@ async function records(
   });
 }
 
+/** Every record there is, for the export. */
+export const allRecords = (tx: Tx, status: 'posted' | 'void') =>
+  records(tx, status, { limit: 2_147_483_647 });
+
 export async function readBook(tx: Tx, user: Book['user']): Promise<Book> {
   const [ws] = await tx.select().from(workspace);
   if (!ws) throw new AppError('no-workspace');

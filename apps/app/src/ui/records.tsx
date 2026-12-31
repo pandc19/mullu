@@ -87,7 +87,7 @@ export function Records({ records, byDay }: { records: LedgerRecord[]; byDay?: b
                 {money(shown(r), currency)}
               </Text>
             }
-            onPress={r.type === 'adjustment' ? undefined : () => setOpen(r)}
+            onPress={() => setOpen(r)}
           />
         </View>
       ))}

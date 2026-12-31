@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useBook } from '../../lib/book';
 import { money, useText } from '../../lib/text';
-import { EditAccountSheet } from '../../ui/accounts';
+import { CorrectBalanceSheet, EditAccountSheet } from '../../ui/accounts';
 import { Badge, lookOf } from '../../ui/badge';
 import { Button, Heading, Page, Text } from '../../ui/kit';
 import { Months } from '../../ui/month';
@@ -15,6 +15,7 @@ export default function AccountScreen() {
   const { t } = useText();
   const { book } = useBook();
   const [editing, setEditing] = useState(false);
+  const [correcting, setCorrecting] = useState(false);
   const account = book.accounts.find((a) => a.id === id);
   if (!account) return <Redirect href="/accounts" />;
 
@@ -26,7 +27,7 @@ export default function AccountScreen() {
           {t('edit')}
         </Button>
       </Heading>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 20 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 12 }}>
         <Badge look={lookOf(account)} size={56} />
         <View>
           <Text look="quiet">{owes ? t('accounts.oweLabel') : t(`kind.${account.kind}`)}</Text>
@@ -35,7 +36,13 @@ export default function AccountScreen() {
           </Text>
         </View>
       </View>
+      <View style={{ marginBottom: 20 }}>
+        <Button kind="second" onPress={() => setCorrecting(true)}>
+          {t('accounts.correct')}
+        </Button>
+      </View>
       <Months key={account.id} account={account} />
+      {correcting && <CorrectBalanceSheet account={account} onClose={() => setCorrecting(false)} />}
       {editing && <EditAccountSheet account={account} onClose={() => setEditing(false)} />}
     </Page>
   );

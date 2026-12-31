@@ -89,6 +89,13 @@ All are runtime only, with Coolify's **Build Variable** option off.
 
 Check free memory and disk on the droplet before step 5 (`free -h`, `df -h /`).
 
+## Moving to another environment
+
+Until there is a production environment, staging holds the owner's real data. Never reset it.
+
+- **With a database dump:** use a backup from Spaces and the restore section of `new-app-database.md`. It keeps everything, sign-in included.
+- **With the app's own file:** download it in Settings, open an SSH tunnel to the new database, and run `pnpm backup:restore <file> --commit` with `DATABASE_URL` pointing at it. Then create the owner with `--workspace <id>`. The budget must not exist there yet.
+
 ## Known limits
 
 - Up to a day of entries can be lost, because backups are daily.

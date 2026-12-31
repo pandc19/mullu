@@ -88,7 +88,7 @@ test('from the first account to the first expense', async ({ page, email }) => {
   await expect(page.getByRole('radio').nth(3)).toHaveText('Food');
   await type(page, '6.5');
   await choice(page, 'Food').click();
-  await choice(page, 'Restaurants').click();
+  await choice(page, 'Dinner').click();
   await button(page, 'Save $6.50').click();
   await expect(page.getByRole('status')).toContainText('Saved $6.50 in');
   await expect(choice(page, 'Food')).toHaveCount(1);
@@ -276,6 +276,40 @@ test('an account gets an icon, then a picture that shows on its records', async 
   await exact(page, 'Save').click();
   await expect(page.getByRole('dialog')).toBeHidden();
   await expect(pictures).toHaveCount(0);
+});
+
+test('a balance is corrected with a record, or without one', async ({ page, email }) => {
+  await signIn(page, email);
+  await addAccount(page, 'Visa', 'Credit card', '200');
+  await go(page, 'Accounts');
+  await button(page, /^Visa/).click();
+
+  await button(page, 'Correct balance').click();
+  await page.getByLabel('How much do you really owe?').fill('225.50');
+  await expect(page.getByText('Difference: +$25.50')).toBeVisible();
+  await exact(page, 'Save').click();
+  await expect(page.getByText('$225.50')).toBeVisible();
+  await expect(button(page, /Balance adjustment/)).toBeVisible();
+  await exact(page, 'Undo').click();
+  await expect(page.getByText('$200.00')).toBeVisible();
+
+  await button(page, 'Correct balance').click();
+  await page.getByLabel('How much do you really owe?').fill('225.50');
+  await choice(page, 'Only change it').click();
+  await exact(page, 'Save').click();
+  await expect(page.getByText('$225.50')).toBeVisible();
+  await expect(button(page, /Balance adjustment/)).toBeHidden();
+  await exact(page, 'Undo').click();
+  await expect(page.getByText('$200.00')).toBeVisible();
+});
+
+test('the data can be downloaded', async ({ page, email }) => {
+  await signIn(page, email);
+  await go(page, 'Settings');
+  const download = page.waitForEvent('download');
+  await button(page, 'Download my data').click();
+  expect((await download).suggestedFilename()).toMatch(/^mullu-\d{4}-\d\d-\d\d\.xlsx$/);
+  await expect(button(page, 'Download my data')).toBeVisible();
 });
 
 test('older records are found month by month', async ({ page, email }) => {

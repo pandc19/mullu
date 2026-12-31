@@ -24,7 +24,8 @@
     "db:reset": "./scripts/reset-db.sh",
     "db:generate": "pnpm --filter @mullu/db generate",
     "db:migrate": "tsx --env-file=.env packages/db/src/migrate.ts",
-    "import:budget": "tsx --env-file=.env packages/importer/src/cli.ts"
+    "import:budget": "tsx --env-file=.env packages/importer/src/cli.ts",
+    "backup:restore": "tsx --env-file-if-exists=.env packages/importer/src/restore.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

@@ -52,6 +52,16 @@ pnpm dev                             # http://localhost:8081
 
 `pnpm dev` applies pending migrations to `mullu-dev`.
 
+**Settings → Download my data** gives an Excel file with the whole budget. To load it into another database that doesn't have that budget:
+
+```sh
+pnpm backup:restore mullu-2027-01-31.xlsx            # checks the file, saves nothing
+pnpm backup:restore mullu-2027-01-31.xlsx --commit   # saves it and prints the balances
+pnpm owner:create --workspace <id>                   # who signs in; the command above prints the ID
+```
+
+Set `DATABASE_URL` before the command to use a database other than `mullu-dev`. The hidden sheets are the ones read back, so changes made in Excel are ignored.
+
 To start a local database over, `pnpm db:reset <dev|test|e2e|all>` drops it, creates it again and migrates it. Resetting `dev` deletes your imported data and your sign-in, so it asks you to type its name first, or to pass `--yes`.
 
 `design/prototype/index.html` is a clickable prototype that runs the real recurring logic. Edit `src.html` and rebuild it with `pnpm prototype`.
