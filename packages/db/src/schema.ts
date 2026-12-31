@@ -16,6 +16,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 
@@ -107,10 +108,17 @@ export const account = pgTable(
     /** Chosen by the user from the app's own sets. Without one, the kind decides. */
     icon: text('icon'),
     color: text('color'),
+    /** Already chosen when a record is added. */
+    isDefault: boolean('is_default').notNull().default(false),
+    /** Whether the total adds it. Without an answer, all but investments do. */
+    inTotal: boolean('in_total'),
     archivedAt: at('archived_at'),
     createdAt: createdAt(),
   },
   (t) => [
+    uniqueIndex('account_one_default')
+      .on(t.workspaceId)
+      .where(sql`${t.isDefault}`),
     unique('account_id_workspace').on(t.id, t.workspaceId),
     unique('account_id_workspace_currency').on(t.id, t.workspaceId, t.currency),
     unique('account_system_key').on(t.workspaceId, t.systemKey, t.currency),

@@ -56,7 +56,8 @@ export default function Add() {
   const id = useRef(newId());
   const ruleId = useRef(newId());
 
-  const accountId = pickedAccount ?? lastUsed ?? accounts[0]?.id;
+  const preferred = accounts.find((a) => a.isDefault)?.id;
+  const accountId = pickedAccount ?? preferred ?? lastUsed ?? accounts[0]?.id;
   const toId = pickedTo ?? accounts.find((a) => a.id !== accountId)?.id;
   const nameOfAccount = (which: string | undefined) =>
     book.accounts.find((a) => a.id === which)?.name ?? '—';
