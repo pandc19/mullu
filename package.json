@@ -20,6 +20,7 @@
     "check": "pnpm run \"/^(lint|format:check|typecheck|test|test:integration|test:e2e)$/\"",
     "prototype": "./scripts/build-prototype.sh",
     "db:setup": "./scripts/setup-db.sh",
+    "db:reset": "./scripts/reset-db.sh",
     "db:generate": "pnpm --filter @mullu/db generate",
     "db:migrate": "tsx --env-file=.env packages/db/src/migrate.ts",
     "import:budget": "tsx --env-file=.env packages/importer/src/cli.ts"
