@@ -1,0 +1,167 @@
+import type { Database, Tx } from '@mullu/db';
+import { inWorkspace, workspacesOf } from '@mullu/db';
+import type { Book, ErrorCode } from '@mullu/schemas';
+import {
+  accountChange,
+  categoryChange,
+  newAccount,
+  newCategory,
+  newRecord,
+} from '@mullu/schemas/requests';
+import { serveStatic } from '@hono/node-server/serve-static';
+import { sql } from 'drizzle-orm';
+import type { Context } from 'hono';
+import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
+import { compress } from 'hono/compress';
+import { routePath } from 'hono/route';
+import { secureHeaders } from 'hono/secure-headers';
+import { z } from 'zod';
+import type { Auth } from './auth.ts';
+import { readBook } from './book.ts';
+import { AppError } from './errors.ts';
+import * as ledger from './ledger.ts';
+
+export interface AppOptions {
+  db: Database;
+  auth: Auth;
+  appUrl: string;
+  webDir?: string | undefined;
+  log?: (message: string) => void;
+}
+
+type Env = { Variables: { user: Book['user']; workspaceId: string } };
+
+/** Database rules that people can run into, and how to explain them. */
+function known(error: unknown): ErrorCode | undefined {
+  for (let e = error; e instanceof Error; e = e.cause) {
+    if (e instanceof AppError) return e.code;
+    if ('constraint' in e && e.constraint === 'category_depth') return 'category-depth';
+  }
+  return undefined;
+}
+
+export function createApp({ db, auth, appUrl, webDir, log = console.error }: AppOptions) {
+  const app = new Hono<Env>();
+
+  app.use(
+    secureHeaders({
+      contentSecurityPolicy: {
+        defaultSrc: ["'self'"],
+        // react-native-web writes its styles into the page.
+        styleSrc: ["'self'", "'unsafe-inline'"],
+        imgSrc: ["'self'", 'data:'],
+        frameAncestors: ["'none'"],
+        baseUri: ["'none'"],
+        objectSrc: ["'none'"],
+      },
+    }),
+  );
+
+  app.use(compress());
+
+  app.get('/api/health', async (c) => {
+    try {
+      await db.execute(sql`select 1`);
+      return c.json({ ok: true });
+    } catch {
+      return c.json({ ok: false }, 503);
+    }
+  });
+
+  app.use('/api/*', bodyLimit({ maxSize: 64 * 1024 }));
+  // Cookies travel with requests from any novaej.com page, so changes must come from our own.
+  app.use('/api/*', async (c, next) => {
+    if (!['GET', 'HEAD'].includes(c.req.method) && c.req.header('origin') !== appUrl) {
+      return c.json({ code: 'invalid' }, 403);
+    }
+    c.header('Cache-Control', 'no-store');
+    await next();
+  });
+  app.on(['GET', 'POST'], '/api/auth/*', (c) => auth.handler(c.req.raw));
+
+  app.use('/api/*', async (c, next) => {
+    const session = await auth.api.getSession({ headers: c.req.raw.headers });
+    if (!session) throw new AppError('signed-out');
+    const [workspaceId] = await workspacesOf(db, session.user.id);
+    if (!workspaceId) throw new AppError('no-workspace');
+    c.set('user', { name: session.user.name, email: session.user.email });
+    c.set('workspaceId', workspaceId);
+    await next();
+  });
+
+  /** Reads and checks the body, or the ID in the address. */
+  const body = async <T extends z.ZodType>(c: Context<Env>, schema: T): Promise<z.output<T>> => {
+    const result = schema.safeParse(await c.req.json().catch(() => undefined));
+    if (!result.success) throw new AppError('invalid');
+    return result.data;
+  };
+  const paramId = (c: Context<Env>) => {
+    const result = z.uuid().safeParse(c.req.param('id'));
+    if (!result.success) throw new AppError('not-found');
+    return result.data;
+  };
+  /** Every change answers with the whole book, so the app never does the sums. */
+  const change = async (c: Context<Env>, work: (tx: Tx, workspaceId: string) => Promise<void>) => {
+    const workspaceId = c.get('workspaceId');
+    const book = await inWorkspace(db, workspaceId, async (tx) => {
+      await work(tx, workspaceId);
+      return readBook(tx, c.get('user'));
+    });
+    return c.json(book);
+  };
+
+  app.get('/api/book', (c) => change(c, () => Promise.resolve()));
+  app.post('/api/records', async (c) => {
+    const input = await body(c, newRecord);
+    return change(c, (tx, ws) => ledger.addRecord(tx, ws, input));
+  });
+  app.post('/api/records/:id/delete', (c) =>
+    change(c, (tx) => ledger.setDeleted(tx, paramId(c), true)),
+  );
+  app.post('/api/records/:id/restore', (c) =>
+    change(c, (tx) => ledger.setDeleted(tx, paramId(c), false)),
+  );
+  app.post('/api/categories', async (c) => {
+    const input = await body(c, newCategory);
+    return change(c, (tx, ws) => ledger.addCategory(tx, ws, input));
+  });
+  app.patch('/api/categories/:id', async (c) => {
+    const input = await body(c, categoryChange);
+    return change(c, (tx) => ledger.changeCategory(tx, paramId(c), input));
+  });
+  app.post('/api/accounts', async (c) => {
+    const input = await body(c, newAccount);
+    return change(c, (tx, ws) => ledger.addAccount(tx, ws, input));
+  });
+  app.patch('/api/accounts/:id', async (c) => {
+    const input = await body(c, accountChange);
+    return change(c, (tx) => ledger.changeAccount(tx, paramId(c), input));
+  });
+  app.all('/api/*', () => {
+    throw new AppError('not-found');
+  });
+
+  if (webDir) {
+    // File names under _expo and assets include a fingerprint, so they can be kept for good.
+    app.use('*', async (c, next) => {
+      await next();
+      const forever = /^\/(_expo|assets)\//.test(c.req.path) && c.res.status === 200;
+      c.header('Cache-Control', forever ? 'public, max-age=31536000, immutable' : 'no-cache');
+    });
+    app.use('*', serveStatic({ root: webDir }));
+    app.get('*', serveStatic({ root: webDir, path: 'index.html' }));
+  }
+
+  app.onError((error, c) => {
+    const code = known(error) ?? 'unexpected';
+    // The kind of error only: messages from the database can contain amounts and names.
+    if (code === 'unexpected') {
+      const cause = error.cause as { code?: string } | undefined;
+      log(`${c.req.method} ${routePath(c)}: ${error.name} ${cause?.code ?? ''}`.trim());
+    }
+    return c.json({ code }, new AppError(code).status);
+  });
+
+  return app;
+}

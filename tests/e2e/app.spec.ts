@@ -1,0 +1,286 @@
+import { randomUUID } from 'node:crypto';
+import { createAuth } from '@mullu/api/auth';
+import { createPerson } from '@mullu/api/people';
+import { connect } from '@mullu/db';
+import type { Page } from '@playwright/test';
+import { test as base, expect } from '@playwright/test';
+import { appUrl, databaseUrl, secret } from './settings';
+
+const password = 'a long test password';
+
+/** Each test gets a person of its own, and an address of its own for the sign-in limit. */
+const test = base.extend<{ email: string }>({
+  email: async ({ context, page }, use, info) => {
+    const email = `${randomUUID()}@example.com`;
+    const { db, close } = connect(databaseUrl);
+    await createPerson(db, createAuth({ db, secret, appUrl }), {
+      name: 'Tester',
+      email,
+      password,
+      workspace: {
+        name: 'Test',
+        currency: 'USD',
+        timeZone: 'America/Guayaquil',
+        language: 'en',
+      },
+    });
+    await close();
+    await context.setExtraHTTPHeaders({
+      'cf-connecting-ip': `10.1.${info.workerIndex}.${Math.floor(Math.random() * 250)}`,
+    });
+    const problems: string[] = [];
+    page.on('pageerror', (error) => problems.push(error.message));
+    page.on('console', (message) => {
+      // A failed request is part of some tests. Anything else, such as a blocked script, is a bug.
+      if (message.type() === 'error' && !message.text().startsWith('Failed to load resource'))
+        problems.push(message.text());
+    });
+    await use(email);
+    expect(problems).toEqual([]);
+  },
+});
+
+const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name });
+const exact = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+const choice = (page: Page, name: string | RegExp) => page.getByRole('radio', { name });
+const go = (page: Page, name: string) =>
+  page.getByRole('navigation').getByRole('link', { name }).click();
+const type = async (page: Page, amount: string) => {
+  for (const key of amount) await exact(page, key).click();
+};
+
+async function signIn(page: Page, email: string) {
+  await page.goto('/');
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password').fill(password);
+  await button(page, 'Sign in').click();
+}
+async function addAccount(page: Page, name: string, kind: string, balance: string) {
+  await go(page, 'Accounts');
+  await button(page, 'New account').click();
+  await page.getByLabel('Account name').fill(name);
+  await choice(page, kind).click();
+  await page.getByLabel(/How much/).fill(balance);
+  await exact(page, 'Save').click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+}
+
+test('a wrong password says so, and the right one opens the app', async ({ page, email }) => {
+  await page.goto('/');
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password').fill('not the password');
+  await button(page, 'Sign in').click();
+  await expect(page.getByRole('alert')).toHaveText('That email and password don’t match');
+  await page.getByLabel('Password').fill(password);
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('First, tell Mullu where your money is.')).toBeVisible();
+});
+
+test('from the first account to the first expense', async ({ page, email }) => {
+  await signIn(page, email);
+  await button(page, 'New account').click();
+  await page.getByLabel('Account name').fill('Bank');
+  await page.getByLabel('How much is in it now?').fill('100');
+  await page.keyboard.press('Enter');
+
+  // The first account leads straight back to adding.
+  await expect(button(page, 'Type an amount')).toBeVisible();
+  await expect(page.getByRole('radio').nth(3)).toHaveText('Food');
+  await type(page, '6.5');
+  await choice(page, 'Food').click();
+  await choice(page, 'Restaurants').click();
+  await button(page, 'Save $6.50').click();
+  await expect(page.getByRole('status')).toContainText('Saved $6.50 in');
+  await expect(choice(page, 'Food')).toHaveCount(1);
+  await expect(choice(page, 'Food')).not.toBeChecked();
+  await expect(button(page, 'Type an amount')).toBeVisible();
+
+  await go(page, 'Home');
+  await expect(page.getByText('Spent this month')).toBeVisible();
+  await expect(page.getByText('$6.50', { exact: true })).toHaveCount(2);
+  await go(page, 'Accounts');
+  await expect(button(page, /^Bank/)).toContainText('$93.50');
+  await page.reload();
+  await expect(button(page, /^Bank/)).toContainText('$93.50');
+});
+
+test('the keyboard of a computer types the amount', async ({ page, email }) => {
+  await signIn(page, email);
+  await addAccount(page, 'Cash', 'Cash', '50');
+  await go(page, 'Add');
+  await page.keyboard.type('12,5');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.type('75');
+  await expect(button(page, 'Amount: $12.75')).toBeVisible();
+});
+
+test('trash, restore and repeat', async ({ page, email }) => {
+  await signIn(page, email);
+  await addAccount(page, 'Cash', 'Cash', '50');
+  await go(page, 'Add');
+  await type(page, '3');
+  await choice(page, 'Food').click();
+  await button(page, 'Add a note').click();
+  await page.getByLabel('Add a note').fill('Bakery');
+  await button(page, 'Save $3.00').click();
+
+  await button(page, 'Bakery $3.00').click();
+  await expect(page.getByRole('status')).toContainText('Saved $3.00');
+  await go(page, 'Home');
+  await expect(button(page, /^Bakery/)).toHaveCount(2);
+
+  await button(page, /^Bakery/)
+    .first()
+    .click();
+  await button(page, 'Delete').click();
+  await expect(page.getByRole('heading', { name: 'Trash' })).toBeVisible();
+  await expect(button(page, /^Bakery/)).toHaveCount(1);
+  await button(page, 'Undo').click();
+  await expect(button(page, /^Bakery/)).toHaveCount(2);
+  await expect(page.getByRole('heading', { name: 'Trash' })).toBeHidden();
+});
+
+test('paying the card is not spending', async ({ page, email }) => {
+  await signIn(page, email);
+  await addAccount(page, 'Bank', 'Bank', '100');
+  await addAccount(page, 'Visa', 'Credit card', '30');
+  await expect(button(page, /^Visa/)).toContainText('You owe $30.00');
+  await go(page, 'Add');
+  await choice(page, 'Transfer').click();
+  await type(page, '20');
+  await button(page, /^From:/).click();
+  await choice(page, 'Bank').click();
+  await button(page, /^To:/).click();
+  await choice(page, 'Visa').click();
+  await button(page, 'Add a fee').click();
+  await page.getByLabel('Fee').fill('0.40');
+  await button(page, 'Save $20.00').click();
+  await go(page, 'Accounts');
+  await expect(button(page, /^Visa/)).toContainText('You owe $10.00');
+  await expect(button(page, /^Bank/)).toContainText('$79.60');
+  await go(page, 'Home');
+  await expect(page.getByText('$0.40', { exact: true })).toBeVisible();
+});
+
+test('a name already in use is explained where it is typed', async ({ page, email }) => {
+  await signIn(page, email);
+  await addAccount(page, 'Cash', 'Cash', '50');
+  await go(page, 'Accounts');
+  await button(page, 'New account').click();
+  await page.getByLabel('Account name').fill('cash');
+  await exact(page, 'Save').click();
+  await expect(page.getByRole('dialog').getByRole('alert')).toContainText('already');
+});
+
+test('a new category is chosen at once, and can be renamed and hidden', async ({ page, email }) => {
+  await signIn(page, email);
+  await addAccount(page, 'Cash', 'Cash', '50');
+  await go(page, 'Add');
+  await type(page, '15');
+  await button(page, 'New category').click();
+  await page.getByLabel('Category name').fill('Pets');
+  await page.keyboard.press('Enter');
+  await expect(choice(page, 'Pets')).toBeChecked();
+  await button(page, 'New in Pets').click();
+  await page.getByLabel('Category name').fill('Vet');
+  await page.keyboard.press('Enter');
+  await expect(choice(page, 'Vet')).toBeChecked();
+  await button(page, 'Save $15.00').click();
+
+  await go(page, 'Settings');
+  await exact(page, 'Vet').click();
+  await expect(page.getByRole('dialog')).toContainText('Used in 1 record');
+  await page.getByLabel('Category name').fill('Doctor');
+  await exact(page, 'Save').click();
+  await exact(page, 'Doctor').click();
+  await exact(page, 'Hide').click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await go(page, 'Home');
+  await expect(button(page, /^Doctor/)).toContainText('$15.00');
+});
+
+test('no connection keeps what was typed, and trying again saves once', async ({ page, email }) => {
+  await signIn(page, email);
+  await addAccount(page, 'Cash', 'Cash', '50');
+  await go(page, 'Add');
+  await type(page, '9');
+  await choice(page, 'Fun').click();
+  // The server saves it, but the answer never arrives.
+  await page.route('**/api/records', async (route) => {
+    await route.fetch();
+    await route.abort();
+  });
+  await button(page, 'Save $9.00').click();
+  await expect(page.getByRole('status')).toContainText('No connection');
+  await page.unroute('**/api/records');
+  await button(page, 'Save $9.00').click();
+  await expect(page.getByRole('status')).toContainText('Saved $9.00');
+  await go(page, 'Accounts');
+  await expect(button(page, /^Cash/)).toContainText('$41.00');
+});
+
+test('a day from the calendar', async ({ page, email }) => {
+  await signIn(page, email);
+  await addAccount(page, 'Cash', 'Cash', '50');
+  await go(page, 'Add');
+  await button(page, 'Date: Today').click();
+  await choice(page, 'Yesterday').click();
+  await expect(button(page, 'Date: Today')).toHaveCount(0);
+  await button(page, /^Date:/).click();
+  await button(page, 'Previous month').click();
+  await button(page, / 1$/).first().click();
+  await expect(button(page, /^Date: .* 1\b/)).toBeVisible();
+});
+
+test('signing out closes the door', async ({ page, email }) => {
+  await signIn(page, email);
+  await go(page, 'Settings');
+  await expect(page.getByText(email)).toBeVisible();
+  await button(page, 'Sign out').click();
+  await expect(page.getByLabel('Password')).toBeVisible();
+  await page.goto('/home');
+  await expect(page.getByLabel('Password')).toBeVisible();
+});
+
+test.describe('on a Spanish phone', () => {
+  test.use({ locale: 'es-EC' });
+  test('everything is in Spanish until another language is chosen', async ({ page, email }) => {
+    await page.goto('/');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+    await page.getByLabel('Correo').fill(email);
+    await page.getByLabel('Contraseña').fill(password);
+    await button(page, 'Entrar').click();
+    await go(page, 'Ajustes');
+    await expect(exact(page, 'Supermercado')).toBeVisible();
+    await choice(page, 'English').click();
+    await expect(exact(page, 'Groceries')).toBeVisible();
+    await page.reload();
+    await expect(exact(page, 'Groceries')).toBeVisible();
+  });
+});
+
+for (const [width, height] of [
+  [360, 600],
+  [375, 667],
+  [390, 780],
+] as const) {
+  test(`every key and Save fit on ${width}×${height}`, async ({ page, email }) => {
+    await page.setViewportSize({ width, height });
+    await signIn(page, email);
+    await addAccount(page, 'Cash', 'Cash', '50');
+    await go(page, 'Add');
+    await type(page, '9');
+    await choice(page, 'Food').click();
+    const zero = (await exact(page, '0').boundingBox())!;
+    const save = (await button(page, 'Save $9.00').boundingBox())!;
+    expect(zero.y + zero.height).toBeLessThanOrEqual(save.y);
+    await expect(button(page, 'Save $9.00')).toBeInViewport({ ratio: 1 });
+    for (const screen of ['Home', 'Add', 'Accounts', 'Settings']) {
+      await go(page, screen);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+        screen,
+      ).toBe(true);
+    }
+  });
+}

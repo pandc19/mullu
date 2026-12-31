@@ -1,0 +1,29 @@
+{
+  "name": "@mullu/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@hono/node-server": "^2.2.0",
+    "@mullu/core": "workspace:*",
+    "@mullu/db": "workspace:*",
+    "@mullu/i18n": "workspace:*",
+    "@mullu/schemas": "workspace:*",
+    "better-auth": "^1.7.32",
+    "drizzle-orm": "^0.45.4",
+    "hono": "^5.0.6",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  },
+  "exports": {
+    "./testing": "./src/testing.ts",
+    "./people": "./src/people.ts",
+    "./auth": "./src/auth.ts"
+  },
+  "scripts": {
+    "dev": "tsx watch --env-file=../../.env src/server.ts",
+    "build": "node build.mjs"
+  }
+}

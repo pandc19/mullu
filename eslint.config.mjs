@@ -10,6 +10,8 @@ export default tseslint.config(
       '**/dist/',
       'design/',
       'data/',
+      'apps/app/metro.config.js',
+      'apps/app/expo-env.d.ts',
       '**/test-results/',
       '**/playwright-report/',
     ],
@@ -17,7 +19,7 @@ export default tseslint.config(
   js.configs.recommended,
   { files: ['**/*.{js,mjs,cjs}'], languageOptions: { globals: globals.node } },
   {
-    files: ['**/*.ts'],
+    files: ['**/*.{ts,tsx}'],
     extends: [tseslint.configs.recommendedTypeChecked],
     languageOptions: {
       parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },

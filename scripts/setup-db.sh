@@ -15,10 +15,10 @@ if [ "$(sql -Atc "SELECT 1 FROM pg_roles WHERE rolname = '$ROLE'")" != "1" ]; th
   sql -c "CREATE ROLE $ROLE LOGIN PASSWORD '$PASSWORD' NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;"
 fi
 
-for DATABASE in mullu-dev mullu-test; do
+for DATABASE in mullu-dev mullu-test mullu-e2e; do
   if [ "$(sql -Atc "SELECT 1 FROM pg_database WHERE datname = '$DATABASE'")" != "1" ]; then
     sql -c "CREATE DATABASE \"$DATABASE\" OWNER $ROLE;"
     sql -c "REVOKE ALL ON DATABASE \"$DATABASE\" FROM PUBLIC;"
   fi
 done
-echo "ready: mullu-dev and mullu-test"
+echo "ready: mullu-dev, mullu-test and mullu-e2e"

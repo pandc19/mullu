@@ -31,18 +31,19 @@ flowchart LR
 | Tests | Vitest, Playwright | Ledger logic, database rules, app flows ([ADR-0008](adr/0008-testing.md)) |
 | Repository | pnpm workspaces | Shared packages, strict dependencies, fast installs |
 
-At the time of writing Expo SDK 58 is stable and SDK 59 is due in early January 2027. Start on whichever is stable when phase 0 begins.
+The app is on Expo SDK 58. SDK 59 is due in early January 2027. Expo decides the versions of React and React Native, so they move together with `expo install --fix`.
 
-## Planned repository layout
+## Repository layout
 
 ```text
 apps/
   app/           Expo app (iOS, web, Android)
-  api/           Hono API, sign-in, AI, scheduled jobs; serves the web app
+  api/           Hono API and sign-in; serves the web app. Later: AI and scheduled jobs
 packages/
   core/          Money, postings, recurrence, budgets. No I/O.
   importer/      Budget app export to ledger commands, plus CLI
-  schemas/       Zod schemas shared by app and API
+  schemas/       What travels between app and API. Zod checks run only in the API
+  i18n/          Every text, in English and Spanish
   db/            Drizzle schema, SQL migrations, constraints, RLS policies
 docs/
 ```
@@ -56,7 +57,13 @@ docs/
 3. PostgreSQL rejects any transaction whose postings do not sum to zero.
 4. Repeating a command with the same ID has no further effect, so retries are safe.
 
+5. The answer to every change is the whole book: balances, categories and recent records. The app replaces what it had, so it never works out a balance itself.
+
 The app never connects to the database. The API sets the current workspace for each database transaction, and row-level security is a second barrier if a query forgets to filter.
+
+## Sign-in
+
+Better Auth keeps users and sessions in the `auth` schema. The web app signs in with an HTTP-only cookie. A change is refused unless it comes from the app's own address, because the domain is shared with other apps. Sign-in allows five attempts a minute per address. There is no sign-up and no password recovery by email yet: the owner creates accounts from the command line.
 
 ## Recurring payments
 

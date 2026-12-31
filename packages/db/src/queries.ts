@@ -21,9 +21,10 @@ export async function accountBalances(
   return rows.map((r) => ({ ...r, balance: BigInt(r.balance) }));
 }
 
-/** Income and spending per month, as defined in docs/data-model.md. */
+/** Income and spending per month, or only one such as "2026-01", as defined in docs/data-model.md. */
 export async function monthlyTotals(
   tx: Tx,
+  only?: string,
 ): Promise<{ month: string; income: bigint; spending: bigint }[]> {
   const month = sql<string>`to_char(${transaction.localDate}, 'YYYY-MM')`;
   const rows = await tx
@@ -35,7 +36,13 @@ export async function monthlyTotals(
     .from(transaction)
     .innerJoin(posting, eq(posting.transactionId, transaction.id))
     .innerJoin(account, eq(account.id, posting.accountId))
-    .where(and(eq(transaction.status, 'posted'), inArray(account.class, ['income', 'expense'])))
+    .where(
+      and(
+        eq(transaction.status, 'posted'),
+        inArray(account.class, ['income', 'expense']),
+        only ? eq(month, only) : undefined,
+      ),
+    )
     .groupBy(month)
     .orderBy(month);
   return rows.map((r) => ({

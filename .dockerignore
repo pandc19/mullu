@@ -1,0 +1,14 @@
+# Only what the build reads. Real data and secrets must never enter an image.
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!tsconfig.json
+!apps
+!packages
+**/node_modules
+**/dist
+**/.expo
+**/.env*
+**/*.test.ts
+packages/importer

@@ -1,6 +1,6 @@
 # Deployment (staging)
 
-Status: plan. Nothing is deployed yet.
+Status: the image is ready and checked in CI. Nothing is deployed yet.
 
 Staging runs on `shared-apps-1` through Coolify. The general procedure lives in the `shared-infra` repository (`docs/new-app.md` and `docs/new-app-database.md`). This page records only what is specific to this app.
 
@@ -34,17 +34,18 @@ All are runtime only, with Coolify's **Build Variable** option off.
 | Variable | Purpose |
 |---|---|
 | `DATABASE_URL` | Connection to `mullu-staging` in `shared-postgres` by container name |
-| `APP_URL` | Public address, used by sign-in |
-| `BETTER_AUTH_SECRET` | Signs sessions |
+| `APP_URL` | `https://mullu.novaej.com`. Sign-in and changes are refused from any other address |
+| `BETTER_AUTH_SECRET` | Signs sessions. Make it with `openssl rand -hex 32`; not the local one |
 | `ANTHROPIC_API_KEY` | Phase 2. The app works without it |
 
-## What this repository must provide
+## What this repository provides
 
-- **Dockerfile:** several stages on `node:24-slim`, running as `node`. It exports the Expo web app and builds the API. pnpm's version is pinned in `package.json`.
-- **Build memory:** cap Node's heap at 1 GB, as `poketrain` does. If the web export is too heavy for the droplet, build the image in GitHub Actions and let Coolify pull it.
-- **Entrypoint:** runs a small script that applies pending Drizzle migrations, then starts the server. The migration command-line tool is not needed in the image. A failed migration exits, so the previous version keeps serving.
+- **Dockerfile:** several stages on `node:24-slim`, running as `node`. It exports the web app and packs the API into single files, so the final image has no `node_modules`. About 270 MB, most of it Node.
+- **Build memory:** Node's heap is capped at 1 GB, as in `poketrain`. If the web export is too heavy for the droplet, build the image in GitHub Actions and let Coolify pull it.
+- **Memory in use:** about 45 MB idle, with the heap capped at 192 MB.
+- **Migrations:** the server applies pending ones before it starts. A failed migration exits, so the previous version keeps serving.
 - **`/api/health`:** returns 200 only when the database answers.
-- **CI:** lint, type check, tests, and database tests against PostgreSQL 18.
+- **CI:** every test, and a check that the image builds, starts and answers ([CI](ci.md)).
 - **Compatible migrations:** they run while the old version is still serving, so add first and remove in a later deploy.
 
 ## Rules specific to financial data
@@ -62,7 +63,7 @@ All are runtime only, with Coolify's **Build Variable** option off.
 3. Create the role and database, and revoke public access.
 4. Add the database to the `shared-postgres` backup schedule, run a backup, and confirm the file in Spaces.
 5. Create the application in Coolify with the settings above and deploy.
-6. Create the owner's account, then confirm that sign-up is refused.
+6. Create the owner's account from the container's terminal in Coolify: `node create-owner.mjs`. Add `--workspace <id>` to use imported data. Then confirm that sign-up is refused.
 7. Restore a backup into a scratch database and compare balances.
 8. Add the app to the table in `shared-infra/docs/deployment-reference.md`.
 

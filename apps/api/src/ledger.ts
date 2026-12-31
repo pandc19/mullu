@@ -1,0 +1,265 @@
+import type { Posting } from '@mullu/core';
+import { adjustment, expense, income, LedgerError, localDate, transfer } from '@mullu/core';
+import type { Tx } from '@mullu/db';
+import { schema } from '@mullu/db';
+import type {
+  accountChange,
+  categoryChange,
+  newAccount,
+  newCategory,
+  newRecord,
+} from '@mullu/schemas/requests';
+import { isDebt } from '@mullu/schemas';
+import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
+import type { z } from 'zod';
+import { AppError } from './errors.ts';
+
+/*
+ * Every change to the ledger. Each function runs inside one workspace and one database
+ * transaction, so it is saved whole or not at all.
+ */
+
+const { account, occurrence, posting, transaction, workspace } = schema;
+type Row = typeof account.$inferSelect;
+
+export async function today(tx: Tx): Promise<string> {
+  const [found] = await tx.select({ timeZone: workspace.timeZone }).from(workspace);
+  if (!found) throw new AppError('no-workspace');
+  return localDate(new Date(), found.timeZone);
+}
+
+async function load(tx: Tx, ids: string[]): Promise<(id: string) => Row> {
+  const rows = await tx.select().from(account).where(inArray(account.id, ids));
+  return (id) => {
+    const row = rows.find((r) => r.id === id);
+    if (!row) throw new AppError('not-found');
+    return row;
+  };
+}
+
+const holdsMoney = (row: Row) => {
+  if (row.class !== 'asset' && row.class !== 'liability') throw new AppError('invalid');
+  return row;
+};
+const isCategory = (row: Row, type: 'expense' | 'income') => {
+  if (row.class !== type) throw new AppError('invalid');
+  return row;
+};
+
+/** Saves a transaction. False when this exact ID was saved before. */
+async function save(
+  tx: Tx,
+  workspaceId: string,
+  row: Omit<typeof transaction.$inferInsert, 'workspaceId'> & { id: string },
+  postings: Posting[],
+  find: (id: string) => Row,
+): Promise<boolean> {
+  const currencies = new Set(postings.map((p) => find(p.accountId).currency));
+  if (currencies.size > 1) throw new AppError('currency-mismatch');
+  const inserted = await tx
+    .insert(transaction)
+    .values({ ...row, workspaceId })
+    .onConflictDoNothing({ target: transaction.id })
+    .returning({ id: transaction.id });
+  if (!inserted.length) return false;
+  await tx.insert(posting).values(
+    postings.map((p) => ({
+      workspaceId,
+      transactionId: row.id,
+      accountId: p.accountId,
+      amount: p.amount,
+      currency: find(p.accountId).currency,
+    })),
+  );
+  return true;
+}
+
+/** A repeated request is harmless, but the same ID with other details is a mistake. */
+async function assertSame(tx: Tx, id: string, postings: Posting[], date: string) {
+  const [saved] = await tx.select().from(transaction).where(eq(transaction.id, id));
+  if (!saved) throw new AppError('already-used');
+  const lines = await tx.select().from(posting).where(eq(posting.transactionId, id));
+  const text = (list: Posting[]) =>
+    list
+      .map((p) => `${p.accountId}:${p.amount}`)
+      .sort()
+      .join();
+  if (saved.localDate !== date || text(lines) !== text(postings)) {
+    throw new AppError('already-used');
+  }
+}
+
+export async function addRecord(tx: Tx, workspaceId: string, input: z.output<typeof newRecord>) {
+  if (input.date > (await today(tx))) throw new AppError('future-date');
+  let postings: Posting[];
+  let find: (id: string) => Row;
+  try {
+    if (input.type === 'transfer') {
+      const { accountId, toAccountId, fee } = input;
+      find = await load(tx, [accountId, toAccountId, ...(fee ? [fee.categoryId] : [])]);
+      holdsMoney(find(accountId));
+      holdsMoney(find(toAccountId));
+      if (fee) isCategory(find(fee.categoryId), 'expense');
+      postings = transfer(accountId, toAccountId, input.amount, fee);
+    } else {
+      const { accountId, categoryId, amount } = input;
+      find = await load(tx, [accountId, categoryId]);
+      holdsMoney(find(accountId));
+      isCategory(find(categoryId), input.type);
+      postings =
+        input.type === 'expense'
+          ? expense(accountId, [{ accountId: categoryId, amount }])
+          : income(accountId, categoryId, amount);
+    }
+  } catch (error) {
+    if (error instanceof LedgerError) throw new AppError('invalid');
+    throw error;
+  }
+  const row = {
+    id: input.id,
+    type: input.type,
+    localDate: input.date,
+    occurredAt: new Date(),
+    description: input.name,
+  };
+  if (!(await save(tx, workspaceId, row, postings, find))) {
+    await assertSame(tx, input.id, postings, input.date);
+  }
+}
+
+/** Moves a record to the trash, or brings it back. Nothing is erased. */
+export async function setDeleted(tx: Tx, id: string, deleted: boolean) {
+  const [linked] = await tx
+    .select({ id: occurrence.id })
+    .from(occurrence)
+    .where(eq(occurrence.transactionId, id));
+  if (linked) throw new AppError('is-recurring');
+  const changed = await tx
+    .update(transaction)
+    .set({ status: deleted ? 'void' : 'posted', updatedAt: new Date() })
+    .where(
+      and(eq(transaction.id, id), inArray(transaction.type, ['expense', 'income', 'transfer'])),
+    )
+    .returning({ id: transaction.id });
+  if (!changed.length) throw new AppError('not-found');
+}
+
+/** Two categories side by side, or two accounts, can't share a name. */
+async function assertNameFree(tx: Tx, row: Pick<Row, 'id' | 'class' | 'parentId' | 'name'>) {
+  const isMoney = row.class === 'asset' || row.class === 'liability';
+  const [taken] = await tx
+    .select({ id: account.id })
+    .from(account)
+    .where(
+      and(
+        ne(account.id, row.id),
+        sql`lower(${account.name}) = lower(${row.name})`,
+        isMoney
+          ? inArray(account.class, ['asset', 'liability'])
+          : and(
+              eq(account.class, row.class),
+              row.parentId ? eq(account.parentId, row.parentId) : isNull(account.parentId),
+            ),
+      ),
+    )
+    .limit(1);
+  if (taken) throw new AppError('name-taken');
+}
+
+async function baseCurrency(tx: Tx): Promise<string> {
+  const [found] = await tx.select({ currency: workspace.baseCurrency }).from(workspace);
+  if (!found) throw new AppError('no-workspace');
+  return found.currency;
+}
+
+/** True when this ID already belongs to an account or category that is the same. */
+async function isRepeat(tx: Tx, row: Pick<Row, 'id' | 'class' | 'name'>): Promise<boolean> {
+  const [saved] = await tx.select().from(account).where(eq(account.id, row.id));
+  if (!saved) return false;
+  if (saved.class !== row.class || saved.name !== row.name) throw new AppError('already-used');
+  return true;
+}
+
+export async function addCategory(
+  tx: Tx,
+  workspaceId: string,
+  input: z.output<typeof newCategory>,
+) {
+  const { type, ...rest } = input;
+  const row = { ...rest, class: type };
+  if (await isRepeat(tx, row)) return;
+  if (row.parentId) isCategory((await load(tx, [row.parentId]))(row.parentId), type);
+  await assertNameFree(tx, row);
+  const currency = await baseCurrency(tx);
+  await tx.insert(account).values({ ...row, workspaceId, kind: 'category', currency });
+}
+
+export async function changeCategory(tx: Tx, id: string, change: z.output<typeof categoryChange>) {
+  const saved = (await load(tx, [id]))(id);
+  if (saved.kind !== 'category') throw new AppError('not-found');
+  const next = {
+    ...saved,
+    name: change.name ?? saved.name,
+    parentId: change.parentId === undefined ? saved.parentId : change.parentId,
+  };
+  if (next.name !== saved.name || next.parentId !== saved.parentId) await assertNameFree(tx, next);
+  await tx
+    .update(account)
+    .set({
+      name: next.name,
+      parentId: next.parentId,
+      // Once renamed, the name is the user's and no longer follows the language.
+      starterKey: change.name === undefined ? saved.starterKey : null,
+      ...(change.hidden === undefined ? {} : { archivedAt: change.hidden ? new Date() : null }),
+    })
+    .where(eq(account.id, id));
+}
+
+/** Creates an account, with an opening record when it already holds or owes money. */
+export async function addAccount(tx: Tx, workspaceId: string, input: z.output<typeof newAccount>) {
+  const debt = isDebt(input.kind);
+  const row = { id: input.id, name: input.name, class: debt ? 'liability' : 'asset' } as const;
+  if (await isRepeat(tx, row)) return;
+  await assertNameFree(tx, { ...row, parentId: null });
+  const currency = await baseCurrency(tx);
+  await tx.insert(account).values({ ...row, workspaceId, kind: input.kind, currency });
+  if (input.balance === 0n) return;
+
+  const opening = { systemKey: 'opening', currency };
+  await tx
+    .insert(account)
+    .values({
+      ...opening,
+      workspaceId,
+      class: 'equity',
+      kind: 'system',
+      name: 'Opening balances',
+    })
+    .onConflictDoNothing();
+  const [equity] = await tx
+    .select()
+    .from(account)
+    .where(and(eq(account.systemKey, 'opening'), eq(account.currency, currency)));
+  const find = await load(tx, [input.id, equity!.id]);
+  await save(
+    tx,
+    workspaceId,
+    { id: crypto.randomUUID(), type: 'opening', localDate: await today(tx), description: '' },
+    adjustment(input.id, equity!.id, debt ? -input.balance : input.balance),
+    find,
+  );
+}
+
+export async function changeAccount(tx: Tx, id: string, change: z.output<typeof accountChange>) {
+  const saved = holdsMoney((await load(tx, [id]))(id));
+  if (change.name !== undefined && change.name !== saved.name) {
+    await assertNameFree(tx, { ...saved, name: change.name });
+  }
+  await tx
+    .update(account)
+    .set({
+      name: change.name ?? saved.name,
+      ...(change.hidden === undefined ? {} : { archivedAt: change.hidden ? new Date() : null }),
+    })
+    .where(eq(account.id, id));
+}

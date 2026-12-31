@@ -10,6 +10,8 @@
     "@mullu/core": "workspace:*",
     "@mullu/db": "workspace:*",
     "@mullu/importer": "workspace:*",
-    "drizzle-orm": "^0.45.4"
+    "drizzle-orm": "^0.45.4",
+    "@mullu/api": "workspace:*",
+    "@mullu/schemas": "workspace:*"
   }
 }

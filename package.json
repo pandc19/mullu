@@ -7,10 +7,13 @@
     "node": ">=24"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit && tsc --noEmit -p tests/e2e",
+    "dev": "pnpm --parallel --filter @mullu/api --filter @mullu/app dev",
+    "build": "pnpm --parallel --filter @mullu/api --filter @mullu/app build",
+    "owner:create": "tsx --env-file=.env apps/api/src/create-owner.ts",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tests/e2e && tsc --noEmit -p apps/app",
     "test": "vitest run",
     "test:integration": "pnpm --filter @mullu/integration-tests test:integration",
-    "test:e2e": "pnpm --filter @mullu/e2e-tests test:e2e",
+    "test:e2e": "pnpm build && pnpm --filter @mullu/e2e-tests test:e2e",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

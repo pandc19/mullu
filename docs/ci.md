@@ -10,9 +10,9 @@
 |---|---|
 | What changed | A change to docs only skips the other two |
 | Lint, types, unit, integration, audit | ESLint, Prettier, TypeScript, both Vitest suites on PostgreSQL 18, and known vulnerabilities rated high or critical |
-| End to end | Playwright, and that the committed prototype matches its source |
+| End to end | Playwright on the built app, that the committed prototype matches its source, and that the Docker image builds, starts and answers |
 
-Dependabot proposes updates on Mondays, two weeks after each release.
+Dependabot proposes updates on Mondays, two weeks after each release. It leaves Expo, React and React Native alone, because Expo decides which versions work together.
 
 There are no secrets in CI. Its database is empty, lives for one run and accepts connections without a password. The password in `.env.example` and `scripts/setup-db.sh` is for the local container only. Staging and production get their own, kept in Coolify and never in git.
 
@@ -42,7 +42,7 @@ If the repository becomes private again on the free plan, GitHub stops applying 
 | There | Here | Why |
 |---|---|---|
 | `ci.yml` | Adapted | One job for unit and integration, because both take seconds. End to end also runs on pull requests |
-| Docker image build | Phase 1 | There is no image yet |
+| Docker image build | Adapted | Built and started once in the end-to-end job. Nothing is pushed: Coolify builds its own |
 | `main.yml`, `deploy-staging.yml`, `deploy.yml` | No | Coolify deploys `main` to the shared droplet, as in `poketrain` |
 | `infrastructure.yml`, `infrastructure-job.yml` | No | The droplet and its database belong to `shared-infra` |
 | `docs.yml` | No | There is no public docs site |

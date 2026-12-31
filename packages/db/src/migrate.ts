@@ -4,16 +4,16 @@ import { connect } from './client.ts';
 
 export const migrationsFolder = fileURLToPath(new URL('../migrations', import.meta.url));
 
-export async function runMigrations(url: string): Promise<void> {
+export async function runMigrations(url: string, folder = migrationsFolder): Promise<void> {
   const { db, close } = connect(url);
   try {
-    await migrate(db, { migrationsFolder });
+    await migrate(db, { migrationsFolder: folder });
   } finally {
     await close();
   }
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (process.argv[1]?.endsWith('migrate.ts')) {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error('DATABASE_URL is not set');
   await runMigrations(url);

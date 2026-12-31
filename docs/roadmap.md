@@ -32,6 +32,17 @@ Phases are ordered by dependency. Each one ends with something usable and a clea
 
 **Done when:** the owner has used only this app for 30 days.
 
+**Progress**
+
+- [x] Sign-in, quick entry, repeat, transfers with fees, credit cards, trash and undo
+- [x] Accounts, categories and subcategories; English and Spanish
+- [x] Docker image, built and started in CI
+- [ ] Test deployment, with a tested backup restore
+- [ ] Recurring payments in the app
+- [ ] Editing a record; budgets, reports, search, export
+- [ ] Entry without a connection, sent later
+- [ ] Native iOS build
+
 ## Phase 2: Insight
 
 - Merchant rules and companion charges

@@ -19,13 +19,23 @@ updates:
       # Moves by hand, with .nvmrc.
       - dependency-name: '@types/node'
         update-types: ['version-update:semver-major']
+      # Expo decides these versions: they move together with `expo install --fix`.
+      - dependency-name: expo
+      - dependency-name: 'expo-*'
+      - dependency-name: '@expo/*'
+      - dependency-name: react
+      - dependency-name: react-dom
+      - dependency-name: '@types/react'
+      - dependency-name: react-native
+      - dependency-name: 'react-native-*'
+      - dependency-name: '@react-native/*'
       # typescript-eslint must support it first.
       - dependency-name: typescript
         update-types: ['version-update:semver-major']
     groups:
       routine:
         patterns: ['*']
-        exclude-patterns: [drizzle-orm, drizzle-kit, pg]
+        exclude-patterns: [drizzle-orm, drizzle-kit, pg, better-auth]
         update-types: [minor, patch]
 
   - package-ecosystem: github-actions

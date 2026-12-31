@@ -66,7 +66,7 @@ erDiagram
 |---|---|
 | `workspace` | name, base currency, time zone, locale |
 | `member` | workspace, user, role |
-| `account` | class, kind, name, parent, currency, archived |
+| `account` | class, kind, name, starter key, parent, currency, archived |
 | `card_terms` | credit limit, statement day, due day |
 | `transaction` | description, local date, timestamp, status (draft, posted, void), merchant, note, source |
 | `posting` | transaction, account, amount in minor units, currency, reconciled |
@@ -81,7 +81,7 @@ erDiagram
 | `import_batch`, `import_item` | source, external ID, resulting transaction |
 | `ai_run` | feature, model, tokens, cost, user feedback |
 
-All tables except `workspace` carry `workspace_id`.
+All tables except `workspace` carry `workspace_id`. Users, sessions and passwords live apart, in the `auth` schema, which Better Auth manages.
 
 ## Rules the database enforces
 
@@ -94,13 +94,12 @@ All tables except `workspace` carry `workspace_id`.
 7. Posted transactions are voided, not deleted, except when the user erases their data. Voided items can be restored.
 8. A recurring rule with history cannot be deleted; it is ended or archived.
 9. A posted transaction keeps its own description and category, so it never depends on its rule to be understood.
+10. A category has at most one level above it, of the same class. Hiding one keeps its records.
+11. A person can read which workspaces they belong to, and nothing else, before one is chosen.
 
-To add in Phase 1, with the category screens:
+A starter category keeps a key until the user renames it, so its name follows the language.
 
-- A category has at most one level above it, of the same class. Hiding one keeps its records.
-- A starter category stores a key instead of a name until the user renames it, so it can follow the language.
-
-Editing a posted transaction replaces its postings in one database transaction and keeps an audit record.
+Editing a posted transaction (not built yet) replaces its postings in one database transaction and keeps an audit record.
 
 ## Definitions used in every report
 
