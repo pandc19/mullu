@@ -1,0 +1,234 @@
+import { newId, parseMinor } from '@mullu/core';
+import type { Account, AccountChange, AccountKind } from '@mullu/schemas';
+import { accountColors, accountIcons, accountKinds, isDebt } from '@mullu/schemas';
+import type { ReactNode } from 'react';
+import { useState } from 'react';
+import { Pressable, View } from 'react-native';
+import { useBook } from '../lib/book';
+import { canPickPicture, pickPicture } from '../lib/picture';
+import { useText } from '../lib/text';
+import type { Look } from './badge';
+import { Badge, badgeColors, drawnLook, lookOf } from './badge';
+import { Button, Chip, Field, Sheet, Text, Wrap } from './kit';
+import { useColors } from './theme';
+
+export function NewAccountSheet({ onClose }: { onClose: (added: boolean) => void }) {
+  const { t } = useText();
+  const { change, saving } = useBook();
+  const [id] = useState(newId);
+  const [name, setName] = useState('');
+  const [kind, setKind] = useState<AccountKind>('bank');
+  const [balance, setBalance] = useState('');
+  const debt = isDebt(kind);
+  // An overdrawn account can be negative. What is owed is always typed as a plain amount.
+  const negative = !debt && balance.trim().startsWith('-');
+  const typed = parseMinor(balance.trim().replace(/^-/, debt ? '-' : '') || '0');
+  const cents = typed === undefined ? undefined : negative ? -typed : typed;
+
+  const save = async () => {
+    if (cents === undefined || !name.trim()) return;
+    const body = { id, name: name.trim(), kind, balance: String(cents) };
+    const done = { message: t('accounts.added', body.name) };
+    if (await change('POST', '/accounts', body, done)) onClose(true);
+  };
+  return (
+    <Sheet title={t('accounts.new')} onClose={() => onClose(false)}>
+      <Field label={t('accounts.name')} autoFocus value={name} onChangeText={setName} />
+      <KindPicker kinds={accountKinds} value={kind} onPick={setKind} />
+      <Field
+        label={t(debt ? 'accounts.owed' : 'accounts.balance')}
+        value={balance}
+        onChangeText={setBalance}
+        inputMode="decimal"
+        placeholder="0.00"
+        onSubmitEditing={() => void save()}
+      />
+      <Button onPress={() => void save()} disabled={saving || !name.trim() || cents === undefined}>
+        {t('save')}
+      </Button>
+      <Button kind="second" onPress={() => onClose(false)}>
+        {t('cancel')}
+      </Button>
+    </Sheet>
+  );
+}
+
+function KindPicker({
+  kinds,
+  value,
+  onPick,
+}: {
+  kinds: readonly AccountKind[];
+  value: AccountKind;
+  onPick: (kind: AccountKind) => void;
+}) {
+  const { t } = useText();
+  return (
+    <View style={{ gap: 6 }}>
+      <Text look="small">{t('accounts.kind')}</Text>
+      <Wrap label={t('accounts.kind')}>
+        {kinds.map((k) => (
+          <Chip key={k} on={k === value} onPress={() => onPick(k)}>
+            {t(`kind.${k}`)}
+          </Chip>
+        ))}
+      </Wrap>
+    </View>
+  );
+}
+
+/** Icons and colours, or the user's own picture, such as the logo of the bank. */
+function LookPicker({ look, onChange }: { look: Look; onChange: (look: Look) => void }) {
+  const { t } = useText();
+  const c = useColors();
+  const [unreadable, setUnreadable] = useState(false);
+  const drawn = drawnLook(look);
+  const choose = async () => {
+    setUnreadable(false);
+    try {
+      const picture = await pickPicture();
+      if (picture) onChange({ ...look, picture });
+    } catch {
+      setUnreadable(true);
+    }
+  };
+  const option = (on: boolean, label: string, content: ReactNode, pick: () => void) => (
+    <Pressable
+      key={label}
+      role="radio"
+      aria-checked={on}
+      aria-label={label}
+      onPress={pick}
+      style={{
+        width: `${100 / 8}%`,
+        height: 48,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <View
+        style={{
+          padding: 3,
+          borderWidth: 2,
+          borderRadius: 14,
+          borderColor: on ? c.text : 'transparent',
+        }}
+      >
+        {content}
+      </View>
+    </Pressable>
+  );
+  const grid = { flexDirection: 'row', flexWrap: 'wrap' } as const;
+  return (
+    <>
+      {canPickPicture && (
+        <View style={{ gap: 6 }}>
+          <Button kind="second" onPress={() => void choose()}>
+            {t('look.import')}
+          </Button>
+          <Text look="small" role={unreadable ? 'alert' : undefined}>
+            {t(unreadable ? 'look.unreadable' : 'look.hint')}
+          </Text>
+        </View>
+      )}
+      <View role="radiogroup" aria-label={t('look.icon')} style={grid}>
+        {accountIcons.map((icon) =>
+          option(
+            !look.picture && icon === drawn.icon,
+            t(`icon.${icon}`),
+            <Badge look={{ ...look, ...drawn, icon, picture: null }} size={30} />,
+            () => onChange({ ...look, ...drawn, icon, picture: null }),
+          ),
+        )}
+      </View>
+      <View role="radiogroup" aria-label={t('look.color')} style={grid}>
+        {accountColors.map((color) =>
+          option(
+            !look.picture && color === drawn.color,
+            t(`color.${color}`),
+            <View
+              style={{
+                width: 28,
+                height: 28,
+                borderRadius: 14,
+                backgroundColor: badgeColors[color],
+              }}
+            />,
+            () => onChange({ ...look, ...drawn, color, picture: null }),
+          ),
+        )}
+      </View>
+    </>
+  );
+}
+
+export function EditAccountSheet({ account, onClose }: { account: Account; onClose: () => void }) {
+  const { t } = useText();
+  const { change, saving } = useBook();
+  const [name, setName] = useState(account.name);
+  const [kind, setKind] = useState(account.kind);
+  const before = lookOf(account);
+  const [look, setLook] = useState(before);
+  const [choosing, setChoosing] = useState(false);
+  const send = async (body: AccountChange) => {
+    const done = { message: t('category.saved') };
+    if (await change('PATCH', `/accounts/${account.id}`, body, done)) onClose();
+  };
+  const save = () =>
+    send({
+      name: name.trim(),
+      kind,
+      ...(look.icon ? { icon: look.icon } : {}),
+      ...(look.color ? { color: look.color } : {}),
+      ...(look.picture === before.picture
+        ? {}
+        : { image: look.picture ? look.picture.split(',')[1]! : null }),
+    });
+  return (
+    <Sheet title={t('accounts.edit')} onClose={onClose}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 12 }}>
+        <Badge look={{ ...look, kind }} size={48} />
+        <Field
+          label={t('accounts.name')}
+          value={name}
+          onChangeText={setName}
+          containerStyle={{ flex: 1 }}
+        />
+      </View>
+      {choosing ? (
+        <LookPicker look={{ ...look, kind }} onChange={setLook} />
+      ) : (
+        <>
+          <Button kind="second" onPress={() => setChoosing(true)}>
+            {t('look.change')}
+          </Button>
+          <KindPicker
+            kinds={accountKinds.filter((k) => isDebt(k) === isDebt(account.kind))}
+            value={kind}
+            onPick={setKind}
+          />
+        </>
+      )}
+      <Button onPress={() => void save()} disabled={saving || !name.trim()}>
+        {t('save')}
+      </Button>
+      {choosing ? (
+        <Button kind="second" onPress={() => setChoosing(false)}>
+          {t('back')}
+        </Button>
+      ) : (
+        <>
+          <View style={{ gap: 6 }}>
+            <Button kind="second" onPress={() => void send({ hidden: !account.hidden })}>
+              {t(account.hidden ? 'showAgain' : 'hide')}
+            </Button>
+            <Text look="small">{t('accounts.hideHint')}</Text>
+          </View>
+          <Button kind="second" onPress={onClose}>
+            {t('cancel')}
+          </Button>
+        </>
+      )}
+    </Sheet>
+  );
+}

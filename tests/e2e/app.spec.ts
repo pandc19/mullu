@@ -133,18 +133,28 @@ test('trash, restore and repeat', async ({ page, email }) => {
     .first()
     .click();
   await button(page, 'Delete').click();
-  await expect(page.getByRole('heading', { name: 'Trash' })).toBeVisible();
   await expect(button(page, /^Bakery/)).toHaveCount(1);
   await button(page, 'Undo').click();
   await expect(button(page, /^Bakery/)).toHaveCount(2);
-  await expect(page.getByRole('heading', { name: 'Trash' })).toBeHidden();
+
+  await button(page, /^Bakery/)
+    .first()
+    .click();
+  await button(page, 'Delete').click();
+  await button(page, 'See all').click();
+  await expect(button(page, /^Bakery/)).toHaveCount(1);
+  await button(page, 'Trash').click();
+  await button(page, 'Restore').click();
+  await expect(page.getByText('The trash is empty.')).toBeVisible();
+  await button(page, 'Back').click();
+  await expect(button(page, /^Bakery/)).toHaveCount(2);
 });
 
 test('paying the card is not spending', async ({ page, email }) => {
   await signIn(page, email);
   await addAccount(page, 'Bank', 'Bank', '100');
   await addAccount(page, 'Visa', 'Credit card', '30');
-  await expect(button(page, /^Visa/)).toContainText('You owe $30.00');
+  await expect(button(page, /^Visa/)).toContainText('You owe$30.00');
   await go(page, 'Add');
   await choice(page, 'Transfer').click();
   await type(page, '20');
@@ -156,10 +166,134 @@ test('paying the card is not spending', async ({ page, email }) => {
   await page.getByLabel('Fee').fill('0.40');
   await button(page, 'Save $20.00').click();
   await go(page, 'Accounts');
-  await expect(button(page, /^Visa/)).toContainText('You owe $10.00');
+  await expect(button(page, /^Visa/)).toContainText('You owe$10.00');
   await expect(button(page, /^Bank/)).toContainText('$79.60');
   await go(page, 'Home');
   await expect(page.getByText('$0.40', { exact: true })).toBeVisible();
+});
+
+test('accounts are grouped, and one can move to another section', async ({ page, email }) => {
+  await signIn(page, email);
+  await addAccount(page, 'Bank', 'Bank', '100');
+  await addAccount(page, 'Rainy day', 'Bank', '40');
+  await addAccount(page, 'Visa', 'Credit card', '30');
+  const section = (name: string) => page.getByRole('group', { name });
+  await expect(section('Everyday')).toContainText('$140.00');
+  await expect(section('Credit cards').getByRole('button')).toHaveCount(1);
+  await button(page, /^Rainy day/).click();
+  await exact(page, 'Edit').click();
+  // A place that holds money can't become a debt.
+  await expect(page.getByRole('dialog').getByRole('radio')).toHaveCount(4);
+  await choice(page, 'Savings').click();
+  await exact(page, 'Save').click();
+  await button(page, 'Back').click();
+  await expect(section('Savings')).toContainText('$40.00');
+  await button(page, /^Rainy day/).click();
+  await exact(page, 'Edit').click();
+  await exact(page, 'Hide').click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await button(page, 'Back').click();
+  await expect(section('Savings')).toHaveCount(0);
+  await button(page, 'Hidden accounts (1)').click();
+  await expect(button(page, /^Rainy day/)).toBeVisible();
+});
+
+test('an account opens with its own records', async ({ page, email }) => {
+  await signIn(page, email);
+  await addAccount(page, 'Bank', 'Bank', '100');
+  await addAccount(page, 'Visa', 'Credit card', '30');
+  await go(page, 'Add');
+  await choice(page, 'Transfer').click();
+  await type(page, '20');
+  await button(page, /^From:/).click();
+  await choice(page, 'Bank').click();
+  await button(page, /^To:/).click();
+  await choice(page, 'Visa').click();
+  await button(page, 'Save $20.00').click();
+  await go(page, 'Accounts');
+  await button(page, /^Visa/).click();
+  await expect(page.getByRole('heading', { name: 'Visa' })).toBeVisible();
+  await expect(button(page, /^Transfer/)).toContainText('+$20.00');
+  await expect(page.getByText('Out $0.00, in $20.00')).toBeVisible();
+
+  await button(page, 'Back').click();
+  await button(page, /^Bank/).click();
+  await button(page, /^Transfer/).click();
+  await button(page, 'Delete').click();
+  await expect(page.getByText('Nothing in this month.')).toBeVisible();
+  await expect(page.getByText('$100.00')).toBeVisible();
+});
+
+test('an account gets an icon, then a picture that shows on its records', async ({
+  page,
+  email,
+}) => {
+  const pictures = page.locator('img[src^="/api/images/"]');
+  const choosePicture = async (file: { name: string; mimeType: string; buffer: Buffer }) => {
+    await button(page, 'Change icon or picture').click();
+    const picker = page.waitForEvent('filechooser');
+    await button(page, 'Use my own picture').click();
+    await (await picker).setFiles(file);
+  };
+  await signIn(page, email);
+  await addAccount(page, 'Cash', 'Cash', '50');
+  await go(page, 'Accounts');
+  await button(page, /^Cash/).click();
+  await exact(page, 'Edit').click();
+  await button(page, 'Change icon or picture').click();
+  await choice(page, 'Wallet').click();
+  await choice(page, 'Violet').click();
+  await exact(page, 'Save').click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+
+  await exact(page, 'Edit').click();
+  await choosePicture({ name: 'a.png', mimeType: 'image/png', buffer: Buffer.from('not one') });
+  await expect(page.getByRole('alert')).toContainText('can’t be read');
+  await page.getByRole('dialog').getByRole('button', { name: 'Back' }).click();
+  const svg =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200"><rect width="400" height="200" fill="teal"/></svg>';
+  await choosePicture({ name: 'a.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(svg) });
+  await expect(page.getByRole('dialog').locator('img[src^="data:image/jpeg"]')).toHaveCount(1);
+  await exact(page, 'Save').click();
+  await expect(pictures).toHaveCount(1);
+  expect(
+    await pictures.evaluate((img: HTMLImageElement) => img.decode().then(() => img.naturalWidth)),
+  ).toBe(128);
+
+  await go(page, 'Add');
+  await type(page, '3');
+  await choice(page, 'Food').click();
+  await button(page, 'Save $3.00').click();
+  await go(page, 'Home');
+  await expect(button(page, /^Food/).locator(pictures)).toHaveCount(1);
+
+  // Choosing an icon takes the picture away.
+  await go(page, 'Accounts');
+  await button(page, /^Cash/).click();
+  await exact(page, 'Edit').click();
+  await button(page, 'Change icon or picture').click();
+  await choice(page, 'Star').click();
+  await exact(page, 'Save').click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(pictures).toHaveCount(0);
+});
+
+test('older records are found month by month', async ({ page, email }) => {
+  await signIn(page, email);
+  await addAccount(page, 'Cash', 'Cash', '50');
+  await go(page, 'Add');
+  await type(page, '4');
+  await choice(page, 'Food').click();
+  await button(page, 'Date: Today').click();
+  await button(page, 'Previous month').click();
+  await button(page, / 1$/).first().click();
+  await button(page, 'Save $4.00').click();
+  await go(page, 'Home');
+  await button(page, 'See all').click();
+  await expect(page.getByText('Nothing in this month.')).toBeVisible();
+  await button(page, 'Previous month').click();
+  await expect(button(page, /^Food/)).toContainText('$4.00');
+  await expect(button(page, 'Previous month')).toBeDisabled();
 });
 
 test('a name already in use is explained where it is typed', async ({ page, email }) => {
@@ -188,10 +322,13 @@ test('a new category is chosen at once, and can be renamed and hidden', async ({
   await button(page, 'Save $15.00').click();
 
   await go(page, 'Settings');
+  await button(page, /^Spending categories/).click();
+  await button(page, /^Pets/).click();
   await exact(page, 'Vet').click();
   await expect(page.getByRole('dialog')).toContainText('Used in 1 record');
   await page.getByLabel('Category name').fill('Doctor');
   await exact(page, 'Save').click();
+  await button(page, /^Pets/).click();
   await exact(page, 'Doctor').click();
   await exact(page, 'Hide').click();
   await expect(page.getByRole('dialog')).toBeHidden();
@@ -251,11 +388,15 @@ test.describe('on a Spanish phone', () => {
     await page.getByLabel('Contraseña').fill(password);
     await button(page, 'Entrar').click();
     await go(page, 'Ajustes');
-    await expect(exact(page, 'Supermercado')).toBeVisible();
+    await button(page, /^Categorías de gasto/).click();
+    await expect(button(page, /^Comida/)).toBeVisible();
+    await button(page, 'Volver').click();
+    await button(page, /^Idioma/).click();
     await choice(page, 'English').click();
-    await expect(exact(page, 'Groceries')).toBeVisible();
+    await button(page, /^Spending categories/).click();
+    await expect(button(page, /^Food/)).toBeVisible();
     await page.reload();
-    await expect(exact(page, 'Groceries')).toBeVisible();
+    await expect(button(page, /^Food/)).toBeVisible();
   });
 });
 
@@ -275,6 +416,11 @@ for (const [width, height] of [
     const save = (await button(page, 'Save $9.00').boundingBox())!;
     expect(zero.y + zero.height).toBeLessThanOrEqual(save.y);
     await expect(button(page, 'Save $9.00')).toBeInViewport({ ratio: 1 });
+    await addAccount(page, 'Savings with a long name', 'Savings', '1234567.89');
+    await addAccount(page, 'Other', 'Savings', '1');
+    const amount = page.getByText('$1,234,567.89', { exact: true });
+    const { height: tall } = (await amount.boundingBox())!;
+    expect(tall, 'a long balance stays on one line').toBeLessThan(24);
     for (const screen of ['Home', 'Add', 'Accounts', 'Settings']) {
       await go(page, screen);
       expect(

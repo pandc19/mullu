@@ -4,6 +4,8 @@ import { createApp } from './app.ts';
 import { createAuth } from './auth.ts';
 import { createPerson } from './people.ts';
 
+export { readMonth } from './book.ts';
+
 const appUrl = 'http://localhost:3000';
 export const testPassword = 'a long test password';
 

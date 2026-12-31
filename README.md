@@ -52,6 +52,8 @@ pnpm dev                             # http://localhost:8081
 
 `pnpm dev` applies pending migrations to `mullu-dev`.
 
+To start a local database over, `pnpm db:reset <dev|test|e2e|all>` drops it, creates it again and migrates it. Resetting `dev` deletes your imported data and your sign-in, so it asks you to type its name first, or to pass `--yes`.
+
 `design/prototype/index.html` is a clickable prototype that runs the real recurring logic. Edit `src.html` and rebuild it with `pnpm prototype`.
 
 ## Conventions

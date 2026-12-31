@@ -19,7 +19,7 @@ import { AppError } from './errors.ts';
  * transaction, so it is saved whole or not at all.
  */
 
-const { account, occurrence, posting, transaction, workspace } = schema;
+const { account, accountImage, occurrence, posting, transaction, workspace } = schema;
 type Row = typeof account.$inferSelect;
 
 export async function today(tx: Tx): Promise<string> {
@@ -35,6 +35,11 @@ async function load(tx: Tx, ids: string[]): Promise<(id: string) => Row> {
     if (!row) throw new AppError('not-found');
     return row;
   };
+}
+
+/** An account that holds or owes money, and not a category. */
+export async function moneyAccount(tx: Tx, id: string): Promise<Row> {
+  return holdsMoney((await load(tx, [id]))(id));
 }
 
 const holdsMoney = (row: Row) => {
@@ -251,15 +256,38 @@ export async function addAccount(tx: Tx, workspaceId: string, input: z.output<ty
 }
 
 export async function changeAccount(tx: Tx, id: string, change: z.output<typeof accountChange>) {
-  const saved = holdsMoney((await load(tx, [id]))(id));
+  const saved = await moneyAccount(tx, id);
   if (change.name !== undefined && change.name !== saved.name) {
     await assertNameFree(tx, { ...saved, name: change.name });
+  }
+  // Money held can't turn into money owed: every record would change its meaning.
+  if (change.kind && isDebt(change.kind) !== (saved.class === 'liability')) {
+    throw new AppError('invalid');
   }
   await tx
     .update(account)
     .set({
       name: change.name ?? saved.name,
+      kind: change.kind ?? saved.kind,
+      icon: change.icon ?? saved.icon,
+      color: change.color ?? saved.color,
       ...(change.hidden === undefined ? {} : { archivedAt: change.hidden ? new Date() : null }),
     })
     .where(eq(account.id, id));
+
+  if (change.image === undefined) return;
+  await tx.delete(accountImage).where(eq(accountImage.accountId, id));
+  if (change.image === null) return;
+  const data = Buffer.from(change.image, 'base64');
+  // The first bytes of every JPEG. Other formats, such as SVG, can carry scripts.
+  if (data.length > 40_960 || data.subarray(0, 3).toString('hex') !== 'ffd8ff') {
+    throw new AppError('invalid');
+  }
+  await tx.insert(accountImage).values({ workspaceId: saved.workspaceId, accountId: id, data });
+}
+
+export async function readImage(tx: Tx, id: string): Promise<Buffer> {
+  const [found] = await tx.select().from(accountImage).where(eq(accountImage.id, id));
+  if (!found) throw new AppError('not-found');
+  return found.data;
 }

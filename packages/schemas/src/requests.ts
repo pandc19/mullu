@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { accountKinds } from './index.ts';
+import { accountColors, accountIcons, accountKinds } from './index.ts';
 
 /* What the app may send. Only the API checks it, so the validator stays out of the app. */
 
@@ -38,7 +38,20 @@ export const categoryChange = z.object({
 
 /** `balance` is what the account holds or, for a card or loan, what is owed. */
 export const newAccount = z.object({ id, name, kind: z.enum(accountKinds), balance: cents });
-export const accountChange = z.object({ name: name.optional(), hidden: z.boolean().optional() });
+export const accountChange = z.object({
+  name: name.optional(),
+  kind: z.enum(accountKinds).optional(),
+  icon: z.enum(accountIcons).optional(),
+  color: z.enum(accountColors).optional(),
+  /** A JPEG in base64 (at most 40 KB once decoded), or null to go back to the icon. */
+  image: z.base64().max(54_616).nullable().optional(),
+  hidden: z.boolean().optional(),
+});
+
+export const recordsQuery = z.object({
+  month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+  account: id.optional(),
+});
 
 export type NewRecord = z.input<typeof newRecord>;
 export type NewCategory = z.input<typeof newCategory>;

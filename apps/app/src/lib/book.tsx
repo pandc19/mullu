@@ -1,4 +1,4 @@
-import type { Book } from '@mullu/schemas';
+import type { Book, MonthRecords } from '@mullu/schemas';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import {
@@ -27,6 +27,14 @@ interface BookValue {
   dismiss: () => void;
 }
 const Context = createContext<BookValue | null>(null);
+
+/** The records of one month. A change marks every month as out of date. */
+export const useMonth = (month: string, account?: string) =>
+  useQuery({
+    queryKey: ['records', month, account],
+    queryFn: () =>
+      call<MonthRecords>('GET', `/records?month=${month}${account ? `&account=${account}` : ''}`),
+  });
 
 export const useBookQuery = () =>
   useQuery({
@@ -57,6 +65,7 @@ export function BookProvider({ book, children }: { book: Book; children: ReactNo
         // An older read still on its way must not replace the answer to this change.
         await client.cancelQueries({ queryKey: ['book'] });
         client.setQueryData(['book'], await call(method, path, body));
+        void client.invalidateQueries({ queryKey: ['records'] });
         setToast(done ?? null);
         return true;
       } catch (error) {

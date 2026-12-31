@@ -1,15 +1,38 @@
 import type { Tx } from '@mullu/db';
 import { accountBalances, monthlyTotals, schema } from '@mullu/db';
-import type { Account, AccountKind, Book, Category, LedgerRecord } from '@mullu/schemas';
+import type {
+  Account,
+  AccountColor,
+  AccountGroup,
+  AccountIcon,
+  AccountKind,
+  Book,
+  Category,
+  LedgerRecord,
+  MonthRecords,
+} from '@mullu/schemas';
+import { accountGroups, groupOf } from '@mullu/schemas';
 import { and, desc, eq, exists, inArray, ne, sql } from 'drizzle-orm';
 import { AppError } from './errors.ts';
-import { today } from './ledger.ts';
+import { moneyAccount, today } from './ledger.ts';
 
-const { account, occurrence, posting, transaction, workspace } = schema;
+const { account, accountImage, occurrence, posting, transaction, workspace } = schema;
+
+const has = (tx: Tx, accountId: string) =>
+  exists(
+    tx
+      .select({ one: sql`1` })
+      .from(posting)
+      .where(and(eq(posting.transactionId, transaction.id), eq(posting.accountId, accountId))),
+  );
 
 /** Records as people see them: one line with an amount, instead of postings. */
-async function records(tx: Tx, status: 'posted' | 'void', limit: number): Promise<LedgerRecord[]> {
-  const rows = await tx
+async function records(
+  tx: Tx,
+  status: 'posted' | 'void',
+  only: { limit: number } | { month: string; accountId?: string | undefined },
+): Promise<LedgerRecord[]> {
+  const query = tx
     .select({
       id: transaction.id,
       type: transaction.type,
@@ -23,13 +46,22 @@ async function records(tx: Tx, status: 'posted' | 'void', limit: number): Promis
       ).mapWith(Boolean),
     })
     .from(transaction)
-    .where(and(eq(transaction.status, status), ne(transaction.type, 'opening')))
+    .where(
+      and(
+        eq(transaction.status, status),
+        ne(transaction.type, 'opening'),
+        'month' in only
+          ? sql`to_char(${transaction.localDate}, 'YYYY-MM') = ${only.month}`
+          : undefined,
+        'month' in only && only.accountId ? has(tx, only.accountId) : undefined,
+      ),
+    )
     .orderBy(
       desc(status === 'void' ? transaction.updatedAt : transaction.localDate),
       desc(transaction.createdAt),
       desc(transaction.id),
-    )
-    .limit(limit);
+    );
+  const rows = await ('limit' in only ? query.limit(only.limit) : query);
   if (!rows.length) return [];
   const lines = await tx
     .select({
@@ -51,17 +83,30 @@ async function records(tx: Tx, status: 'posted' | 'void', limit: number): Promis
     const own = lines.filter((line) => line.transactionId === row.id);
     const money = own.filter((line) => line.class === 'asset' || line.class === 'liability');
     const category = own.find((line) => line.class === 'expense' || line.class === 'income');
-    const total = money.reduce((sum, line) => sum + line.amount, 0n);
+    // An imported record may have no account: the other side of its category is its amount.
+    const total = (money.length ? money : own.filter((line) => line.class === 'equity')).reduce(
+      (sum, line) => sum + line.amount,
+      0n,
+    );
     const type = row.type === 'opening' ? 'adjustment' : row.type;
     const to = type === 'transfer' ? money.find((line) => line.amount > 0n) : undefined;
-    const from = money.find((line) => line !== to) ?? own[0]!;
+    const from = money.find((line) => line !== to);
     return {
       ...row,
       type,
       amount: String(to ? to.amount : type === 'expense' ? -total : total),
-      accountId: from.accountId,
+      accountId: from?.accountId ?? null,
       toAccountId: to?.accountId ?? null,
       categoryId: category?.accountId ?? null,
+      ...('month' in only && only.accountId
+        ? {
+            change: String(
+              own
+                .filter((line) => line.accountId === only.accountId)
+                .reduce((sum, line) => sum + line.amount, 0n),
+            ),
+          }
+        : {}),
     };
   });
 }
@@ -84,6 +129,11 @@ export async function readBook(tx: Tx, user: Book['user']): Promise<Book> {
   );
   const [month] = await monthlyTotals(tx, date.slice(0, 7));
 
+  const images = new Map(
+    (
+      await tx.select({ id: accountImage.id, account: accountImage.accountId }).from(accountImage)
+    ).map((row) => [row.account, row.id]),
+  );
   const accounts = rows.flatMap((row): Account[] =>
     row.class === 'asset' || row.class === 'liability'
       ? [
@@ -93,6 +143,9 @@ export async function readBook(tx: Tx, user: Book['user']): Promise<Book> {
             kind: row.kind as AccountKind,
             currency: row.currency,
             balance: String(balances.get(row.id) ?? 0n),
+            icon: row.icon as AccountIcon | null,
+            color: row.color as AccountColor | null,
+            image: images.get(row.id) ?? null,
             hidden: row.archivedAt !== null,
           },
         ]
@@ -113,19 +166,62 @@ export async function readBook(tx: Tx, user: Book['user']): Promise<Book> {
         ]
       : [],
   );
+  const sum = (list: Account[]) =>
+    String(
+      list
+        .filter((a) => a.currency === ws.baseCurrency)
+        .reduce((total, a) => total + BigInt(a.balance), 0n),
+    );
   return {
     workspace: { id: ws.id, name: ws.name, currency: ws.baseCurrency, timeZone: ws.timeZone },
     user,
     today: date,
-    total: String(
-      accounts
-        .filter((a) => a.currency === ws.baseCurrency)
-        .reduce((sum, a) => sum + BigInt(a.balance), 0n),
-    ),
+    total: sum(accounts),
+    groups: Object.fromEntries(
+      (Object.keys(accountGroups) as AccountGroup[]).map((group) => [
+        group,
+        sum(accounts.filter((a) => !a.hidden && groupOf(a.kind) === group)),
+      ]),
+    ) as Book['groups'],
     month: { spending: String(month?.spending ?? 0n), income: String(month?.income ?? 0n) },
     accounts,
     categories,
-    recent: await records(tx, 'posted', 40),
-    trash: await records(tx, 'void', 20),
+    recent: await records(tx, 'posted', { limit: 40 }),
+    trash: await records(tx, 'void', { limit: 20 }),
+  };
+}
+
+export async function readMonth(tx: Tx, month: string, accountId?: string): Promise<MonthRecords> {
+  if (accountId) await moneyAccount(tx, accountId);
+  const [oldest] = await tx
+    .select({ month: sql<string | null>`to_char(min(${transaction.localDate}), 'YYYY-MM')` })
+    .from(transaction)
+    .where(
+      and(
+        eq(transaction.status, 'posted'),
+        ne(transaction.type, 'opening'),
+        accountId ? has(tx, accountId) : undefined,
+      ),
+    );
+  const list = await records(tx, 'posted', { month, accountId });
+  const first = oldest?.month ?? month;
+  if (accountId) {
+    const changes = list.map((r) => BigInt(r.change ?? 0));
+    const sum = (some: bigint[]) => String(some.reduce((total, n) => total + n, 0n));
+    return {
+      month,
+      first,
+      spending: sum(changes.filter((n) => n < 0n).map((n) => -n)),
+      income: sum(changes.filter((n) => n > 0n)),
+      records: list,
+    };
+  }
+  const [totals] = await monthlyTotals(tx, month);
+  return {
+    month,
+    first,
+    spending: String(totals?.spending ?? 0n),
+    income: String(totals?.income ?? 0n),
+    records: list,
   };
 }

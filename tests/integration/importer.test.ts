@@ -1,3 +1,4 @@
+import { readMonth } from '@mullu/api/testing';
 import { formatMinor } from '@mullu/core';
 import { accountBalances, inWorkspace, monthlyTotals, schema } from '@mullu/db';
 import { freshTestDatabase, newWorkspace } from '@mullu/db/testing';
@@ -52,6 +53,29 @@ describe('save', () => {
     const third = await save(planBudgetImport(withManifest(newer)));
     expect(third.added.transactions).toBe(1);
     expect(third.changed).toEqual(['2026-01-10 Pizza place']);
+  });
+
+  it('shows records that never had an account with their amount', async () => {
+    const { db } = connection;
+    const ws = await newWorkspace(db);
+    const sheets = sampleExport();
+    sheets['Records']!.push(
+      record('o1', '2024-08-01', 12.5, { account_id: null }),
+      record('o2', '2024-08-03', 700, {
+        account_id: null,
+        is_income: true,
+        category_id: 'salary',
+      }),
+    );
+    const month = await inWorkspace(db, ws, async (tx) => {
+      await savePlan(tx, ws, planBudgetImport(withManifest(sheets)));
+      return readMonth(tx, '2024-08');
+    });
+    expect(month).toMatchObject({ first: '2024-08', income: '70000', spending: '1250' });
+    expect(month.records.map((r) => [r.type, r.amount, r.accountId])).toEqual([
+      ['income', '70000', null],
+      ['expense', '1250', null],
+    ]);
   });
 
   it('saves nothing when the file has problems', async () => {

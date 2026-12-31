@@ -4,7 +4,7 @@ Based on a real export: format `com.budget.portable-xlsx`, schema version 7, app
 
 ## Before importing
 
-The owner confirmed that the 2026 export is all the history to import. A newer export will be used for the final move. Put files in `data/`, which git ignores.
+The first export covered 2026 only. Later ones hold the full history, including records from before the old app had accounts (trap 14). Put files in `data/`, which git ignores.
 
 ## Sheets
 
@@ -28,7 +28,7 @@ The owner confirmed that the 2026 export is all the history to import. A newer e
 2. **Transfers appear twice.** Each internal transfer has two rows linked by `counterpart_entry_id`. Create one transaction.
 3. **Fees are separate rows.** `entry_type = fee` has no link to its transfer. Match on timestamp, source and destination, then add it as a posting. If there is no single match, import it separately and report it.
 4. **"Out Source" is not an account.** It marks money leaving or entering from outside. In the sample these are mostly payments to people. Send them to a review category.
-5. **`credit_limit` has two meanings (inferred).** For cards (`account_type = 0`) it is the limit, and `liability` is the opening debt. For other accounts (`account_type = 1`) it is the opening balance.
+5. **`credit_limit` has two meanings (inferred).** For cards (`account_type = 0`) it is the limit, and `liability` is the opening debt. For other accounts (`account_type = 1`) it is the opening balance. The export has no other types, so savings, cash and investments arrive as "Bank"; the owner changes them in Accounts.
 6. **Recurring rules are missing.** `booking_id` on a record points to a rule that is not exported. Group records by `booking_id` to propose rules for the user to confirm. The sample has 8 series. Name each from the notes of its paid records, then its tag, then its subcategory, and ask the user when the result is unclear. Amount changes within a series become rule versions.
 7. **Use the typed columns.** `Price` is text with a decimal comma. Use `original_amount`, rounded to cents, since it holds floats such as `34.48999999999999`.
 8. **Headers differ only by case.** `Note` and `note`, for example. Match headers exactly.
@@ -38,6 +38,7 @@ The owner confirmed that the 2026 export is all the history to import. A newer e
 
 12. **Small negative amounts exist.** One record was -0.01, a rounding correction. Import it as money returned.
 13. **A subscription's first bill can be later than its first charge.** Start the rule at the first charge.
+14. **Older records have no account.** `account_id` is empty in records made before accounts were in use. Post them against the hidden equity account `no-account`: they count in the history and in each month's totals, and no balance changes, as in the old app. Their recurring series are imported as separate records, since a rule needs an account to pay from.
 
 ## Reclassification, with the user's approval
 

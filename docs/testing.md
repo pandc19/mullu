@@ -9,6 +9,8 @@
 
 Install the browser with `pnpm --filter @mullu/e2e-tests exec playwright install chromium`.
 
+The integration and browser tests empty their own databases when they start. To clear one by hand, use `pnpm db:reset test` or `pnpm db:reset e2e`.
+
 ## Unit
 
 Money, ledger, recurrence and import rules. No database, no network, and dates are always passed in.

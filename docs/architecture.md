@@ -24,7 +24,7 @@ flowchart LR
 | API | Node.js, Hono, Zod validation, in Docker | Small, typed, portable to another host ([ADR-0002](adr/0002-digitalocean-postgres.md)) |
 | Database | PostgreSQL 18, own database in `shared-postgres` for testing | Strong constraints, daily backups already in place |
 | Sign-in | Better Auth inside the API | Users stay in our database; supports Expo |
-| Files | DigitalOcean Spaces | Receipts, later |
+| Files | DigitalOcean Spaces | Receipts, later. Account pictures are a few kilobytes, so they stay in PostgreSQL with its backups and row-level security |
 | Database access | Drizzle, with SQL migrations for tables, constraints and policies | Close to SQL, typed, and light at runtime |
 | AI | Claude API, called only from the server | [ADR-0005](adr/0005-ai-explains-code-computes.md) |
 | Languages | One typed text file per language, English and Spanish, in a shared package | A missing text is a type error; app, emails and AI prompts use the same names |
@@ -57,7 +57,7 @@ docs/
 3. PostgreSQL rejects any transaction whose postings do not sum to zero.
 4. Repeating a command with the same ID has no further effect, so retries are safe.
 
-5. The answer to every change is the whole book: balances, categories and recent records. The app replaces what it had, so it never works out a balance itself.
+5. The answer to every change is the whole book: balances, categories and recent records. The app replaces what it had, so it never works out a balance itself. Older records are read one month at a time.
 
 The app never connects to the database. The API sets the current workspace for each database transaction, and row-level security is a second barrier if a query forgets to filter.
 

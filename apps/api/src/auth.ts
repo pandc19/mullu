@@ -10,7 +10,7 @@ export interface AuthOptions {
 }
 
 const DAY = 24 * 60 * 60;
-export const MIN_PASSWORD_LENGTH = 12;
+export const MIN_PASSWORD_LENGTH = 10;
 
 export function createAuth({ db, secret, appUrl }: AuthOptions) {
   const { user, session, account, verification } = authSchema;

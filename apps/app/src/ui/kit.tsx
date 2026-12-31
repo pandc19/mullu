@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useRouter } from 'expo-router';
 import { useEffect } from 'react';
 import type { StyleProp, TextInputProps, TextProps, TextStyle, ViewStyle } from 'react-native';
 import {
@@ -13,7 +14,7 @@ import {
 import Svg, { Path } from 'react-native-svg';
 import { useBook } from '../lib/book';
 import { useText } from '../lib/text';
-import { fonts, useColors, WIDTH } from './theme';
+import { brand, fonts, useColors, WIDTH } from './theme';
 
 type Look = 'body' | 'bold' | 'quiet' | 'small' | 'title' | 'heading' | 'number' | 'action';
 
@@ -62,6 +63,7 @@ export function Button({
         kind === 'plain' ? s.plain : s.button,
         { backgroundColor: kind === 'plain' ? undefined : main && !disabled ? c.action : c.fill },
         pressed && s.pressed,
+        kind === 'second' && disabled && { opacity: 0.4 },
         style,
       ]}
     >
@@ -73,7 +75,13 @@ export function Button({
 }
 
 /** One choice among several. */
-export function Chip({ on, label, children, onPress }: PressProps & { on: boolean }) {
+export function Chip({
+  on,
+  label,
+  start,
+  children,
+  onPress,
+}: PressProps & { on: boolean; start?: ReactNode }) {
   const c = useColors();
   return (
     <Pressable
@@ -84,9 +92,11 @@ export function Chip({ on, label, children, onPress }: PressProps & { on: boolea
       style={({ pressed }) => [
         s.chip,
         { backgroundColor: on ? c.action : c.fill },
+        start !== undefined && s.withStart,
         pressed && s.pressed,
       ]}
     >
+      {start}
       <Text look="bold" style={{ color: on ? c.onAction : c.text }}>
         {children}
       </Text>
@@ -134,10 +144,15 @@ export const Scroller = ({ children, label }: { children: ReactNode; label?: str
   </ScrollView>
 );
 
-export function Field({ label, style, ...rest }: TextInputProps & { label: string }) {
+export function Field({
+  label,
+  style,
+  containerStyle,
+  ...rest
+}: TextInputProps & { label: string; containerStyle?: StyleProp<ViewStyle> }) {
   const c = useColors();
   return (
-    <View style={{ gap: 4 }}>
+    <View style={[{ gap: 4 }, containerStyle]}>
       <Text look="small">{label}</Text>
       <TextInput
         aria-label={label}
@@ -194,6 +209,7 @@ export function AddName({
 }
 
 export function Row({
+  start,
   title,
   detail,
   end,
@@ -206,11 +222,13 @@ export function Row({
   end?: ReactNode;
   onPress?: (() => void) | undefined;
   inset?: boolean;
+  start?: ReactNode;
   recurring?: boolean;
 }) {
   const c = useColors();
   const content = (
     <>
+      {start}
       <View style={{ flex: 1, minWidth: 0 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
           <Text look="bold" numberOfLines={1} style={{ flexShrink: 1 }}>
@@ -295,6 +313,98 @@ export function Sheet({
   );
 }
 
+/** Name, back button and one action, at the top of a screen. */
+export function Heading({
+  title,
+  back,
+  children,
+}: {
+  title: string;
+  /** Where Back goes when the screen was opened directly. */
+  back?: string;
+  children?: ReactNode;
+}) {
+  const router = useRouter();
+  const { t } = useText();
+  return (
+    <View style={[s.inline, { marginBottom: 16 }]}>
+      {back && (
+        <Button
+          kind="second"
+          label={t('back')}
+          style={{ minHeight: 44, width: 44, paddingHorizontal: 0, borderRadius: 12 }}
+          onPress={() => (router.canGoBack() ? router.back() : router.replace(back))}
+        >
+          ‹
+        </Button>
+      )}
+      <Text look="title" style={{ flex: 1, fontSize: 28 }}>
+        {title}
+      </Text>
+      {children}
+    </View>
+  );
+}
+
+export const Tiles = ({ children }: { children: ReactNode }) => (
+  <View style={s.tiles}>{children}</View>
+);
+
+/** One of a few things side by side, so a long list fits on the screen. */
+export function Tile({
+  badge,
+  title,
+  detail,
+  end,
+  dark,
+  onPress,
+}: {
+  badge?: ReactNode;
+  title: string;
+  detail?: string | undefined;
+  end?: string;
+  /** Credit cards look like one. */
+  dark?: boolean;
+  onPress: () => void;
+}) {
+  const c = useColors();
+  const color = dark ? { color: brand.white } : undefined;
+  return (
+    <Pressable
+      role="button"
+      onPress={onPress}
+      style={({ pressed }) => [
+        s.tile,
+        { backgroundColor: dark ? brand.plum : c.fill, borderColor: dark ? c.line : c.fill },
+        pressed && s.pressed,
+      ]}
+    >
+      <Text look="bold" numberOfLines={end === undefined ? 2 : 1} style={color}>
+        {title}
+      </Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 'auto' }}>
+        {badge}
+        <View style={{ flex: 1, minWidth: 0 }}>
+          {detail ? (
+            <Text look="small" style={dark && { color: brand.rose }}>
+              {detail}
+            </Text>
+          ) : null}
+          {end !== undefined && (
+            // Smaller when long: an amount must never be cut off.
+            <Text
+              look="number"
+              style={[{ fontSize: end.length > 11 ? 13 : end.length > 9 ? 15 : 19 }, color]}
+            >
+              {end}
+            </Text>
+          )}
+        </View>
+      </View>
+    </Pressable>
+  );
+}
+
 /** The usual frame of a screen that scrolls. */
 export const Page = ({ children }: { children: ReactNode }) => (
   <ScrollView
@@ -316,6 +426,7 @@ const s = StyleSheet.create({
   },
   plain: { minHeight: 44, paddingHorizontal: 4, justifyContent: 'center', borderRadius: 8 },
   pressed: { opacity: 0.7 },
+  withStart: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: 10 },
   chip: { minHeight: 44, paddingHorizontal: 14, borderRadius: 12, justifyContent: 'center' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   scroller: { marginHorizontal: -20, flexGrow: 0 },
@@ -337,6 +448,8 @@ const s = StyleSheet.create({
     paddingVertical: 8,
     borderBottomWidth: 1,
   },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 },
+  tile: { width: '48.5%', minHeight: 64, borderRadius: 16, borderWidth: 1, padding: 12, gap: 2 },
   veil: { flex: 1, backgroundColor: '#220A23AA', justifyContent: 'flex-end', alignItems: 'center' },
   sheet: {
     width: '100%',
