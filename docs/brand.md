@@ -58,6 +58,16 @@ Numbers are contrast ratios. Small text needs 4.5, large text 3.
 | Plum | `#3B0F3A` | The rim of the shell. Softer than black and still very dark | Text, dark surfaces, small text on coral (4.5) |
 | Rose | `#FFB9A8` | Coral, faded. Bright enough to lead on plum (9.7) | Logo on plum, small accents |
 
+### Charts
+
+| Bar | Light | Dark |
+|---|---|---|
+| Spent | `#F2502F` | `#E0543A` |
+| Money in | `#00918A` | `#1F9C92` |
+| Over the budget | Text colour | Text colour |
+
+Both pairs were checked with a validator: they differ for people with colour blindness, and each stands out from its background (3:1 or more). Text beside a bar keeps the text colour. Going over a budget is said in words, and the bar turns plum or blush, not red: a fact, not an alarm.
+
 ### Interface colours
 
 | Role | Light | Dark | Why |

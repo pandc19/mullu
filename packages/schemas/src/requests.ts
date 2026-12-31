@@ -88,9 +88,19 @@ export const accountChange = z.object({
  */
 export const balanceChange = z.object({ id, balance: cents, record: z.boolean() });
 
+const month = z.string().regex(/^[1-9]\d{3}-(0[1-9]|1[0-2])$/);
 export const recordsQuery = z.object({
-  month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+  month,
   account: id.optional(),
+  category: id.optional(),
+});
+export const spendingQuery = z.object({ month, category: id.optional() });
+/** From this month on. Categories that are not named stay as they are. */
+export const budgetChange = z.object({
+  budgets: z
+    .array(z.object({ categoryId: id, amount: positiveCents.nullable() }))
+    .min(1)
+    .max(200),
 });
 
 export type NewRecord = z.input<typeof newRecord>;

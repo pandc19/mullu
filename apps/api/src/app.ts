@@ -4,6 +4,7 @@ import type { Book, ErrorCode } from '@mullu/schemas';
 import {
   accountChange,
   balanceChange,
+  budgetChange,
   categoryChange,
   newAccount,
   newCategory,
@@ -17,6 +18,7 @@ import {
   recordsQuery,
   ruleChange,
   skipPayment,
+  spendingQuery,
 } from '@mullu/schemas/requests';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { sql } from 'drizzle-orm';
@@ -29,11 +31,12 @@ import { secureHeaders } from 'hono/secure-headers';
 import { z } from 'zod';
 import type { Auth } from './auth.ts';
 import { languageFrom } from '@mullu/i18n';
-import { readBook, readMonth } from './book.ts';
+import { firstMonth, readBook, readMonth } from './book.ts';
 import { AppError } from './errors.ts';
 import { exportBudget } from './export.ts';
 import * as ledger from './ledger.ts';
 import * as rules from './rules.ts';
+import { readSpendingOf, setBudgets } from './spending.ts';
 
 export interface AppOptions {
   db: Database;
@@ -130,10 +133,25 @@ export function createApp({ db, auth, appUrl, webDir, log = console.error }: App
   app.get('/api/records', async (c) => {
     const query = recordsQuery.safeParse(c.req.query());
     if (!query.success) throw new AppError('invalid');
-    const { month, account } = query.data;
     return c.json(
-      await inWorkspace(db, c.get('workspaceId'), (tx) => readMonth(tx, month, account)),
+      await inWorkspace(db, c.get('workspaceId'), (tx) =>
+        readMonth(tx, query.data.month, query.data),
+      ),
     );
+  });
+  app.get('/api/spending', async (c) => {
+    const query = spendingQuery.safeParse(c.req.query());
+    if (!query.success) throw new AppError('invalid');
+    const { month, category } = query.data;
+    return c.json(
+      await inWorkspace(db, c.get('workspaceId'), (tx) =>
+        readSpendingOf(tx, month, category, (within) => firstMonth(tx, within)),
+      ),
+    );
+  });
+  app.put('/api/budgets', async (c) => {
+    const input = await body(c, budgetChange);
+    return change(c, (tx, ws) => setBudgets(tx, ws, input.budgets));
   });
   app.get('/api/export', async (c) => {
     const language = languageFrom(c.req.query('language'));

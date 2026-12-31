@@ -340,6 +340,26 @@ export const occurrence = pgTable(
   ],
 );
 
+/**
+ * How much to spend on a category each month, from a month on (ADR-0010). A change adds a row, so
+ * past months keep what they had. No amount: from then on there is no budget.
+ */
+export const budget = pgTable(
+  'budget',
+  {
+    workspaceId: workspaceId(),
+    categoryId: uuid('category_id').notNull(),
+    /** The first day of the month. */
+    fromMonth: date('from_month', { mode: 'string' }).notNull(),
+    amount: minor('amount'),
+  },
+  (t) => [
+    primaryKey({ columns: [t.categoryId, t.fromMonth] }),
+    accountFk(t.categoryId, t.workspaceId),
+    check('budget_values', sql`${t.amount} > 0 and extract(day from ${t.fromMonth}) = 1`),
+  ],
+);
+
 export const importBatch = pgTable(
   'import_batch',
   {

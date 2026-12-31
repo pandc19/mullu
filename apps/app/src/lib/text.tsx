@@ -31,6 +31,12 @@ function build(language: Language) {
         ...(date.slice(0, 4) === today.slice(0, 4) ? {} : { year: 'numeric' }),
       });
     },
+    /** "March 2027", or "M". */
+    monthName: (month: string, style: 'long' | 'narrow' = 'long') =>
+      new Date(`${month}-01T12:00:00`).toLocaleDateString(language, {
+        month: style,
+        ...(style === 'long' ? { year: 'numeric' } : {}),
+      }),
     recordName: (record: LedgerRecord, book: Book) => {
       if (record.name) return record.name;
       if (record.type === 'transfer' || record.type === 'adjustment') return t(record.type);

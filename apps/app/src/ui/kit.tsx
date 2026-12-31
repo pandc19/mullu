@@ -165,6 +165,38 @@ export function Field({
   );
 }
 
+/** A name and its amount on one line, for a list of them. */
+export function AmountRow({
+  label,
+  wrong,
+  ...rest
+}: TextInputProps & { label: string; wrong?: boolean }) {
+  const c = useColors();
+  const { book } = useBook();
+  return (
+    <View style={[s.inline, { paddingVertical: 3 }]}>
+      <Text look="bold" style={{ flex: 1 }}>
+        {label}
+      </Text>
+      <Text look="quiet">{book.workspace.currency === 'USD' ? '$' : book.workspace.currency}</Text>
+      <TextInput
+        aria-label={label}
+        aria-invalid={wrong ?? false}
+        inputMode="decimal"
+        selectTextOnFocus
+        maxLength={12}
+        {...rest}
+        style={[
+          s.input,
+          { width: 110, minHeight: 44, textAlign: 'right' },
+          { backgroundColor: c.fill, color: c.text },
+          wrong && { borderWidth: 2, borderColor: c.action },
+        ]}
+      />
+    </View>
+  );
+}
+
 /** The one small form used wherever a name is added. */
 export function AddName({
   label,

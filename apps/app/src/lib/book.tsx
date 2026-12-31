@@ -1,5 +1,5 @@
-import type { Book, MonthRecords } from '@mullu/schemas';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import type { Book, MonthRecords, Spending } from '@mullu/schemas';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import {
   createContext,
@@ -29,12 +29,23 @@ interface BookValue {
 const Context = createContext<BookValue | null>(null);
 
 /** The records of one month. A change marks every month as out of date. */
-export const useMonth = (month: string, account?: string) =>
-  useQuery({
-    queryKey: ['records', month, account],
-    queryFn: () =>
-      call<MonthRecords>('GET', `/records?month=${month}${account ? `&account=${account}` : ''}`),
+export const useMonth = (month: string, only: { account?: string; category?: string } = {}) => {
+  const query = new URLSearchParams({ month, ...only }).toString();
+  return useQuery({
+    queryKey: ['records', query],
+    queryFn: () => call<MonthRecords>('GET', `/records?${query}`),
   });
+};
+
+/** Where the money went. The last answer stays on screen while another month loads. */
+export const useSpending = (month: string, category?: string) => {
+  const query = new URLSearchParams({ month, ...(category ? { category } : {}) }).toString();
+  return useQuery({
+    queryKey: ['spending', category, query],
+    queryFn: () => call<Spending>('GET', `/spending?${query}`),
+    placeholderData: keepPreviousData,
+  });
+};
 
 export const useBookQuery = () =>
   useQuery({
@@ -67,6 +78,7 @@ export function BookProvider({ book, children }: { book: Book; children: ReactNo
         client.setQueryData(['book'], await call(method, path, body));
         void client.invalidateQueries({ queryKey: ['records'] });
         void client.invalidateQueries({ queryKey: ['rule'] });
+        void client.invalidateQueries({ queryKey: ['spending'] });
         setToast(done ?? null);
         return true;
       } catch (error) {

@@ -11,6 +11,9 @@ const light = {
   action: '#C9341A',
   onAction: '#FFFFFF',
   income: '#0B7472',
+  // Bars. Checked for colour-blind readers against each background: docs/brand.md.
+  spentBar: '#F2502F',
+  incomeBar: '#00918A',
 };
 const dark: typeof light = {
   background: '#220A23',
@@ -21,6 +24,8 @@ const dark: typeof light = {
   action: '#FF8268',
   onAction: '#220A23',
   income: '#5FD0C5',
+  spentBar: '#E0543A',
+  incomeBar: '#1F9C92',
 };
 export const useColors = () => (useColorScheme() === 'dark' ? dark : light);
 
