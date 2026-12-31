@@ -40,7 +40,7 @@ Phases are ordered by dependency. Each one ends with something usable and a clea
 - [ ] Test deployment, with a tested backup restore
 - [x] Accounts in sections, settings as a menu, and every record month by month
 - [x] Each account opens with its records, and has an icon or the user's own picture (adding a picture needs the web app until the iOS build has its own picker)
-- [ ] Recurring payments in the app
+- [x] Recurring payments in the app, transfers included, with a list of common services
 - [ ] Editing a record
 - [ ] Monthly budgets, and reports with charts
 - [ ] Search and export

@@ -1,15 +1,18 @@
 import { newId, parseMinor } from '@mullu/core';
-import type { Account, LedgerRecord, NewRecord } from '@mullu/schemas';
-import { useRouter } from 'expo-router';
+import type { Account, LedgerRecord, NewRecord, Repeat } from '@mullu/schemas';
+import { repeats } from '@mullu/schemas';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useBook } from '../lib/book';
 import { mainCategories, press, usual } from '../lib/entry';
+import { following, useRuleChange } from '../lib/rules';
 import { money, useText } from '../lib/text';
 import { Badge, lookOf } from '../ui/badge';
 import { DateSheet } from '../ui/date-sheet';
 import { AddName, Button, Chip, Field, NewChip, Scroller, Sheet, Text } from '../ui/kit';
+import { RepeatSheet } from '../ui/repeat';
 import { brand, fonts, useColors, useCompact } from '../ui/theme';
 
 type Type = NewRecord['type'];
@@ -29,18 +32,29 @@ export default function Add() {
 
   const [type, setType] = useState<Type>('expense');
   const [amount, setAmount] = useState('');
-  const [categoryId, setCategoryId] = useState<string | null>(null);
+  // Starting a recurring payment from the list of services fills in what is known.
+  const given = useLocalSearchParams<{ repeat?: string; name?: string; category?: string }>();
+  const [repeat, setRepeat] = useState<Repeat | null>(
+    repeats.find((r) => r === given.repeat) ?? null,
+  );
+  const [auto, setAuto] = useState(true);
+  const send = useRuleChange();
+  const suggested = [given.category, given.category && 'subscriptions']
+    .map((key) => book.categories.find((x) => key && x.starterKey === key && !x.hidden))
+    .find(Boolean);
+  const [categoryId, setCategoryId] = useState<string | null>(suggested?.id ?? null);
   const [pickedAccount, setAccount] = useState<string | null>(null);
   const [pickedTo, setTo] = useState<string | null>(null);
   const [date, setDate] = useState<string | null>(null);
-  const [note, setNote] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(given.name ?? null);
   const [fee, setFee] = useState<string | null>(null);
   const [showKeys, setShowKeys] = useState(true);
-  const [sheet, setSheet] = useState<'account' | 'to' | 'date' | null>(null);
+  const [sheet, setSheet] = useState<'account' | 'to' | 'date' | 'repeat' | null>(null);
   const [adding, setAdding] = useState<{ parentId: string | null; name: string } | null>(null);
   const started = useRef<number | null>(null);
   // Kept until the record is saved, so trying again after a lost answer can't save it twice.
   const id = useRef(newId());
+  const ruleId = useRef(newId());
 
   const accountId = pickedAccount ?? lastUsed ?? accounts[0]?.id;
   const toId = pickedTo ?? accounts.find((a) => a.id !== accountId)?.id;
@@ -87,6 +101,21 @@ export default function Add() {
   const undo = (record: string) => () =>
     void change('POST', `/records/${record}/delete`, undefined, { message: t('home.deleted') });
 
+  const clear = () => {
+    id.current = newId();
+    ruleId.current = newId();
+    started.current = null;
+    setAmount('');
+    setCategoryId(null);
+    setDate(null);
+    setNote(null);
+    setFee(null);
+    setRepeat(null);
+    setAuto(true);
+    setShowKeys(true);
+    setType('expense');
+  };
+
   const save = async () => {
     if (!ready || accountId === undefined) return;
     const record = id.current;
@@ -97,33 +126,29 @@ export default function Add() {
       name: note?.trim() ?? '',
       accountId,
     };
+    const withFee = !repeat && feeCents && feeCategory;
     const body: NewRecord = transfer
       ? {
           ...base,
           type: 'transfer',
           toAccountId: toId!,
-          ...(feeCents && feeCategory
-            ? { fee: { amount: String(feeCents), categoryId: feeCategory.id } }
-            : {}),
+          ...(withFee ? { fee: { amount: String(feeCents), categoryId: feeCategory.id } } : {}),
         }
       : { ...base, type, categoryId: categoryId! };
+    if (repeat) {
+      const name = base.name || (transfer ? t('transfer') : nameOf(selected));
+      const rule = { id: ruleId.current, repeat, auto, record: { ...body, name } };
+      const message = t('repeat.saved', name, t(`repeat.${repeat}`).toLowerCase());
+      if (await send(rule.id, 'POST', '/rules', rule, message)) clear();
+      return;
+    }
     const seconds = started.current
       ? ((performance.now() - started.current) / 1000).toFixed(1)
       : null;
     const message = seconds
       ? t('add.savedIn', money(cents, book.workspace.currency), seconds)
       : t('add.saved', money(cents, book.workspace.currency));
-    if (await change('POST', '/records', body, { message, undo: undo(record) })) {
-      id.current = newId();
-      started.current = null;
-      setAmount('');
-      setCategoryId(null);
-      setDate(null);
-      setNote(null);
-      setFee(null);
-      setShowKeys(true);
-      setType('expense');
-    }
+    if (await change('POST', '/records', body, { message, undo: undo(record) })) clear();
   };
 
   const again = (r: LedgerRecord) => {
@@ -162,6 +187,12 @@ export default function Add() {
     );
   }
 
+  // The category that came with a service goes first, where it can be seen.
+  const first = suggested?.parentId ?? suggested?.id;
+  const mains = () =>
+    mainCategories(book.categories, type as 'expense' | 'income').sort(
+      (a, b) => Number(b.id === first) - Number(a.id === first),
+    );
   const choices = (parentId: string | null) =>
     adding && adding.parentId === parentId ? (
       <AddName
@@ -177,17 +208,15 @@ export default function Add() {
         key={`${id.current} ${parentId}`}
         label={t(parentId ? 'category.sub' : 'add.chooseCategory')}
       >
-        {(parentId ? subs : mainCategories(book.categories, type as 'expense' | 'income')).map(
-          (x) => (
-            <Chip
-              key={x.id}
-              on={parentId ? x.id === categoryId : x.id === mainId}
-              onPress={() => setCategoryId(x.id === categoryId ? x.parentId : x.id)}
-            >
-              {nameOf(x)}
-            </Chip>
-          ),
-        )}
+        {(parentId ? subs : mains()).map((x) => (
+          <Chip
+            key={x.id}
+            on={parentId ? x.id === categoryId : x.id === mainId}
+            onPress={() => setCategoryId(x.id === categoryId ? x.parentId : x.id)}
+          >
+            {nameOf(x)}
+          </Chip>
+        ))}
         <NewChip
           label={
             parentId
@@ -235,6 +264,7 @@ export default function Add() {
     </Pressable>
   );
   const chosenDate = date ?? book.today;
+  const dateText = chosenDate === book.today ? t('add.today') : day(chosenDate, book.today);
   const repeated = usual(book.recent);
   const size = (amount.length > 6 ? 50 : 72) - compact * 13;
 
@@ -312,11 +342,7 @@ export default function Add() {
                   'to',
                   accounts.find((a) => a.id === toId),
                 )
-              : box(
-                  t('add.date'),
-                  chosenDate === book.today ? t('add.today') : day(chosenDate, book.today),
-                  'date',
-                )}
+              : box(t(repeat ? 'repeat.firstPayment' : 'add.date'), dateText, 'date')}
           </View>
         </View>
 
@@ -337,15 +363,15 @@ export default function Add() {
           )}
           {!keypad && note !== null && (
             <Field
-              label={t('add.note')}
+              label={t(repeat ? 'name' : 'add.note')}
               autoFocus
               value={note}
               onChangeText={setNote}
-              placeholder={t('add.notePlaceholder')}
+              placeholder={t(repeat ? 'repeat.namePlaceholder' : 'add.notePlaceholder')}
               onSubmitEditing={() => void save()}
             />
           )}
-          {!keypad && transfer && fee !== null && (
+          {!keypad && transfer && !repeat && fee !== null && (
             <Field
               label={t('add.feeAmount')}
               autoFocus={note === null}
@@ -355,8 +381,14 @@ export default function Add() {
               placeholder="0.40"
             />
           )}
-          {amount || categoryId || transfer ? (
-            <View style={{ flexDirection: 'row', gap: 20 }}>
+          {amount || categoryId || transfer || repeat ? (
+            <ScrollView
+              horizontal
+              keyboardShouldPersistTaps="handled"
+              showsHorizontalScrollIndicator={false}
+              style={{ marginHorizontal: -20, flexGrow: 0 }}
+              contentContainerStyle={{ paddingHorizontal: 20, gap: 20, alignItems: 'center' }}
+            >
               {(keypad || note === null) && (
                 <Button
                   kind="plain"
@@ -365,10 +397,10 @@ export default function Add() {
                     setShowKeys(false);
                   }}
                 >
-                  {note || t('add.note')}
+                  {note || t(repeat ? 'name' : 'add.note')}
                 </Button>
               )}
-              {transfer && (keypad || fee === null) && (
+              {transfer && !repeat && (keypad || fee === null) && (
                 <Button
                   kind="plain"
                   onPress={() => {
@@ -380,11 +412,29 @@ export default function Add() {
                 </Button>
               )}
               {transfer && (
-                <Button kind="plain" onPress={() => setSheet('date')}>
-                  {chosenDate === book.today ? t('add.today') : day(chosenDate, book.today)}
+                <Button
+                  kind="plain"
+                  label={`${t(repeat ? 'repeat.firstPayment' : 'add.date')}: ${dateText}`}
+                  onPress={() => setSheet('date')}
+                >
+                  {dateText}
                 </Button>
               )}
-            </View>
+              <Button
+                kind="plain"
+                label={`${t('repeat.ask')} ${t(repeat ? `repeat.${repeat}` : 'repeat.once')}`}
+                onPress={() => setSheet('repeat')}
+              >
+                {t(repeat ? `repeat.${repeat}` : 'repeat.ask')}
+              </Button>
+              {repeat && (
+                <Text look="small">
+                  {chosenDate > book.today
+                    ? t('repeat.starts', day(chosenDate, book.today))
+                    : t('repeat.next', day(following(chosenDate, repeat), book.today))}
+                </Text>
+              )}
+            </ScrollView>
           ) : (
             repeated.length > 0 && (
               <View style={{ gap: 6 }}>
@@ -454,7 +504,13 @@ export default function Add() {
       <View style={{ paddingHorizontal: 20, paddingVertical: compact === 2 ? 4 : 10 }}>
         <Button onPress={() => void save()} disabled={!ready || saving}>
           {ready
-            ? t('add.save', money(cents, book.workspace.currency))
+            ? repeat
+              ? t(
+                  'repeat.save',
+                  money(cents, book.workspace.currency),
+                  t(`repeat.${repeat}`).toLowerCase(),
+                )
+              : t('add.save', money(cents, book.workspace.currency))
             : cents === 0n
               ? t('add.typeAmount')
               : t(transfer ? 'add.chooseAccounts' : 'add.chooseCategory')}
@@ -465,11 +521,32 @@ export default function Add() {
         <DateSheet
           value={chosenDate}
           today={book.today}
+          anyDay={repeat !== null}
           onPick={(picked) => {
             setDate(picked);
             setSheet(null);
           }}
           onClose={() => setSheet(null)}
+        />
+      )}
+      {sheet === 'repeat' && (
+        <RepeatSheet
+          repeat={repeat}
+          auto={auto}
+          onRepeat={(picked) => {
+            setRepeat(picked);
+            // Without a repeat, a record can't be dated in the future.
+            if (!picked && chosenDate > book.today) setDate(null);
+          }}
+          onAuto={setAuto}
+          onClose={() => {
+            setSheet(null);
+            // What repeats needs a name to be found by.
+            if (repeat && note === null) {
+              setNote('');
+              setShowKeys(false);
+            }
+          }}
         />
       )}
       {(sheet === 'account' || sheet === 'to') && (

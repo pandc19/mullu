@@ -5,7 +5,6 @@ import { isTextKey, translate } from '@mullu/i18n';
 import type { Cell, PeopleSheet } from '@mullu/importer/backup';
 import { writeBackup } from '@mullu/importer/backup';
 import type { Book, LedgerRecord } from '@mullu/schemas';
-import { eq } from 'drizzle-orm';
 import { allRecords, readBook } from './book.ts';
 
 /** Spreadsheets only know decimal numbers. This is for reading; the hidden sheets keep the cents. */
@@ -15,20 +14,13 @@ const decimal = (cents: string) => Number(cents) / 100;
 export async function exportBudget(tx: Tx, user: Book['user'], language: Language) {
   const t = (key: TextKey) => translate(language, key);
   const book = await readBook(tx, user);
-  const { transaction, transactionTag, tag } = schema;
+  const { transaction } = schema;
   const notes = new Map(
     (await tx.select({ id: transaction.id, note: transaction.note }).from(transaction)).map((r) => [
       r.id,
       r.note,
     ]),
   );
-  const tags = new Map<string, string[]>();
-  for (const row of await tx
-    .select({ id: transactionTag.transactionId, name: tag.name })
-    .from(transactionTag)
-    .innerJoin(tag, eq(tag.id, transactionTag.tagId)))
-    tags.set(row.id, [...(tags.get(row.id) ?? []), row.name]);
-
   const accounts = new Map(book.accounts.map((a) => [a.id, a.name]));
   const categories = new Map(book.categories.map((c) => [c.id, c]));
   const nameOf = (id: string | null | undefined) => {
@@ -48,7 +40,6 @@ export async function exportBudget(tx: Tx, user: Book['user'], language: Languag
       accounts.get(r.toAccountId ?? '') ?? null,
       decimal(r.amount),
       notes.get(r.id) ?? null,
-      tags.get(r.id)?.join(', ') ?? null,
       deleted ? t('export.yes') : null,
     ];
   };
@@ -65,14 +56,13 @@ export async function exportBudget(tx: Tx, user: Book['user'], language: Languag
         t('export.toAccount'),
         t('export.amount'),
         t('export.note'),
-        t('export.tags'),
         t('export.deleted'),
       ],
       rows: [
         ...(await allRecords(tx, 'posted')).map((r) => line(r, false)),
         ...(await allRecords(tx, 'void')).map((r) => line(r, true)),
       ],
-      widths: [11, 12, 20, 20, 30, 20, 20, 12, 30, 20, 10],
+      widths: [11, 12, 20, 20, 30, 20, 20, 12, 30, 10],
       money: [7],
     },
     {

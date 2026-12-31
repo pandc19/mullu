@@ -13,7 +13,7 @@ export function press(amount: string, key: string): string {
 export function usual(recent: LedgerRecord[], limit = 4): LedgerRecord[] {
   const groups = new Map<string, { record: LedgerRecord; times: number }>();
   for (const record of recent) {
-    if (record.type !== 'expense' || record.recurring || !record.categoryId) continue;
+    if (record.type !== 'expense' || record.ruleId || !record.categoryId) continue;
     if (BigInt(record.amount) <= 0n) continue;
     const key = [record.name.toLowerCase(), record.categoryId, record.amount].join('|');
     const group = groups.get(key);

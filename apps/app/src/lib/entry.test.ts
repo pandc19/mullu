@@ -22,7 +22,7 @@ const record = (changes: Partial<LedgerRecord>): LedgerRecord => ({
   accountId: 'bank',
   toAccountId: null,
   categoryId: 'food',
-  recurring: false,
+  ruleId: null,
   ...changes,
 });
 
@@ -31,7 +31,7 @@ it('offers the most repeated expenses, never recurring ones or refunds', () => {
     record({ name: 'Taxi', amount: '400' }),
     record({}),
     record({ name: 'coffee' }),
-    record({ name: 'Gym', recurring: true }),
+    record({ name: 'Gym', ruleId: 'rule' }),
     record({ name: 'Refund', amount: '-100' }),
     record({ name: 'Salary', type: 'income' }),
   ];

@@ -9,11 +9,14 @@ import { useColors } from './theme';
 export function DateSheet({
   value,
   today,
+  anyDay,
   onPick,
   onClose,
 }: {
   value: string;
   today: string;
+  /** Payments to come can be on a later day. A record can't. */
+  anyDay?: boolean;
   onPick: (date: string) => void;
   onClose: () => void;
 }) {
@@ -56,7 +59,7 @@ export function DateSheet({
         <Button
           kind="second"
           label={t('add.nextMonth')}
-          disabled={next > today}
+          disabled={!anyDay && next > today}
           onPress={() => setFirst(next)}
         >
           ›
@@ -78,9 +81,9 @@ export function DateSheet({
             key={day}
             role="button"
             aria-label={at(day).toLocaleDateString(language, { day: 'numeric', month: 'long' })}
-            disabled={day > today}
+            disabled={!anyDay && day > today}
             onPress={() => onPick(day)}
-            style={[cell, { borderRadius: 12, opacity: day > today ? 0.35 : 1 }]}
+            style={[cell, { borderRadius: 12, opacity: !anyDay && day > today ? 0.35 : 1 }]}
           >
             <View
               style={{

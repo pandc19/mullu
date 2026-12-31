@@ -49,6 +49,14 @@ const type = async (page: Page, amount: string) => {
   for (const key of amount) await exact(page, key).click();
 };
 
+/** How a row dated today starts. */
+const today = new RegExp(
+  `^${new Date().toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'America/Guayaquil',
+  })} `,
+);
 async function signIn(page: Page, email: string) {
   await page.goto('/');
   await page.getByLabel('Email').fill(email);
@@ -403,6 +411,144 @@ test('a day from the calendar', async ({ page, email }) => {
   await expect(button(page, /^Date: .* 1\b/)).toBeVisible();
 });
 
+test('a subscription from the list of services', async ({ page, email }) => {
+  await signIn(page, email);
+  await addAccount(page, 'Card', 'Credit card', '0');
+  await go(page, 'Home');
+  await button(page, 'Recurring payments').click();
+  await button(page, 'New recurring payment').click();
+  await expect(button(page, 'Netflix')).toBeVisible();
+  await button(page, 'Netflix').click();
+  await expect(choice(page, 'Subscriptions')).toBeChecked();
+  await type(page, '9.99');
+  await button(page, 'Save $9.99, every month').click();
+  await expect(page.getByRole('status')).toContainText('Netflix now repeats: every month');
+  // Saved once, and the screen is ready for an ordinary record.
+  await expect(button(page, 'Type an amount')).toBeVisible();
+  await expect(choice(page, 'Subscriptions')).not.toBeChecked();
+
+  await go(page, 'Home');
+  await expect(page.getByText('Coming up: $9.99')).toBeVisible();
+  // The one paid today and the next one.
+  await expect(button(page, /^Netflix/)).toHaveCount(2);
+  await button(page, /^Netflix/)
+    .last()
+    .click();
+  await expect(page.getByText('Every month. Record it for me')).toBeVisible();
+  await expect(button(page, /Upcoming/)).toHaveCount(3);
+});
+
+test('repeating while adding, and undoing it', async ({ page, email }) => {
+  await signIn(page, email);
+  await addAccount(page, 'Bank', 'Bank', '1000');
+  await go(page, 'Add');
+  await type(page, '30');
+  await choice(page, 'Home').click();
+  await button(page, 'Does it repeat? Once').click();
+  await choice(page, 'Every month').click();
+  await choice(page, 'Ask me first').click();
+  await exact(page, 'Done').click();
+  await page.getByLabel('Name', { exact: true }).fill('Internet');
+  await button(page, 'Save $30.00, every month').click();
+  await button(page, 'Undo').click();
+  await go(page, 'Home');
+  await expect(button(page, /^Internet/)).toHaveCount(0);
+  await go(page, 'Accounts');
+  await expect(button(page, /^Bank/)).toContainText('$1,000.00');
+});
+
+test('a month is deleted and comes back, and a new price leaves the past alone', async ({
+  page,
+  email,
+}) => {
+  await signIn(page, email);
+  await addAccount(page, 'Bank', 'Bank', '1000');
+  await go(page, 'Add');
+  await type(page, '20');
+  await choice(page, 'Health').click();
+  await button(page, 'Add a note').click();
+  await page.getByLabel('Add a note').fill('Gym');
+  await button(page, 'Save $20.00').click();
+
+  // An ordinary record starts to repeat with one tap.
+  await go(page, 'Home');
+  await button(page, /^Gym/).click();
+  await choice(page, 'Every month').click();
+  await expect(page.getByText('Coming up: $20.00')).toBeVisible();
+  await button(page, /^Gym/).last().click();
+
+  const paid = button(page, today);
+  await paid.click();
+  await button(page, 'Delete this one').click();
+  await expect(paid).toContainText('Skipped');
+  await go(page, 'Accounts');
+  await expect(button(page, /^Bank/)).toContainText('$1,000.00');
+  await go(page, 'Home');
+  await button(page, /^Gym/).click();
+  await button(page, 'See all its payments').click();
+  await paid.click();
+  await button(page, 'Restore it').click();
+  await expect(paid).not.toContainText('Skipped');
+
+  await button(page, /Upcoming/)
+    .first()
+    .click();
+  await page.getByLabel('Amount').fill('25');
+  await button(page, 'Save changes').click();
+  await expect(choice(page, /^This and future ones/)).toBeChecked();
+  await button(page, 'Save changes').click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(button(page, /Upcoming/).last()).toContainText('$25.00');
+  await expect(paid).toContainText('$20.00');
+  await button(page, 'Undo').click();
+  await expect(button(page, /Upcoming/).last()).toContainText('$20.00');
+
+  await button(page, 'Edit').click();
+  await button(page, 'Stop this payment').click();
+  await expect(button(page, /Upcoming/)).toHaveCount(0);
+  await expect(paid).toContainText('$20.00');
+  await go(page, 'Home');
+  await button(page, 'Recurring payments').click();
+  await button(page, 'Stopped payments (1)').click();
+  await button(page, /^Gym/).click();
+  await button(page, 'Start again').click();
+  await expect(button(page, /Upcoming/)).toHaveCount(3);
+});
+
+test('a transfer that starts later is recorded early', async ({ page, email }) => {
+  await signIn(page, email);
+  await addAccount(page, 'Bank', 'Bank', '1000');
+  await addAccount(page, 'Safe', 'Savings', '0');
+  await go(page, 'Add');
+  await choice(page, 'Transfer').click();
+  await type(page, '100');
+  await button(page, 'Does it repeat? Once').click();
+  await choice(page, 'Every 2 weeks').click();
+  await exact(page, 'Done').click();
+  await page.getByLabel('Name', { exact: true }).fill('Saving up');
+  await button(page, /^First payment/).click();
+  await button(page, 'Next month').click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /\b15\b/ })
+    .click();
+  await expect(page.getByText(/^Starts /)).toBeVisible();
+  await button(page, 'Save $100.00, every 2 weeks').click();
+  await go(page, 'Accounts');
+  await expect(button(page, /^Safe/)).toContainText('$0.00');
+  await go(page, 'Home');
+  await button(page, 'Recurring payments').click();
+  await expect(button(page, 'New recurring payment')).toBeVisible();
+  await button(page, /^Saving up/).click();
+  await button(page, /Upcoming/)
+    .first()
+    .click();
+  await button(page, 'Record it today').click();
+  await expect(button(page, today)).toContainText('$100.00');
+  await go(page, 'Accounts');
+  await expect(button(page, /^Safe/)).toContainText('$100.00');
+});
+
 test('signing out closes the door', async ({ page, email }) => {
   await signIn(page, email);
   await go(page, 'Settings');
@@ -455,6 +601,13 @@ for (const [width, height] of [
     const amount = page.getByText('$1,234,567.89', { exact: true });
     const { height: tall } = (await amount.boundingBox())!;
     expect(tall, 'a long balance stays on one line').toBeLessThan(24);
+    await go(page, 'Add');
+    await choice(page, 'Transfer').click();
+    await type(page, '9');
+    await button(page, 'Does it repeat? Once').click();
+    await choice(page, 'Every 6 months').click();
+    await exact(page, 'Done').click();
+    await expect(button(page, 'Save $9.00, every 6 months')).toBeInViewport({ ratio: 1 });
     for (const screen of ['Home', 'Add', 'Accounts', 'Settings']) {
       await go(page, screen);
       expect(

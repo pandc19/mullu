@@ -11,6 +11,9 @@ const status = {
   'is-recurring': 409,
   'category-depth': 409,
   'already-used': 409,
+  'already-recorded': 409,
+  'date-too-early': 400,
+  'undo-late': 409,
   unexpected: 500,
 } as const satisfies Record<ErrorCode, number>;
 

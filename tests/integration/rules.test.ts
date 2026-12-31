@@ -1,0 +1,318 @@
+import { testApi } from '@mullu/api/testing';
+import { addDays, addMonths, newId } from '@mullu/core';
+import { inWorkspace, schema } from '@mullu/db';
+import { freshTestDatabase } from '@mullu/db/testing';
+import type { Book, ChangePreview, RuleDetail } from '@mullu/schemas';
+import { eq } from 'drizzle-orm';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+let connection: Awaited<ReturnType<typeof freshTestDatabase>>;
+let api: ReturnType<typeof testApi>;
+type Person = Awaited<ReturnType<typeof api.person>>;
+let me: Person;
+let start: Book;
+let bank: string;
+let card: string;
+let people = 0;
+
+const starter = (key: string) => start.categories.find((c) => c.starterKey === key)!.id;
+const balance = (book: Book, id: string) => book.accounts.find((a) => a.id === id)!.balance;
+
+beforeAll(async () => {
+  // A fixed day in the middle of a month: "a month ago" is not the same day at the end of one.
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-03-15T17:00:00Z') });
+  connection = await freshTestDatabase();
+  api = testApi(connection.db);
+});
+afterAll(async () => {
+  vi.useRealTimers();
+  await connection.close();
+});
+beforeEach(async () => {
+  me = await api.person(`Payer${++people}`);
+  [bank, card] = [newId(), newId()];
+  const account = { name: 'Bank', kind: 'bank', balance: '100000' };
+  await me.book('POST', '/accounts', { id: bank, ...account });
+  start = await me.book('POST', '/accounts', {
+    id: card,
+    name: 'Card',
+    kind: 'card',
+    balance: '0',
+  });
+});
+
+/** Internet, $30 a month from the card. Its first payment was `ago` months before today. */
+async function internet(options: { ago?: number; auto?: boolean; changes?: object } = {}) {
+  const id = newId();
+  const change = newId();
+  const record = {
+    id: newId(),
+    type: 'expense',
+    amount: '3000',
+    date: addMonths(start.today, -(options.ago ?? 0)),
+    name: 'Internet',
+    accountId: card,
+    categoryId: starter('internet'),
+    ...options.changes,
+  };
+  const book = await me.book('POST', '/rules', {
+    id,
+    change,
+    repeat: 'month:1',
+    auto: options.auto ?? false,
+    record,
+  });
+  return { id, change, book, record };
+}
+const detail = async (id: string) =>
+  (await (await me.call('GET', `/rules/${id}`)).json()) as RuleDetail;
+const act = (id: string, path: string, body: object = {}, change = newId()) =>
+  me.book('POST', `/rules/${id}/${path}`, { change, ...body });
+/** Records every payment that is late, so there is a past to work with. */
+async function payAll(id: string) {
+  for (const p of (await detail(id)).payments)
+    if (p.status === 'pending' && p.date <= start.today)
+      await act(id, `payments/${p.seq}/record`, { record: newId() });
+}
+const shape = (rule: RuleDetail) => rule.payments.map((p) => [p.seq, p.date, p.status, p.amount]);
+
+describe('a new recurring payment', () => {
+  it('records the first one today and announces the next', async () => {
+    const { id, book } = await internet();
+    expect(balance(book, card)).toBe('-3000');
+    expect(book.recent[0]).toMatchObject({ name: 'Internet', ruleId: id });
+    expect(book.rules).toMatchObject([
+      { id, name: 'Internet', repeat: 'month:1', stopped: false, next: { seq: 1 } },
+    ]);
+    expect(book.rules[0]!.next!.date).toBe(addMonths(start.today, 1));
+  });
+
+  it('that starts later records nothing yet', async () => {
+    const date = addDays(start.today, 10);
+    const { id, book } = await internet({ auto: true, changes: { date } });
+    expect(balance(book, card)).toBe('0');
+    expect(book.upcoming).toMatchObject([{ ruleId: id, seq: 0, date, status: 'pending' }]);
+    expect(book.upcomingTotal).toBe('3000');
+  });
+
+  it('can move money between accounts, or be income, and neither counts as something to pay', async () => {
+    const date = addDays(start.today, 3);
+    const move = { type: 'transfer', accountId: bank, toAccountId: card, date };
+    const { id } = await internet({ changes: move });
+    const income = { type: 'income', accountId: bank, categoryId: starter('salary'), date };
+    const { book } = await internet({ changes: income });
+    expect(book.upcoming.map((p) => p.type).sort()).toEqual(['income', 'transfer']);
+    expect(book.upcomingTotal).toBe('0');
+    const paid = await act(id, 'payments/0/record', { record: newId(), date: start.today });
+    expect([balance(paid, bank), balance(paid, card)]).toEqual(['97000', '3000']);
+    expect(paid.month.spending).toBe('0');
+  });
+
+  it('comes from a saved record, which stays when it is undone', async () => {
+    const record = {
+      id: newId(),
+      type: 'expense',
+      amount: '450',
+      date: start.today,
+      name: '',
+      accountId: card,
+      categoryId: starter('gym'),
+    };
+    await me.book('POST', '/records', record);
+    const [id, change] = [newId(), newId()];
+    const body = { id, change, repeat: 'week:1', auto: true, name: 'Gym' };
+    const made = await me.book('POST', `/records/${record.id}/repeat`, body);
+    expect(made.recent).toMatchObject([{ id: record.id, ruleId: id }]);
+    expect(made.rules).toMatchObject([
+      { name: 'Gym', next: { date: addDays(start.today, 7), amount: '450' } },
+    ]);
+    const twice = { ...body, id: newId() };
+    expect(await me.code('POST', `/records/${record.id}/repeat`, twice)).toBe('is-recurring');
+    const undone = await act(id, 'undo', {}, change);
+    expect(undone.rules).toEqual([]);
+    expect(undone.recent).toMatchObject([{ id: record.id, ruleId: null }]);
+    expect(balance(undone, card)).toBe('-450');
+  });
+
+  it('sent twice is saved once, and undone leaves nothing behind', async () => {
+    const { id, change, record } = await internet();
+    const body = { id, change, repeat: 'month:1', auto: false, record };
+    const again = await me.book('POST', '/rules', body);
+    expect(balance(again, card)).toBe('-3000');
+    expect(again.rules).toHaveLength(1);
+    const undone = await act(id, 'undo', {}, change);
+    expect(undone.rules).toEqual([]);
+    expect(balance(undone, card)).toBe('0');
+  });
+});
+
+describe('deleting and restoring one month', () => {
+  it('takes the money back, keeps the month in sight, and restores all of it', async () => {
+    const { id } = await internet({ ago: 3 });
+    await payAll(id);
+    const before = shape(await detail(id));
+    const deleted = await act(id, 'payments/1/skip', { reason: 'Covered by credit' });
+    expect(balance(deleted, card)).toBe('-9000');
+    // It is restored from its series, where the whole story is, and not from the trash.
+    expect(deleted.trash).toEqual([]);
+    expect((await detail(id)).payments[1]).toMatchObject({
+      status: 'skipped',
+      skipReason: 'Covered by credit',
+    });
+    const restored = await act(id, 'payments/1/restore');
+    expect(balance(restored, card)).toBe('-12000');
+    expect(shape(await detail(id))).toEqual(before);
+  });
+});
+
+describe('changing a payment', () => {
+  const preview = async (id: string, seq: number, body: object) =>
+    (await (
+      await me.call('POST', `/rules/${id}/payments/${seq}/preview`, body)
+    ).json()) as ChangePreview;
+
+  it('says what each choice does before doing it', async () => {
+    const { id } = await internet({ ago: 3 });
+    await payAll(id);
+    expect(await preview(id, 2, { amount: '3500' })).toEqual({
+      one: { past: 1 },
+      future: { past: 2 },
+      all: { past: 4 },
+    });
+    expect(await preview(id, 3, { date: addDays(start.today, 1) })).toMatchObject({
+      one: { error: 'future-date' },
+    });
+    expect(await preview(id, 4, { date: addMonths(start.today, -2) })).toMatchObject({
+      future: { error: 'date-too-early' },
+    });
+    expect(balance(await me.book(), card)).toBe('-12000');
+  });
+
+  it.each([
+    ['one', ['3000', '3000', '3500', '3000', '3000'], '-12500'],
+    ['future', ['3000', '3000', '3500', '3500', '3500'], '-13000'],
+    ['all', ['3500', '3500', '3500', '3500', '3500'], '-14000'],
+  ])('%s: changes those and no others, and Undo brings all back', async (scope, amounts, owed) => {
+    const { id } = await internet({ ago: 3 });
+    await payAll(id);
+    const before = shape(await detail(id));
+    const change = newId();
+    const saved = await act(id, 'payments/2/edit', { scope, amount: '3500' }, change);
+    expect((await detail(id)).payments.slice(0, 5).map((p) => p.amount)).toEqual(amounts);
+    expect(balance(saved, card)).toBe(owed);
+    const undone = await act(id, 'undo', {}, change);
+    expect(balance(undone, card)).toBe('-12000');
+    expect(shape(await detail(id))).toEqual(before);
+    expect(await me.code('POST', `/rules/${id}/undo`, { change })).toBe('undo-late');
+  });
+
+  it('can move past payments to another account and category', async () => {
+    const { id } = await internet({ ago: 1 });
+    await payAll(id);
+    const body = { scope: 'all', accountId: bank, categoryId: starter('phone') };
+    const saved = await act(id, 'payments/0/edit', body);
+    expect([balance(saved, bank), balance(saved, card)]).toEqual(['94000', '0']);
+    expect(saved.recent.every((r) => r.categoryId === starter('phone'))).toBe(true);
+    const wrong = { change: newId(), scope: 'all', categoryId: starter('salary') };
+    expect(await me.code('POST', `/rules/${id}/payments/0/edit`, wrong)).toBe('invalid');
+  });
+
+  it('records this month’s bill with its own amount and leaves the rest alone', async () => {
+    const { id } = await internet({ ago: 1 });
+    const paid = await act(id, 'payments/1/record', { record: newId(), amount: '3310' });
+    expect(balance(paid, card)).toBe('-6310');
+    expect(paid.rules[0]!.next!.amount).toBe('3000');
+    const again = { change: newId(), record: newId() };
+    expect(await me.code('POST', `/rules/${id}/payments/1/record`, again)).toBe('already-recorded');
+  });
+
+  it('changes how often it repeats from the next payment on', async () => {
+    const { id } = await internet({ ago: 2 });
+    await payAll(id);
+    await me.book('PATCH', `/rules/${id}`, { change: newId(), repeat: 'year:1', name: 'Fiber' });
+    const { payments, name, repeat } = await detail(id);
+    expect([name, repeat]).toEqual(['Fiber', 'year:1']);
+    expect(payments.map((p) => p.date)).toEqual([
+      '2027-01-15',
+      '2027-02-15',
+      '2027-03-15',
+      '2027-04-15',
+      '2028-04-15',
+    ]);
+    expect((await me.book()).recent.every((r) => r.name === 'Internet')).toBe(true);
+  });
+});
+
+describe('stopping', () => {
+  it('keeps the past, and starts again without charging the time in between', async () => {
+    const { id } = await internet({ ago: 2 });
+    await act(id, 'payments/1/record', { record: newId() });
+    const stopped = await act(id, 'stop');
+    expect(stopped.rules).toMatchObject([{ stopped: true, next: null }]);
+    expect(balance(stopped, card)).toBe('-6000');
+    expect((await detail(id)).payments).toHaveLength(2);
+    const again = await act(id, 'resume');
+    expect(again.rules).toMatchObject([{ stopped: false, next: { seq: 2, date: start.today } }]);
+  });
+});
+
+describe('payments that record themselves', () => {
+  /** Moves the series back in time, as if the app had not been opened since. */
+  const openedLater = (id: string, days: number) =>
+    inWorkspace(connection.db, start.workspace.id, async (tx) => {
+      const { ruleVersion, recurringRule } = schema;
+      await tx
+        .update(ruleVersion)
+        .set({ anchor: addDays(start.today, 7 - days) })
+        .where(eq(ruleVersion.ruleId, id));
+      await tx
+        .update(recurringRule)
+        .set({ autoFrom: addDays(start.today, -days) })
+        .where(eq(recurringRule.id, id));
+    });
+  const weekly = async () => {
+    const id = newId();
+    const record = {
+      id: newId(),
+      type: 'expense',
+      amount: '500',
+      date: addDays(start.today, 7),
+      name: 'Class',
+      accountId: card,
+      categoryId: starter('classes'),
+    };
+    const body = { id, change: newId(), repeat: 'week:1', auto: true, record };
+    await me.book('POST', '/rules', body);
+    return id;
+  };
+
+  it('catch up when the app is opened, once, even from two phones at the same time', async () => {
+    const id = await weekly();
+    await openedLater(id, 21);
+    const books = await Promise.all([me.book(), me.book(), me.book()]);
+    expect(books.map((b) => balance(b, card))).toEqual(['-1500', '-1500', '-1500']);
+    expect((await me.book()).recent).toHaveLength(3);
+  });
+
+  it('do not fill in what was missed before that was chosen', async () => {
+    const { id } = await internet({ ago: 3 });
+    const saved = await me.book('PATCH', `/rules/${id}`, { change: newId(), auto: true });
+    expect(balance(saved, card)).toBe('-6000'); // The first one and today's.
+    expect(saved.upcoming.filter((p) => p.date < start.today)).toHaveLength(2);
+  });
+
+  it('stay deleted once deleted', async () => {
+    const { id } = await internet({ ago: 1, auto: true });
+    await act(id, 'payments/1/skip');
+    expect(balance(await me.book(), card)).toBe('-3000');
+  });
+});
+
+it('nobody else can see or change them', async () => {
+  const { id } = await internet();
+  const other = await api.person(`Payer${++people}`);
+  expect(await other.code('GET', `/rules/${id}`)).toBe('not-found');
+  for (const path of ['stop', 'resume', 'undo', 'payments/0/skip'])
+    expect(await other.code('POST', `/rules/${id}/${path}`, { change: newId() })).toBe('not-found');
+  expect((await other.book()).rules).toEqual([]);
+});

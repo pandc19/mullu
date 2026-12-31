@@ -249,7 +249,12 @@ export const recurringRule = pgTable(
     name: text('name').notNull(),
     /** Total number of payments, for installments. */
     count: integer('count'),
+    /** Not used. `auto_from` replaced it; remove it in a later deploy. */
     autoPost: boolean('auto_post').notNull().default(false),
+    /** Payments from this day on are recorded without asking. Null: the user records each one. */
+    autoFrom: date('auto_from', { mode: 'string' }),
+    /** How everything was before the last change, for Undo (ADR-0009). */
+    undo: jsonb('undo'),
     archivedAt: at('archived_at'),
     createdAt: createdAt(),
   },

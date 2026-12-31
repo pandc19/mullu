@@ -16,13 +16,10 @@ export default function Trash() {
           key={r.id}
           title={recordName(r, book)}
           detail={`${money(r.amount, book.workspace.currency)}, ${detail(r)}`}
-          recurring={r.recurring}
           end={
-            r.recurring ? null : (
-              <Button kind="plain" onPress={() => restore(r.id)}>
-                {t('restore')}
-              </Button>
-            )
+            <Button kind="plain" onPress={() => restore(r.id)}>
+              {t('restore')}
+            </Button>
           }
         />
       ))}

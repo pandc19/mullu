@@ -36,6 +36,13 @@
       "when": 1798721706421,
       "tag": "0004_account_looks",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798741269808,
+      "tag": "0005_recurring_app",
+      "breakpoints": true
     }
   ]
 }
