@@ -3,9 +3,16 @@ import { View } from 'react-native';
 import { useBook } from '../lib/book';
 import { money, useText } from '../lib/text';
 import { Button, Page, Text } from '../ui/kit';
+import { Upcoming } from '../ui/payment';
 import { Empty, Records } from '../ui/records';
 
-/** How am I doing this month? It fits on one screen; the rest is behind "See all". */
+const line = {
+  flexDirection: 'row',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+} as const;
+
+/** How am I doing this month, and what is coming? It fits on one screen; the rest is behind "See all". */
 export default function Home() {
   const { t } = useText();
   const { book } = useBook();
@@ -20,21 +27,30 @@ export default function Home() {
       </Text>
       <Text look="quiet">{t('home.income', money(book.month.income, currency))}</Text>
 
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          marginTop: 20,
-        }}
-      >
+      <View style={[line, { marginTop: 14 }]}>
+        <Text look="heading">
+          {book.upcomingTotal !== '0'
+            ? t('rules.toPay', money(book.upcomingTotal, currency))
+            : t('rules.comingUp')}
+        </Text>
+        <Button kind="plain" label={t('rules.title')} onPress={() => router.navigate('/recurring')}>
+          {t(book.rules.length ? 'home.all' : 'add')}
+        </Button>
+      </View>
+      {book.upcoming.length ? (
+        <Upcoming payments={book.upcoming.slice(0, 3)} />
+      ) : (
+        <Text look="small">{t(book.rules.length ? 'rules.nothingSoon' : 'rules.none')}</Text>
+      )}
+
+      <View style={[line, { marginTop: 14 }]}>
         <Text look="heading">{t('home.recent')}</Text>
         <Button kind="plain" onPress={() => router.navigate('/records')}>
           {t('home.all')}
         </Button>
       </View>
       {book.recent.length ? (
-        <Records records={book.recent.slice(0, 5)} />
+        <Records records={book.recent.slice(0, book.upcoming.length ? 4 : 5)} />
       ) : (
         <Empty>{t('home.empty')}</Empty>
       )}

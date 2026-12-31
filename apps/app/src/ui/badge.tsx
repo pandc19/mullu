@@ -1,7 +1,10 @@
 import type { Account, AccountColor, AccountIcon, AccountKind } from '@mullu/schemas';
 import { Image, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { brand } from './theme';
+import type { Brand } from '../lib/brands';
+import { brandOf } from '../lib/brands';
+import { Text } from './kit';
+import { brand, fonts } from './theme';
 
 /** Drawn on a 24 by 24 grid. */
 const paths: Record<AccountIcon, string> = {
@@ -92,21 +95,60 @@ export function Badge({ look, size = 36 }: { look: Look; size?: number }) {
   );
 }
 
-/** For a record: its account, with the receiving one in the corner when money moved. */
+/** A well-known service, as its initial on its colour. Its name is always beside it. */
+export function BrandTile({ brand: b, size = 36 }: { brand: Brand; size?: number }) {
+  const short = b.short ?? b.name[0]!;
+  return (
+    <View
+      aria-hidden
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size * 0.28,
+        backgroundColor: b.color,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <Text
+        style={{
+          fontFamily: fonts.number,
+          fontSize: size * (short.length > 1 ? 0.42 : 0.56),
+          color: b.dark ? '#220A23' : brand.white,
+        }}
+      >
+        {short}
+      </Text>
+    </View>
+  );
+}
+
+/**
+ * For a record: the service it pays or its account. The corner has the account that pays the
+ * service, or the one that receives when money moved.
+ */
 export function RecordBadge({
+  name = '',
   from,
   to,
 }: {
+  name?: string;
   from?: Account | undefined;
   to?: Account | undefined;
 }) {
-  if (!from) return null;
+  const service = to ? undefined : brandOf(name);
+  const corner = service ? from : to;
+  if (!from && !service) return null;
   return (
-    <View style={to && { width: 36, height: 36 }}>
-      <Badge look={lookOf(from)} size={to ? 28 : 36} />
-      {to && (
+    <View style={corner && { width: 36, height: 36 }}>
+      {service ? (
+        <BrandTile brand={service} size={corner ? 28 : 36} />
+      ) : (
+        <Badge look={lookOf(from!)} size={corner ? 28 : 36} />
+      )}
+      {corner && (
         <View style={{ position: 'absolute', right: 0, bottom: 0 }}>
-          <Badge look={lookOf(to)} size={20} />
+          <Badge look={lookOf(corner)} size={18} />
         </View>
       )}
     </View>

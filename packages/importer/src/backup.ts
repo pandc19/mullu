@@ -152,7 +152,11 @@ export function readBackup(file: Uint8Array): Backup {
         rows.map((row) =>
           Object.fromEntries(
             columns.map(([key, column]) => {
-              if (!(key in row)) throw new Error(`"_${name}" has no column "${key}"`);
+              if (!(key in row)) {
+                // A file from before the column existed.
+                if (!column.notNull || column.hasDefault) return [key, undefined];
+                throw new Error(`"_${name}" has no column "${key}"`);
+              }
               const text = row[key];
               // Excel does not tell an empty text from no value.
               if (text === null || text === undefined || text === '')

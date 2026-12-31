@@ -10,6 +10,9 @@ export type {
   NewAccount,
   NewCategory,
   NewRecord,
+  NewRule,
+  PaymentChange,
+  RuleChange,
 } from './requests.ts';
 
 export const accountKinds = ['bank', 'savings', 'cash', 'card', 'investment', 'loan'] as const;
@@ -99,10 +102,51 @@ export interface LedgerRecord {
   accountId: string | null;
   toAccountId: string | null;
   categoryId: string | null;
-  recurring: boolean;
+  /** The recurring payment it belongs to. */
+  ruleId: string | null;
   /** Only in the list of one account: cents that entered it, negative when they left. */
   change?: string;
 }
+
+/** How often something repeats: a unit, and every how many. */
+export const repeats = ['week:1', 'week:2', 'month:1', 'month:3', 'month:6', 'year:1'] as const;
+export type Repeat = (typeof repeats)[number];
+
+/** One payment of a recurring series: recorded, skipped or still to come. */
+export interface Payment {
+  ruleId: string;
+  name: string;
+  type: 'expense' | 'income' | 'transfer';
+  /** Its position in the series. */
+  seq: number;
+  date: string;
+  amount: string;
+  accountId: string;
+  /** Only in transfers, which have no category. */
+  toAccountId: string | null;
+  categoryId: string | null;
+  status: 'pending' | 'posted' | 'skipped';
+  skipReason: string | null;
+}
+
+export interface RuleSummary {
+  id: string;
+  name: string;
+  repeat: Repeat;
+  /** Records itself on its day, instead of waiting for the user. */
+  auto: boolean;
+  stopped: boolean;
+  next: Payment | null;
+}
+export interface RuleDetail extends RuleSummary {
+  /** Oldest first, up to some months from now. */
+  payments: Payment[];
+}
+
+export const scopes = ['one', 'future', 'all'] as const;
+export type PaymentScope = (typeof scopes)[number];
+/** For each scope, how many past records would change, or why it is not possible. */
+export type ChangePreview = Record<PaymentScope, { past: number } | { error: ErrorCode }>;
 
 /** Everything the main screens need, in one request. */
 export interface Book {
@@ -116,6 +160,12 @@ export interface Book {
   month: { spending: string; income: string };
   accounts: Account[];
   categories: Category[];
+  /** Recurring payments, the next one to happen first. Stopped ones go last. */
+  rules: RuleSummary[];
+  /** Late, and due in the next 31 days. */
+  upcoming: Payment[];
+  /** Cents to pay in `upcoming`: spending only. */
+  upcomingTotal: string;
   recent: LedgerRecord[];
   trash: LedgerRecord[];
 }
@@ -144,6 +194,9 @@ export const errorCodes = [
   'currency-mismatch',
   'is-recurring',
   'category-depth',
+  'already-recorded',
+  'date-too-early',
+  'undo-late',
   'already-used',
   'unexpected',
 ] as const;

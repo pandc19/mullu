@@ -27,7 +27,7 @@ Money, ledger, recurrence and import rules. No database, no network, and dates a
 They open the app as a phone would, and find things by the text or label a person uses.
 
 - `app.spec.ts` drives the built app, served as in the Docker image, on `mullu-e2e`. That database is emptied at the start. Each test creates its own person, so tests run in parallel.
-- `prototype.spec.ts` drives `design/prototype/` on a fixed date. Its recurring screens are not in the app yet; its tests go when they are.
+- `prototype.spec.ts` drives `design/prototype/` on a fixed date. It keeps tests only for what is tried there first.
 - A click may take five seconds at most. Messages stay for seven, so one that covers a button fails the test.
 - Any error in the browser's console fails the test, blocked scripts included.
 

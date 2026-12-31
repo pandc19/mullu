@@ -67,7 +67,7 @@ Better Auth keeps users and sessions in the `auth` schema. The web app signs in 
 
 ## Recurring payments
 
-Rules, dated versions and occurrences are separate, so history survives any change and a deleted month can be restored ([ADR-0007](adr/0007-recurring-rules-and-occurrences.md)). A daily job creates upcoming occurrences and posts the automatic ones. A unique key on `(rule_id, seq)` prevents duplicates if it runs twice, and skipped months are never recreated. Due dates use the workspace's time zone.
+Rules, dated versions and occurrences are separate, so history survives any change and a deleted month can be restored ([ADR-0007](adr/0007-recurring-rules-and-occurrences.md)). Payments that are due are recorded when the app is opened, so no scheduled job is needed ([ADR-0009](adr/0009-recurring-in-the-app.md)). A unique key on `(rule_id, seq)` prevents duplicates, and skipped months are never recreated. Due dates use the workspace's time zone.
 
 ## Environments
 

@@ -12,9 +12,10 @@ import type {
   MonthRecords,
 } from '@mullu/schemas';
 import { accountGroups, groupOf } from '@mullu/schemas';
-import { and, desc, eq, exists, inArray, ne, sql } from 'drizzle-orm';
+import { and, desc, eq, exists, inArray, isNull, ne, sql } from 'drizzle-orm';
 import { AppError } from './errors.ts';
 import { moneyAccount, today } from './ledger.ts';
+import { readRules } from './rules.ts';
 
 const { account, accountImage, occurrence, posting, transaction, workspace } = schema;
 
@@ -30,7 +31,7 @@ const has = (tx: Tx, accountId: string) =>
 async function records(
   tx: Tx,
   status: 'posted' | 'void',
-  only: { limit: number } | { month: string; accountId?: string | undefined },
+  only: { limit: number; single?: boolean } | { month: string; accountId?: string | undefined },
 ): Promise<LedgerRecord[]> {
   const query = tx
     .select({
@@ -38,14 +39,10 @@ async function records(
       type: transaction.type,
       date: transaction.localDate,
       name: transaction.description,
-      recurring: exists(
-        tx
-          .select({ one: sql`1` })
-          .from(occurrence)
-          .where(eq(occurrence.transactionId, transaction.id)),
-      ).mapWith(Boolean),
+      ruleId: occurrence.ruleId,
     })
     .from(transaction)
+    .leftJoin(occurrence, eq(occurrence.transactionId, transaction.id))
     .where(
       and(
         eq(transaction.status, status),
@@ -53,6 +50,7 @@ async function records(
         'month' in only
           ? sql`to_char(${transaction.localDate}, 'YYYY-MM') = ${only.month}`
           : undefined,
+        'single' in only ? isNull(occurrence.id) : undefined,
         'month' in only && only.accountId ? has(tx, only.accountId) : undefined,
       ),
     )
@@ -190,8 +188,10 @@ export async function readBook(tx: Tx, user: Book['user']): Promise<Book> {
     month: { spending: String(month?.spending ?? 0n), income: String(month?.income ?? 0n) },
     accounts,
     categories,
+    ...(await readRules(tx, rows)),
     recent: await records(tx, 'posted', { limit: 40 }),
-    trash: await records(tx, 'void', { limit: 20 }),
+    // A skipped payment is restored from its series.
+    trash: await records(tx, 'void', { limit: 20, single: true }),
   };
 }
 

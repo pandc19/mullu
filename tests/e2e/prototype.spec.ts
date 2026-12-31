@@ -15,12 +15,6 @@ test.beforeEach(async ({ page }) => {
 const go = (page: Page, name: string) =>
   page.getByRole('navigation').getByRole('button', { name }).click();
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name });
-const months = (page: Page) => page.locator('[data-a=occ]');
-const openRule = async (page: Page, name: string) => {
-  await go(page, 'Recurring');
-  await button(page, new RegExp(`^${name}`)).click();
-  await expect(page.getByRole('heading', { name })).toBeVisible();
-};
 
 test.describe('quick entry', () => {
   test('an amount, a category and Save record an expense', async ({ page }) => {
@@ -75,134 +69,10 @@ test.describe('quick entry', () => {
   });
 });
 
-test.describe('recurring records', () => {
-  test('carry an icon and open their payment; other records do not', async ({ page }) => {
-    await go(page, 'Home');
-    const recurring = page.locator('[data-a=open]', { hasText: 'Phone and internet, Visa, Oct 8' });
-    await expect(recurring.getByRole('img', { name: 'Recurring' })).toBeVisible();
-    const single = page.locator('.item', { hasText: 'Bakery' });
-    await expect(single.getByRole('img')).toHaveCount(0);
-    await recurring.click();
-    await expect(page.getByRole('heading', { name: 'Internet' })).toBeVisible();
-  });
-
-  test('a deleted month stays visible, and restoring it brings everything back', async ({
-    page,
-  }) => {
-    await openRule(page, 'Internet');
-    const before = await months(page).allInnerTexts();
-    const month = page.locator('[data-a=occ][data-v="5"]');
-    await month.click();
-    await button(page, 'Delete this month').click();
-    await expect(month).toContainText('Skipped');
-    await month.click();
-    await button(page, 'Restore this month').click();
-    await expect(months(page)).toHaveText(before, { useInnerText: true });
-  });
-
-  test('a new price from next month leaves the past alone, and Undo reverts it', async ({
-    page,
-  }) => {
-    await openRule(page, 'Internet');
-    const before = await months(page).allInnerTexts();
-    const upcoming = months(page).filter({ hasText: 'Upcoming' });
-    const count = await upcoming.count();
-    expect(count).toBeGreaterThan(1);
-    await upcoming.first().click();
-    await page.getByLabel('Amount').fill('35');
-    await button(page, 'Save changes').click();
-    await expect(button(page, /^This and future ones/)).toHaveAttribute('aria-pressed', 'true');
-    await button(page, 'Save changes').click();
-    await expect(months(page).filter({ hasText: '$35.00' })).toHaveCount(count);
-    await expect(upcoming.filter({ hasText: '$35.00' })).toHaveCount(count);
-    await button(page, 'Undo').click();
-    await expect(months(page)).toHaveText(before, { useInnerText: true });
-  });
-
-  test('changing all says how many past records it touches, and survives a reload', async ({
-    page,
-  }) => {
-    await openRule(page, 'Internet');
-    await page.locator('[data-a=occ][data-v="4"]').click();
-    await page.getByLabel('Amount').fill('31');
-    await button(page, 'Save changes').click();
-    await button(page, /^All, including past ones.*Changes \d+ past records/s).click();
-    await button(page, 'Save changes').click();
-    const total = await months(page).count();
-    await expect(months(page).filter({ hasText: '$31.00' })).toHaveCount(total);
-    await page.reload();
-    await expect(months(page).filter({ hasText: '$31.00' })).toHaveCount(total);
-  });
-
-  test('stopping keeps past records with their name, and it can start again', async ({ page }) => {
-    await openRule(page, 'Gym');
-    const upcoming = months(page).filter({ hasText: 'Upcoming' });
-    const past = (await months(page).count()) - (await upcoming.count());
-    await button(page, 'Stop this payment').click();
-    await expect(upcoming).toHaveCount(0);
-    await expect(months(page)).toHaveCount(past);
-    await go(page, 'Home');
-    await expect(page.locator('[data-a=open]', { hasText: 'Health, Visa, Sep 12' })).toContainText(
-      'Gym',
-    );
-    await openRule(page, 'Gym');
-    await button(page, 'Start again').click();
-    await expect(upcoming).not.toHaveCount(0);
-  });
-});
-
 test.describe('setting up', () => {
   const amount = async (page: Page, digits: string) => {
     for (const key of digits) await page.getByRole('button', { name: key, exact: true }).click();
   };
-
-  test('a recurring payment is made while adding a record', async ({ page }) => {
-    await amount(page, '450');
-    await page.getByRole('button', { name: 'Home', exact: true }).first().click();
-    await button(page, 'Rent').click();
-    await page.getByLabel('Repeats').selectOption('Every month');
-    await expect(page.getByText('Next: Nov 15')).toBeVisible();
-    await button(page, 'Save $450.00, every month').click();
-    await openRule(page, 'Rent');
-    await expect(months(page).filter({ hasText: 'Upcoming' }).first()).toContainText('Nov 15');
-    await expect(months(page).filter({ hasText: 'Rent, Visa' })).toHaveCount(1);
-  });
-
-  test('a payment that starts later records nothing today', async ({ page }) => {
-    await go(page, 'Recurring');
-    await button(page, 'New recurring payment').click();
-    await amount(page, '20');
-    await button(page, 'Fun').click();
-    await page.getByLabel('Name').fill('Music');
-    await page.getByLabel('First payment').fill('2026-11-01');
-    await button(page, 'Save $20.00, every month').click();
-    await openRule(page, 'Music');
-    await expect(page.getByText('No records yet.')).toBeVisible();
-    await expect(months(page).first()).toContainText('Nov 1');
-  });
-
-  test('a recurring income is not counted as something to pay', async ({ page }) => {
-    await go(page, 'Home');
-    const total = page.getByRole('heading', { name: /^Coming up/ });
-    const before = await total.innerText();
-    await button(page, /^Salary/).click();
-    await button(page, 'Every month').click();
-    await expect(page.locator('[data-a=open]', { hasText: 'Nov 1, Checking' })).toContainText(
-      '+$2,100.00',
-    );
-    await expect(total).toHaveText(before);
-  });
-
-  test('a saved record becomes recurring in two taps, and Undo reverts it', async ({ page }) => {
-    await go(page, 'Home');
-    await button(page, /^Supermarket/).click();
-    await button(page, 'Every week').click();
-    await expect(page.getByRole('status')).toContainText('Next: Oct 21');
-    const row = page.locator('.item', { hasText: 'Groceries, Visa' });
-    await expect(row.getByRole('img', { name: 'Recurring' })).toBeVisible();
-    await button(page, 'Undo').click();
-    await expect(row.getByRole('img')).toHaveCount(0);
-  });
 
   test('a new category and subcategory are chosen as soon as they are added', async ({ page }) => {
     await amount(page, '15');

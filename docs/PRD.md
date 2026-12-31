@@ -31,7 +31,7 @@ These take priority over features. When a feature makes daily entry slower, it m
 1. **Amount first.** The app opens ready to type. Only the amount and category are required.
 2. **Smart defaults.** Account, date and category come from recent use. Frequent entries can be repeated with one tap.
 3. **Everyday words.** Expense, income, transfer, owed. Never debit, credit, posting or ledger.
-4. **Details are optional.** Notes, tags, splits and receipts stay folded away and can be added later.
+4. **Details are optional.** Notes, splits and receipts stay folded away and can be added later.
 5. **Nothing is lost by mistake.** Every deletion can be undone, and removed items can be restored.
 6. **Say what a change affects** before applying it to more than one record.
 7. **One main question per screen.** Home answers "how am I doing this month, and what is coming?"
@@ -45,7 +45,7 @@ Priority: **P0** needed to switch from the current app, **P1** the reason to pre
 | ID | Requirement | Priority |
 |---|---|---|
 | A1 | Checking, savings, cash, credit card, investment and loan accounts, each with an opening balance | P0 |
-| A2 | Record income and expenses with date, account, category, merchant, note and tags | P0 |
+| A2 | Record income and expenses with date, account, category, merchant and note | P0 |
 | A3 | Transfer between accounts as one entry, with an optional fee | P0 |
 | A4 | Credit cards with limit, statement day, due day, amount owed and card payments | P0 |
 | A5 | An ATM withdrawal is spending in "Cash spending", so small cash payments need no record. Someone who tracks their cash adds a cash account and records a transfer instead | P0 |
@@ -63,7 +63,7 @@ Priority: **P0** needed to switch from the current app, **P1** the reason to pre
 | A17 | Start with ready categories, sorted by what the money was for, or with the imported ones. No setup wizard | P0 |
 | A18 | Add an account with its name, type and current balance on one screen | P0 |
 | A19 | Accounts are shown in sections (everyday, savings, credit cards, investments, loans), each with its total | P0 |
-| A20 | Long lists stay behind a tap: Home shows the five latest records, and Settings opens one topic at a time | P0 |
+| A20 | Long lists stay behind a tap: Home shows the next three payments and the latest four or five records, and Settings opens one topic at a time | P0 |
 | A21 | Opening an account shows its balance and records; editing it is one tap away | P0 |
 | A22 | An account has an icon and colour from a set, or a picture the user adds, shown wherever the account appears. No bank logos ship with the app, because they are trademarks | P1 |
 
@@ -71,8 +71,8 @@ Priority: **P0** needed to switch from the current app, **P1** the reason to pre
 
 | ID | Requirement | Priority |
 |---|---|---|
-| R1 | Recurring income, expenses and transfers: weekly, monthly, yearly or custom | P0 |
-| R2 | Choose per rule: post automatically or ask for confirmation | P0 |
+| R1 | Recurring income, expenses and transfers: every week, 2 weeks, month, 3 months, 6 months or year | P0 |
+| R2 | Choose per payment: "Record it for me" (the default) or "Ask me first" | P0 |
 | R3 | Edit amount, date, account or category for: only this one, this and future ones, or all including past ones | P0 |
 | R6 | Past records keep their name, category and link when a rule is stopped or changed | P0 |
 | R7 | A deleted or skipped month stays visible and can be restored | P0 |
@@ -80,6 +80,8 @@ Priority: **P0** needed to switch from the current app, **P1** the reason to pre
 | R9 | See each rule's full timeline: past, skipped and upcoming | P0 |
 | R11 | Set up a recurring payment while adding a record, by changing "Once", or in two taps from a saved record. No separate form | P0 |
 | R10 | Records that come from a recurring payment carry an icon, and tapping one opens that payment | P0 |
+| R13 | Delete a recurring payment for good. Its records stay as ordinary ones, with their name, category and service tile | P0 |
+| R12 | Common services are offered by name, with their initial on their colour. No logos, because they are trademarks | P1 |
 | R4 | Companion charges: a rule that adds a tax or fee to a transaction, such as 15% VAT on foreign digital services | P1 |
 | R5 | Upcoming payments and projected balance until the next payday | P1 |
 
@@ -89,7 +91,7 @@ Priority: **P0** needed to switch from the current app, **P1** the reason to pre
 |---|---|---|
 | B1 | Monthly budget per category, with optional rollover | P0 |
 | B2 | Monthly income, spending, savings rate and net worth | P0 |
-| B3 | Search and filter by account, category, tag, merchant and date | P0 |
+| B3 | Search and filter by account, category, merchant and date | P0 |
 | B4 | Savings goals | P1 |
 | B5 | Download everything as one Excel file that people can read and that can be loaded into another database without losing anything | P0 |
 

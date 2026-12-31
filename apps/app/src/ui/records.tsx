@@ -1,11 +1,15 @@
-import type { LedgerRecord } from '@mullu/schemas';
+import { newId } from '@mullu/core';
+import type { LedgerRecord, Repeat } from '@mullu/schemas';
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useColorScheme, View } from 'react-native';
 import { useBook } from '../lib/book';
+import { useRuleChange } from '../lib/rules';
 import { money, useText } from '../lib/text';
 import { Button, Row, Sheet, Text } from './kit';
 import { RecordBadge } from './badge';
 import { Bead } from './marks';
+import { RepeatChips } from './repeat';
 import { brand, useColors } from './theme';
 
 /** The second line of a record: its category, its accounts and, unless it is above, its day. */
@@ -35,6 +39,13 @@ export function useRestore() {
     void change('POST', `/records/${id}/restore`, undefined, { message: t('home.restored') });
 }
 
+/** Not refunds, corrections, transfers with a fee, or records without an account. */
+const repeatable = (r: LedgerRecord) =>
+  r.type !== 'adjustment' &&
+  r.accountId !== null &&
+  BigInt(r.amount) > 0n &&
+  !(r.type === 'transfer' && r.categoryId);
+
 /** Records that open when tapped. With `byDay`, each day has its own heading. */
 export function Records({ records, byDay }: { records: LedgerRecord[]; byDay?: boolean }) {
   const c = useColors();
@@ -42,6 +53,8 @@ export function Records({ records, byDay }: { records: LedgerRecord[]; byDay?: b
   const { book, change } = useBook();
   const detail = useDetail();
   const restore = useRestore();
+  const router = useRouter();
+  const send = useRuleChange();
   const [open, setOpen] = useState<LedgerRecord | null>(null);
   const currency = book.workspace.currency;
 
@@ -52,6 +65,14 @@ export function Records({ records, byDay }: { records: LedgerRecord[]; byDay?: b
   const shown = (r: LedgerRecord) => {
     const cents = BigInt(r.change ?? r.amount);
     return r.change !== undefined && cents < 0n ? -cents : cents;
+  };
+
+  const makeRepeat = async (r: LedgerRecord, repeat: Repeat) => {
+    const name = recordName(r, book);
+    const id = newId();
+    const body = { id, repeat, auto: true, name };
+    const message = t('repeat.saved', name, t(`repeat.${repeat}`).toLowerCase());
+    if (await send(id, 'POST', `/records/${r.id}/repeat`, body, message)) setOpen(null);
   };
 
   const remove = async (id: string) => {
@@ -74,11 +95,15 @@ export function Records({ records, byDay }: { records: LedgerRecord[]; byDay?: b
           <Row
             title={recordName(r, book)}
             detail={detail(r, !byDay)}
-            recurring={r.recurring}
+            recurring={r.ruleId !== null}
             start={
               // In the list of one account they would all be the same.
               r.change === undefined && (
-                <RecordBadge from={account(r.accountId)} to={account(r.toAccountId)} />
+                <RecordBadge
+                  name={r.name}
+                  from={account(r.accountId)}
+                  to={account(r.toAccountId)}
+                />
               )
             }
             end={
@@ -87,7 +112,7 @@ export function Records({ records, byDay }: { records: LedgerRecord[]; byDay?: b
                 {money(shown(r), currency)}
               </Text>
             }
-            onPress={() => setOpen(r)}
+            onPress={() => (r.ruleId ? router.navigate(`/recurring/${r.ruleId}`) : setOpen(r))}
           />
         </View>
       ))}
@@ -97,13 +122,18 @@ export function Records({ records, byDay }: { records: LedgerRecord[]; byDay?: b
           detail={detail(open)}
           onClose={() => setOpen(null)}
         >
-          {open.recurring ? (
-            <Text>{t('home.recurringSoon')}</Text>
-          ) : (
-            <Button kind="second" onPress={() => void remove(open.id)}>
-              {t('delete')}
-            </Button>
+          {repeatable(open) && (
+            <>
+              <Text look="bold">{t('repeat.ask')}</Text>
+              <RepeatChips
+                value={null}
+                onPick={(repeat) => repeat && void makeRepeat(open, repeat)}
+              />
+            </>
           )}
+          <Button kind="second" onPress={() => void remove(open.id)}>
+            {t('delete')}
+          </Button>
           <Button kind="second" onPress={() => setOpen(null)}>
             {t('close')}
           </Button>

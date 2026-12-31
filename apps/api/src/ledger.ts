@@ -21,7 +21,7 @@ import { AppError } from './errors.ts';
  */
 
 const { account, accountImage, occurrence, posting, transaction, workspace } = schema;
-type Row = typeof account.$inferSelect;
+export type Row = typeof account.$inferSelect;
 
 export async function today(tx: Tx): Promise<string> {
   const [found] = await tx.select({ timeZone: workspace.timeZone }).from(workspace);
@@ -29,7 +29,7 @@ export async function today(tx: Tx): Promise<string> {
   return localDate(new Date(), found.timeZone);
 }
 
-async function load(tx: Tx, ids: string[]): Promise<(id: string) => Row> {
+export async function load(tx: Tx, ids: string[]): Promise<(id: string) => Row> {
   const rows = await tx.select().from(account).where(inArray(account.id, ids));
   return (id) => {
     const row = rows.find((r) => r.id === id);
@@ -52,8 +52,23 @@ const isCategory = (row: Row, type: 'expense' | 'income') => {
   return row;
 };
 
+/** The two sides of a payment: an account, and a category or the account that receives. */
+export async function assertSides(
+  tx: Tx,
+  type: 'expense' | 'income' | 'transfer',
+  accountId: string,
+  other: string,
+) {
+  const find = await load(tx, [accountId, other]);
+  holdsMoney(find(accountId));
+  if (type === 'transfer') holdsMoney(find(other));
+  else isCategory(find(other), type);
+  if (accountId === other) throw new AppError('invalid');
+  if (find(accountId).currency !== find(other).currency) throw new AppError('currency-mismatch');
+}
+
 /** Saves a transaction. False when this exact ID was saved before. */
-async function save(
+export async function save(
   tx: Tx,
   workspaceId: string,
   row: Omit<typeof transaction.$inferInsert, 'workspaceId'> & { id: string },

@@ -10,5 +10,6 @@
 | [0006](0006-workspaces-from-day-one.md) | Workspaces from day one | Accepted |
 | [0007](0007-recurring-rules-and-occurrences.md) | Recurring rules, versions and occurrences | Accepted |
 | [0008](0008-testing.md) | Three test suites, one real database | Accepted |
+| [0009](0009-recurring-in-the-app.md) | Recurring payments record themselves when the app is opened | Accepted |
 
 Copy [template.md](template.md) for new records. Statuses: Proposed, Accepted, Superseded by ADR-NNNN.

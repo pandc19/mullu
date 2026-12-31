@@ -7,8 +7,16 @@ import {
   categoryChange,
   newAccount,
   newCategory,
+  editPayment,
+  justChange,
   newRecord,
+  newRule,
+  newRuleFromRecord,
+  paymentChange,
+  recordPayment,
   recordsQuery,
+  ruleChange,
+  skipPayment,
 } from '@mullu/schemas/requests';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { sql } from 'drizzle-orm';
@@ -25,6 +33,7 @@ import { readBook, readMonth } from './book.ts';
 import { AppError } from './errors.ts';
 import { exportBudget } from './export.ts';
 import * as ledger from './ledger.ts';
+import * as rules from './rules.ts';
 
 export interface AppOptions {
   db: Database;
@@ -39,7 +48,8 @@ type Env = { Variables: { user: Book['user']; workspaceId: string } };
 /** Database rules that people can run into, and how to explain them. */
 function known(error: unknown): ErrorCode | undefined {
   for (let e = error; e instanceof Error; e = e.cause) {
-    if (e instanceof AppError) return e.code;
+    const code = rules.explain(e);
+    if (code) return code;
     if ('constraint' in e && e.constraint === 'category_depth') return 'category-depth';
   }
   return undefined;
@@ -110,6 +120,7 @@ export function createApp({ db, auth, appUrl, webDir, log = console.error }: App
     const workspaceId = c.get('workspaceId');
     const book = await inWorkspace(db, workspaceId, async (tx) => {
       await work(tx, workspaceId);
+      await rules.recordDue(tx, workspaceId);
       return readBook(tx, c.get('user'));
     });
     return c.json(book);
@@ -151,6 +162,71 @@ export function createApp({ db, auth, appUrl, webDir, log = console.error }: App
   app.post('/api/records/:id/restore', (c) =>
     change(c, (tx) => ledger.setDeleted(tx, paramId(c), false)),
   );
+  app.post('/api/records/:id/repeat', async (c) => {
+    const input = await body(c, newRuleFromRecord);
+    return change(c, (tx, ws) => rules.repeatRecord(tx, ws, paramId(c), input));
+  });
+
+  /** The position of a payment in its series. */
+  const paramSeq = (c: Context<Env>) => {
+    const result = z.coerce.number().int().min(0).max(10_000).safeParse(c.req.param('seq'));
+    if (!result.success) throw new AppError('not-found');
+    return result.data;
+  };
+  app.get('/api/rules/:id', async (c) => {
+    const id = paramId(c);
+    return c.json(await inWorkspace(db, c.get('workspaceId'), (tx) => rules.readRule(tx, id)));
+  });
+  app.post('/api/rules', async (c) => {
+    const input = await body(c, newRule);
+    return change(c, (tx, ws) => rules.addRule(tx, ws, input));
+  });
+  app.patch('/api/rules/:id', async (c) => {
+    const input = await body(c, ruleChange);
+    return change(c, (tx, ws) => rules.updateRule(tx, ws, paramId(c), input));
+  });
+  app.post('/api/rules/:id/stop', async (c) => {
+    const input = await body(c, justChange);
+    return change(c, (tx, ws) => rules.stopRule(tx, ws, paramId(c), input.change));
+  });
+  app.post('/api/rules/:id/resume', async (c) => {
+    const input = await body(c, justChange);
+    return change(c, (tx, ws) => rules.resumeRule(tx, ws, paramId(c), input.change));
+  });
+  app.post('/api/rules/:id/delete', async (c) => {
+    const input = await body(c, justChange);
+    return change(c, (tx, ws) => rules.deleteRule(tx, ws, paramId(c), input.change));
+  });
+  app.post('/api/rules/:id/undo', async (c) => {
+    const input = await body(c, justChange);
+    return change(c, (tx, ws) => rules.undoChange(tx, ws, paramId(c), input.change));
+  });
+  app.post('/api/rules/:id/payments/:seq/preview', async (c) => {
+    const input = await body(c, paymentChange);
+    const [id, seq] = [paramId(c), paramSeq(c)];
+    return c.json(
+      await inWorkspace(db, c.get('workspaceId'), (tx) => rules.previewChange(tx, id, seq, input)),
+    );
+  });
+  app.post('/api/rules/:id/payments/:seq/edit', async (c) => {
+    const input = await body(c, editPayment);
+    return change(c, (tx, ws) => rules.editPaymentOf(tx, ws, paramId(c), paramSeq(c), input));
+  });
+  app.post('/api/rules/:id/payments/:seq/record', async (c) => {
+    const input = await body(c, recordPayment);
+    return change(c, (tx, ws) => rules.recordPaymentOf(tx, ws, paramId(c), paramSeq(c), input));
+  });
+  app.post('/api/rules/:id/payments/:seq/skip', async (c) => {
+    const input = await body(c, skipPayment);
+    return change(c, (tx, ws) => rules.skipPaymentOf(tx, ws, paramId(c), paramSeq(c), input));
+  });
+  app.post('/api/rules/:id/payments/:seq/restore', async (c) => {
+    const input = await body(c, justChange);
+    return change(c, (tx, ws) =>
+      rules.restorePaymentOf(tx, ws, paramId(c), paramSeq(c), input.change),
+    );
+  });
+
   app.post('/api/categories', async (c) => {
     const input = await body(c, newCategory);
     return change(c, (tx, ws) => ledger.addCategory(tx, ws, input));

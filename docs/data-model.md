@@ -72,9 +72,9 @@ erDiagram
 | `transaction` | description, local date, timestamp, status (draft, posted, void), merchant, note, source |
 | `posting` | transaction, account, amount in minor units, currency, reconciled |
 | `merchant` | name, aliases, default category |
-| `tag`, `transaction_tag` | labels |
-| `recurring_rule` | name, start, end, archived |
-| `rule_version` | rule, valid from, amount, accounts, category, schedule, auto-post |
+| `tag`, `transaction_tag` | labels from an import. The app does not show them |
+| `recurring_rule` | name, start, end, archived, `auto_from` (records itself from that day; empty means ask), `undo` (how it was before its last change) |
+| `rule_version` | rule, valid from, amount, account, `category_id` (the category or, for a transfer, the account that receives), schedule. `auto_post` is no longer used |
 | `occurrence` | rule, due date, status (pending, posted, skipped), overrides, skip reason, transaction |
 | `charge_rule` | condition, percentage or fixed amount, target category |
 | `installment_plan` | purchase, number of payments, first due date |

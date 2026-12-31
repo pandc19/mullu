@@ -76,6 +76,7 @@ Rules:
 - Income is coloured and has a plus sign, so meaning never depends on colour alone.
 - White on coral is only for large text, such as the amount being typed.
 - Recurring records carry the two-arrow icon in the action colour, with the label "Recurring" for screen readers.
+- A well-known service shows its initial, in our typeface, on a tile of its colour, always beside its name. Never its logo, nor a drawing of it.
 
 ## Type
 

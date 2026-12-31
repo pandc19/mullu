@@ -66,6 +66,7 @@ export function BookProvider({ book, children }: { book: Book; children: ReactNo
         await client.cancelQueries({ queryKey: ['book'] });
         client.setQueryData(['book'], await call(method, path, body));
         void client.invalidateQueries({ queryKey: ['records'] });
+        void client.invalidateQueries({ queryKey: ['rule'] });
         setToast(done ?? null);
         return true;
       } catch (error) {

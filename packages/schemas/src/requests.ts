@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { accountColors, accountIcons, accountKinds } from './index.ts';
+import { accountColors, accountIcons, accountKinds, repeats, scopes } from './index.ts';
 
 /* What the app may send. Only the API checks it, so the validator stays out of the app. */
 
@@ -23,6 +23,40 @@ export const newRecord = z.discriminatedUnion('type', [
     fee: z.object({ amount: positiveCents, categoryId: id }).optional(),
   }),
 ]);
+
+/*
+ * Changes to a recurring payment. `change` is a new ID each time: sending the same one twice does
+ * nothing, and Undo names the change it takes back.
+ */
+const repeat = z.enum(repeats);
+const change = id;
+export const newRule = z.object({ id, change, repeat, auto: z.boolean(), record: newRecord });
+/** `name` is used when the record has none, such as its category's. */
+export const newRuleFromRecord = newRule.omit({ record: true }).extend({ name });
+export const ruleChange = z.object({
+  change,
+  name: name.optional(),
+  repeat: repeat.optional(),
+  auto: z.boolean().optional(),
+  // From the next payment on.
+  amount: positiveCents.optional(),
+  date: day.optional(),
+});
+export const justChange = z.object({ change });
+export const skipPayment = z.object({
+  change,
+  reason: z.string().trim().max(80).optional(),
+});
+const paymentFields = {
+  amount: positiveCents.optional(),
+  date: day.optional(),
+  accountId: id.optional(),
+  toAccountId: id.optional(),
+  categoryId: id.optional(),
+};
+export const paymentChange = z.object(paymentFields);
+export const editPayment = z.object({ change, scope: z.enum(scopes), ...paymentFields });
+export const recordPayment = z.object({ change, record: id, ...paymentFields });
 
 export const newCategory = z.object({
   id,
@@ -60,6 +94,9 @@ export const recordsQuery = z.object({
 });
 
 export type NewRecord = z.input<typeof newRecord>;
+export type NewRule = z.input<typeof newRule>;
+export type RuleChange = z.input<typeof ruleChange>;
+export type PaymentChange = z.input<typeof paymentChange>;
 export type NewCategory = z.input<typeof newCategory>;
 export type CategoryChange = z.input<typeof categoryChange>;
 export type NewAccount = z.input<typeof newAccount>;
