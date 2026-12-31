@@ -308,6 +308,10 @@ describe('correcting a balance', () => {
     expect(accountNamed(lost, 'Bank').gain).toBeNull();
     // Never income or spending.
     expect(lost.month).toEqual(book.month);
+    // Taking money out lowers the balance, never the gain.
+    const back = { ...sent, id: newId(), accountId: fund.id, toAccountId: bank };
+    const less = await me.book('POST', '/records', back);
+    expect(accountNamed(less, 'Fund')).toMatchObject({ balance: '700', gain: '-300' });
     // A corrected start is money put in.
     expect(gain(await correct('1300', false))).toBe('-300');
   });
