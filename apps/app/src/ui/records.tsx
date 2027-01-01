@@ -36,6 +36,7 @@ export function useDetail() {
           r.type === 'income' ? 'charge.less' : 'charge.includes',
           money(chargesOn(BigInt(r.amount), r.charges), book.workspace.currency),
         ),
+      r.fee && t('charge.includes', money(r.fee, book.workspace.currency)),
       paidBack(r.total, r.paidBack),
     ]
       .filter(Boolean)

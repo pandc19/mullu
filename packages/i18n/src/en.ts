@@ -81,7 +81,7 @@ export const en = {
   'charge.title': 'Tax or fee',
   'charge.onTop': 'On top of {0}',
   'charge.tax': 'Tax on digital services, {0}%: {1}',
-  'charge.cost': 'Operating cost or other fee',
+  'charge.cost': 'Fee, insurance or other cost',
   'charge.into': 'Goes to {0}',
   'charge.total': 'Total: {0}',
   'charge.none': 'None',

@@ -17,5 +17,6 @@
 | [0013](0013-people-who-pay-every-month.md) | People who pay every month are a list, not a recurring payment | Accepted |
 | [0014](0014-charges-on-income.md) | An income can have charges too | Accepted |
 | [0015](0015-savings-goals.md) | The balance of an account fills its savings goals | Accepted |
+| [0016](0016-fees-of-repeating-transfers.md) | A repeating transfer keeps its fee with the charges of the series | Accepted |
 
 Copy [template.md](template.md) for new records. Statuses: Proposed, Accepted, Superseded by ADR-NNNN.

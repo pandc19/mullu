@@ -16,7 +16,7 @@ export const guideEs: Record<keyof typeof guideEn, string> = {
 3. Toca <save>.
 La cuenta y la fecha de hoy ya están elegidas. Tócalas para cambiarlas.`,
   'guide.change.q': '¿Cómo cambio o elimino un registro?',
-  'guide.change.a': `Tócalo en Inicio, o toca <home.all> junto a <home.recent> para encontrar uno anterior. Ahí también puedes buscar por nombre, categoría, cuenta, monto o mes.
+  'guide.change.a': `Tócalo en Inicio, o toca la lupa que está ahí para encontrar uno anterior por su nombre, categoría, cuenta, monto o mes.
 Cambia lo que necesites, o elimínalo. Lo eliminado va a <home.trash>, en <records.title>, y desde ahí lo puedes restaurar.`,
   'guide.card.q': '¿Cómo pago mi tarjeta de crédito?',
   'guide.card.a': `Registra cada compra el día que la haces, con la tarjeta como cuenta. Ahí es cuando cuenta como gasto.
@@ -72,7 +72,8 @@ Es el dinero de tus cuentas del día a día, menos lo que debes en tus tarjetas 
 Agrega tu sueldo y tus cuentas por pagar como pagos recurrentes para que sea correcto. La comida y lo demás que compras no se resta hasta que lo registras.`,
   'guide.tax.q': '¿Cómo agrego un impuesto o una comisión?',
   'guide.tax.a': `Después de escribir el monto de un gasto, toca <charge.add>. Elige el impuesto, o escribe el costo.
-Se suma a lo que salió de tu cuenta, y cuenta en su propia categoría. Un pago recurrente lo recuerda.`,
+Se suma a lo que salió de tu cuenta, y cuenta en su propia categoría, que puedes cambiar, por ejemplo a un seguro. Un pago recurrente lo recuerda.
+Un ingreso o una transferencia tienen <add.fee> en su lugar.`,
   'guide.incomeFee.q': 'El banco cobra una comisión por mi sueldo. ¿Cómo lo registro?',
   'guide.incomeFee.a': `1. Abre <nav.add>, elige <income> y escribe el monto completo, antes de la comisión.
 2. Toca <add.fee> y escribe lo que cobró el banco.

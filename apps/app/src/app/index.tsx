@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useBook } from '../lib/book';
-import { feeCategoryOf, mainCategories, noteText, press, usual } from '../lib/entry';
+import { mainCategories, noteText, press, usual } from '../lib/entry';
 import { following, useRuleChange } from '../lib/rules';
 import { money, useText } from '../lib/text';
 import { Badge, lookOf } from '../ui/badge';
@@ -63,7 +63,6 @@ export default function Add() {
   const [pickedTo, setTo] = useState<string | null>(null);
   const [date, setDate] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(given.name ?? null);
-  const [fee, setFee] = useState<string | null>(null);
   const [charges, setCharges] = useState<Charge[]>([]);
   const [pickedExpense, setExpense] = useState<PaidFor | null>(null);
   const [monthly, setMonthly] = useState(false);
@@ -84,16 +83,14 @@ export default function Add() {
     book.accounts.find((a) => a.id === which)?.name ?? '—';
   const transfer = type === 'transfer';
   const cents = parseMinor(amount) ?? 0n;
-  const feeCents = fee ? parseMinor(fee) : 0n;
   const selected = book.categories.find((x) => x.id === categoryId);
   const mainId = selected?.parentId ?? selected?.id ?? null;
   const subs = book.categories.filter((x) => mainId && x.parentId === mainId && !x.hidden);
-  const feeCategory = feeCategoryOf(book.categories);
   const ask = noteText(selected);
   const forOne = type === 'income' && selected?.starterKey === 'paidBack' && !repeat;
   const expense = forOne ? pickedExpense : null;
   // The tax is only for what is bought, and what others pay has no fee.
-  const taxed = transfer || forOne ? [] : charges.filter((c) => type === 'expense' || 'cents' in c);
+  const taxed = forOne ? [] : charges.filter((c) => type === 'expense' || 'cents' in c);
   const total = totalOf(type, cents, taxed);
   // Somebody's part of a whole category usually comes every month.
   const canBeMonthly = !!expense && !expense.id && !!note?.trim();
@@ -103,9 +100,7 @@ export default function Add() {
     cents > 0n &&
     total > 0n &&
     accountId !== undefined &&
-    (transfer
-      ? toId !== undefined && toId !== accountId && feeCents !== undefined
-      : selected !== undefined);
+    (transfer ? toId !== undefined && toId !== accountId : selected !== undefined);
   const keypad = showKeys || cents === 0n;
 
   const type_ = (key: string) => {
@@ -140,7 +135,6 @@ export default function Add() {
     setCategoryId(null);
     setDate(null);
     setNote(null);
-    setFee(null);
     setCharges([]);
     setExpense(null);
     setMonthly(false);
@@ -160,13 +154,13 @@ export default function Add() {
       name: note?.trim() ?? '',
       accountId,
     };
-    const withFee = !repeat && feeCents && feeCategory;
+    const fee = taxed.find((c) => 'cents' in c);
     const body: NewRecord = transfer
       ? {
           ...base,
           type: 'transfer',
           toAccountId: toId!,
-          ...(withFee ? { fee: { amount: String(feeCents), categoryId: feeCategory.id } } : {}),
+          ...(fee ? { fee: { amount: fee.cents, categoryId: fee.categoryId } } : {}),
         }
       : {
           ...base,
@@ -329,6 +323,13 @@ export default function Add() {
   const repeated = usual(book.recent);
   const size = (amount.length > 6 ? 50 : 72) - compact * 13;
 
+  const feeButton = !forOne && cents > 0n && (
+    <Button kind="plain" onPress={() => setSheet('charges')}>
+      {taxed.length
+        ? `${t(type === 'expense' ? 'charge.title' : 'add.feeAmount')}: ${money(chargesOn(cents, taxed), book.workspace.currency)}`
+        : t(type === 'expense' ? 'charge.add' : 'add.fee')}
+    </Button>
+  );
   return (
     <View style={{ flex: 1 }}>
       <ScrollView
@@ -447,16 +448,6 @@ export default function Add() {
               {t('payers.every')}
             </Check>
           )}
-          {!keypad && transfer && !repeat && fee !== null && (
-            <Field
-              label={t('add.feeAmount')}
-              autoFocus={note === null}
-              value={fee}
-              onChangeText={setFee}
-              inputMode="decimal"
-              placeholder="0.40"
-            />
-          )}
           {amount || categoryId || transfer || repeat ? (
             <ScrollView
               horizontal
@@ -476,17 +467,7 @@ export default function Add() {
                   {note || t(repeat ? 'name' : ask.label)}
                 </Button>
               )}
-              {transfer && !repeat && (keypad || fee === null) && (
-                <Button
-                  kind="plain"
-                  onPress={() => {
-                    setFee(fee ?? '');
-                    setShowKeys(false);
-                  }}
-                >
-                  {fee ? `${t('add.feeAmount')}: $${fee}` : t('add.fee')}
-                </Button>
-              )}
+              {transfer && feeButton}
               {transfer && (
                 <Button
                   kind="plain"
@@ -510,13 +491,7 @@ export default function Add() {
                   {expenseText ? t('back.for', expenseText) : t('back.which')}
                 </Button>
               )}
-              {!transfer && !forOne && cents > 0n && (
-                <Button kind="plain" onPress={() => setSheet('charges')}>
-                  {taxed.length
-                    ? `${t(type === 'income' ? 'add.feeAmount' : 'charge.title')}: ${money(chargesOn(cents, taxed), book.workspace.currency)}`
-                    : t(type === 'income' ? 'add.fee' : 'charge.add')}
-                </Button>
-              )}
+              {!transfer && feeButton}
               {repeat && (
                 <Text look="small">
                   {chosenDate > book.today
@@ -629,7 +604,7 @@ export default function Add() {
           onClose={() => setSheet(null)}
         />
       )}
-      {sheet === 'charges' && !transfer && (
+      {sheet === 'charges' && (
         <ChargesSheet
           type={type}
           amount={cents}

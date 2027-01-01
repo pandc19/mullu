@@ -105,7 +105,9 @@ export function assertCharges(
   charges: Charge[] = [],
   categoryId?: string,
 ) {
-  if (charges.length && type === 'transfer') throw new AppError('invalid');
+  // A transfer has one fee at most, and a series keeps it here.
+  if (type === 'transfer' && (charges.length > 1 || charges.some((c) => 'rate' in c)))
+    throw new AppError('invalid');
   if (charges.length && type === 'income' && categoryId) isCategory(find(categoryId), 'income');
   for (const { categoryId } of charges) isCategory(find(categoryId), 'expense');
 }

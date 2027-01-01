@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useBook, useSearch } from '../lib/book';
@@ -10,6 +10,7 @@ import { Empty, Records } from '../ui/records';
 export default function AllRecords() {
   const { t } = useText();
   const router = useRouter();
+  const { search } = useLocalSearchParams<{ search?: string }>();
   const [typed, setTyped] = useState('');
   const [text, setText] = useState('');
   useEffect(() => {
@@ -27,6 +28,7 @@ export default function AllRecords() {
       <View style={{ marginBottom: 16 }}>
         <Field
           label={t('search.label')}
+          autoFocus={search === '1'}
           value={typed}
           onChangeText={setTyped}
           inputMode="search"

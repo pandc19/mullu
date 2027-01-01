@@ -168,7 +168,7 @@ export function PaymentSheet({
       <CategorySheet type={payment.type} value={categoryId} onPick={setCategory} onClose={back} />
     );
   }
-  if (step === 'charges' && payment.type !== 'transfer') {
+  if (step === 'charges') {
     return (
       <ChargesSheet
         type={payment.type}
@@ -323,14 +323,12 @@ export function PaymentSheet({
             onPress={() => setStep('category')}
           />
         )}
-        {payment.type !== 'transfer' && (
-          <ChargesRow
-            type={payment.type}
-            amount={typed ?? 0n}
-            charges={charges}
-            onPress={() => setStep('charges')}
-          />
-        )}
+        <ChargesRow
+          type={payment.type}
+          amount={typed ?? 0n}
+          charges={charges}
+          onPress={() => setStep('charges')}
+        />
         {payment.type === 'expense' && payment.recordId && !changed && (
           <PaidBackRow
             total={payment.total}

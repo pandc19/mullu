@@ -19,7 +19,7 @@ export const guideEn = {
 3. Tap <save>.
 The account and today’s date are already chosen. Tap them to change them.`,
   'guide.change.q': 'How do I change or delete a record?',
-  'guide.change.a': `Tap it on Home, or tap <home.all> next to <home.recent> to find an older one. There you can also search by name, category, account, amount or month.
+  'guide.change.a': `Tap it on Home, or tap the magnifying glass there to find an older one by its name, category, account, amount or month.
 Change what you need, or delete it. Deleted records go to the <home.trash>, in <records.title>, where you can restore them.`,
   'guide.card.q': 'How do I pay my credit card?',
   'guide.card.a': `Record each purchase on the day you buy, with the card as the account. That is when it counts as spending.
@@ -75,7 +75,8 @@ It is the money in your everyday accounts, less what you owe on your cards and t
 Add your salary and your bills as recurring payments for it to be right. Food and other things you buy are not taken off until you record them.`,
   'guide.tax.q': 'How do I add a tax or a fee?',
   'guide.tax.a': `After typing the amount of an expense, tap <charge.add>. Choose the tax, or type the cost.
-It is added to what left your account, and counted in its own category. A recurring payment remembers it.`,
+It is added to what left your account, and counted in its own category, which you can change, for example to an insurance. A recurring payment remembers it.
+An income or a transfer has <add.fee> instead.`,
   'guide.incomeFee.q': 'My bank takes a fee from my salary. How do I record it?',
   'guide.incomeFee.a': `1. Open <nav.add>, choose <income> and type the whole amount, before the fee.
 2. Tap <add.fee> and type what the bank took.
