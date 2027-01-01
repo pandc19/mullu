@@ -23,7 +23,7 @@ import type { Row, Sheets } from './workbook.ts';
 
 /*
  * Turns a Budget app export into a plan: accounts, transactions and recurring rules.
- * Nothing is saved here. The format and its traps are described in docs/import-budget-app.md.
+ * Nothing is saved here. The format and its traps are described in docs/reference/budget-app-export.md.
  */
 
 export const SOURCE = 'budget-app';
