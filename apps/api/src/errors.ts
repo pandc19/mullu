@@ -6,6 +6,7 @@ const status = {
   'not-found': 404,
   invalid: 400,
   'name-taken': 409,
+  'account-in-use': 409,
   'future-date': 400,
   'currency-mismatch': 400,
   'is-recurring': 409,

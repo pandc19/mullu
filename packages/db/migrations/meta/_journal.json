@@ -78,6 +78,13 @@
       "when": 1798774071253,
       "tag": "0010_payers",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798808633281,
+      "tag": "0011_deleted_accounts",
+      "breakpoints": true
     }
   ]
 }

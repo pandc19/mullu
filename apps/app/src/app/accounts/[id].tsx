@@ -41,7 +41,7 @@ export default function AccountScreen() {
   const [editing, setEditing] = useState(false);
   const [correcting, setCorrecting] = useState(false);
   const account = book.accounts.find((a) => a.id === id);
-  if (!account) return <Redirect href="/accounts" />;
+  if (!account || account.deleted) return <Redirect href="/accounts" />;
 
   const owes = isDebt(account.kind) && BigInt(account.balance) < 0n;
   return (

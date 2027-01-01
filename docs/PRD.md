@@ -73,6 +73,7 @@ Priority: **P0** needed to switch from the current app, **P1** the reason to pre
 | A22 | An account has an icon and colour from a set, or a picture the user adds, shown wherever the account appears. No bank logos ship with the app, because they are trademarks | P1 |
 | A23 | One account can be marked to be used first when adding a record. Without it, the last one used is chosen | P0 |
 | A24 | Each account says whether it counts in the total. Investments start out of it, and what is not counted is shown apart | P0 |
+| A30 | Delete an account: it leaves every list and total, and its records stay with its name, so past spending does not change. Undo, or restore it from the trash. One that a recurring payment or a person who pays every month uses can't be deleted | P0 |
 
 ### Recurring payments
 

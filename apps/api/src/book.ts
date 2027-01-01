@@ -184,14 +184,15 @@ export async function readBook(tx: Tx, user: Book['user']): Promise<Book> {
             icon: row.icon as AccountIcon | null,
             color: row.color as AccountColor | null,
             image: images.get(row.id) ?? null,
-            hidden: row.archivedAt !== null,
+            hidden: row.archivedAt !== null || row.deletedAt !== null,
+            deleted: row.deletedAt !== null,
             isDefault: row.isDefault,
             inTotal: row.inTotal ?? countsByKind(row.kind as AccountKind),
           },
         ]
       : [],
   );
-  const apart = accounts.filter((a) => !a.inTotal && BigInt(a.balance) !== 0n);
+  const apart = accounts.filter((a) => !a.deleted && !a.inTotal && BigInt(a.balance) !== 0n);
   const categories = rows.flatMap((row): Category[] =>
     row.class === 'expense' || row.class === 'income'
       ? [
@@ -220,7 +221,7 @@ export async function readBook(tx: Tx, user: Book['user']): Promise<Book> {
     workspace: { id: ws.id, name: ws.name, currency: ws.baseCurrency, timeZone: ws.timeZone },
     user,
     today: date,
-    total: sum(accounts.filter((a) => a.inTotal)),
+    total: sum(accounts.filter((a) => !a.deleted && a.inTotal)),
     notInTotal: apart.length ? sum(apart) : null,
     groups: Object.fromEntries(
       (Object.keys(accountGroups) as AccountGroup[]).map((group) => [

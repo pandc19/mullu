@@ -144,6 +144,7 @@ export const accountChange = z.object({
   /** A JPEG in base64 (at most 40 KB once decoded), or null to go back to the icon. */
   image: z.base64().max(54_616).nullable().optional(),
   hidden: z.boolean().optional(),
+  deleted: z.boolean().optional(),
   isDefault: z.boolean().optional(),
   inTotal: z.boolean().optional(),
 });

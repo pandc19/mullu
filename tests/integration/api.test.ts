@@ -75,6 +75,53 @@ describe('organizing', () => {
     expect(counted).toMatchObject({ total: '13000', notInTotal: null });
   });
 
+  it('deletes an account without touching its records, and restores it', async () => {
+    const { bank, card, lunch } = await withAccounts();
+    await me.book('POST', '/records', lunch());
+    const path = `/accounts/${bank}`;
+    const gone = await me.book('PATCH', path, { deleted: true });
+    expect(gone.accounts.find((a) => a.id === bank)).toMatchObject({ hidden: true, deleted: true });
+    expect(gone).toMatchObject({ total: '-2000', notInTotal: null });
+    expect(gone.groups.everyday).toBe('0');
+    expect(gone.month.spending).toBe('650');
+    expect(gone.recent).toMatchObject([{ accountId: bank }]);
+
+    // Its name is free, so it can't come back while another has it.
+    const other = { id: newId(), name: 'Bank', kind: 'bank', balance: '0' };
+    await me.book('POST', '/accounts', other);
+    expect(await me.code('PATCH', path, { deleted: false })).toBe('name-taken');
+    await me.book('PATCH', `/accounts/${other.id}`, { deleted: true });
+    const back = await me.book('PATCH', path, { deleted: false });
+    expect(back.total).toBe('7350');
+    expect(back.accounts.find((a) => a.id === bank)).toMatchObject({ hidden: false });
+
+    const rival = await api.person(`Rival${++people}`);
+    expect(await rival.code('PATCH', `/accounts/${card}`, { deleted: true })).toBe('not-found');
+  });
+
+  it('does not delete an account that something uses every month', async () => {
+    const { book, bank, card, lunch } = await withAccounts();
+    const rule = { id: newId(), change: newId(), repeat: 'month:1', auto: false };
+    const record = lunch({ name: 'To card', type: 'transfer', toAccountId: card });
+    await me.book('POST', '/rules', { ...rule, record });
+    for (const id of [bank, card])
+      expect(await me.code('PATCH', `/accounts/${id}`, { deleted: true })).toBe('account-in-use');
+    await me.book('POST', `/rules/${rule.id}/stop`, { change: newId() });
+    const payer = {
+      id: newId(),
+      name: 'Alex',
+      amount: '600',
+      accountId: bank,
+      categoryId: starter(book, 'subscriptions').id,
+      since: book.today.slice(0, 7),
+    };
+    await me.book('POST', '/payers', payer);
+    expect(await me.code('PATCH', `/accounts/${bank}`, { deleted: true })).toBe('account-in-use');
+    await me.book('PATCH', `/payers/${payer.id}`, { removed: true });
+    const gone = await me.book('PATCH', `/accounts/${bank}`, { deleted: true });
+    expect(gone.accounts.find((a) => a.id === bank)?.deleted).toBe(true);
+  });
+
   it('has at most one default account, and hiding it takes the mark away', async () => {
     const { bank, card } = await withAccounts();
     const usual = (some: Book) => some.accounts.filter((a) => a.isDefault).map((a) => a.id);

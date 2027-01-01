@@ -114,6 +114,8 @@ export const account = pgTable(
     /** Whether the total adds it. Without an answer, all but investments do. */
     inTotal: boolean('in_total'),
     archivedAt: at('archived_at'),
+    /** Gone for the user, who can restore it. Its records stay and keep its name. */
+    deletedAt: at('deleted_at'),
     createdAt: createdAt(),
   },
   (t) => [

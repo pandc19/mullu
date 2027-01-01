@@ -256,6 +256,7 @@ export function EditAccountSheet({ account, onClose }: { account: Account; onClo
   const before = lookOf(account);
   const [look, setLook] = useState(before);
   const [choosing, setChoosing] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const send = async (body: AccountChange) => {
     const done = { message: t('category.saved') };
     if (await change('PATCH', `/accounts/${account.id}`, body, done)) onClose();
@@ -272,6 +273,38 @@ export function EditAccountSheet({ account, onClose }: { account: Account; onClo
         ? {}
         : { image: look.picture ? look.picture.split(',')[1]! : null }),
     });
+  const remove = () => {
+    const path = `/accounts/${account.id}`;
+    // The screen of the account closes by itself once it is gone.
+    void change('PATCH', path, { deleted: true } satisfies AccountChange, {
+      message: t('accounts.deleted', account.name),
+      undo: () =>
+        void change('PATCH', path, { deleted: false } satisfies AccountChange, {
+          message: t('home.restored'),
+        }),
+    });
+  };
+  if (deleting)
+    return (
+      <Sheet title={t('accounts.deleteAsk', account.name)} onClose={() => setDeleting(false)}>
+        <Text>
+          {[
+            BigInt(account.balance) !== 0n &&
+              account.inTotal &&
+              t('accounts.deleteTotal', money(account.balance, account.currency)),
+            t('accounts.deleteHint'),
+          ]
+            .filter(Boolean)
+            .join(' ')}
+        </Text>
+        <Button disabled={saving} onPress={remove}>
+          {t('accounts.delete')}
+        </Button>
+        <Button kind="second" onPress={() => setDeleting(false)}>
+          {t('cancel')}
+        </Button>
+      </Sheet>
+    );
   return (
     <Sheet title={t('accounts.edit')} onClose={onClose}>
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 12 }}>
@@ -318,9 +351,18 @@ export function EditAccountSheet({ account, onClose }: { account: Account; onClo
       ) : (
         <>
           <View style={{ gap: 6 }}>
-            <Button kind="second" onPress={() => void send({ hidden: !account.hidden })}>
-              {t(account.hidden ? 'showAgain' : 'hide')}
-            </Button>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <Button
+                kind="second"
+                style={{ flex: 1 }}
+                onPress={() => void send({ hidden: !account.hidden })}
+              >
+                {t(account.hidden ? 'showAgain' : 'hide')}
+              </Button>
+              <Button kind="second" style={{ flex: 1 }} onPress={() => setDeleting(true)}>
+                {t('delete')}
+              </Button>
+            </View>
             <Text look="small">{t('accounts.hideHint')}</Text>
           </View>
           <Button kind="second" onPress={onClose}>
