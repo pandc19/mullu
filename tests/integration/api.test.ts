@@ -1,5 +1,5 @@
 import { testApi, testPassword } from '@mullu/api/testing';
-import { newId } from '@mullu/core';
+import { addMonths, newId } from '@mullu/core';
 import { inWorkspace, schema } from '@mullu/db';
 import { freshTestDatabase } from '@mullu/db/testing';
 import type { Book, History, MonthRecords, SearchResult } from '@mullu/schemas';
@@ -489,6 +489,110 @@ describe('records', () => {
     expect(await me.code('POST', `${path}/repeat`, { ...repeat, name: 'Alex' })).toBe('invalid');
     const record = { ...part, id: newId() };
     expect(await me.code('POST', '/rules', { ...repeat, record })).toBe('invalid');
+  });
+
+  it('knows who pays every month, and a month is paid once it has a record', async () => {
+    const { book, bank, lunch } = await withAccounts();
+    const subscriptions = starter(book, 'subscriptions').id;
+    const now = book.today.slice(0, 7);
+    const [before, last, next] = [-2, -1, 1].map((n) => addMonths(`${now}-01`, n).slice(0, 7)) as [
+      string,
+      string,
+      string,
+    ];
+    const alex = {
+      id: newId(),
+      name: 'Alex',
+      amount: '600',
+      accountId: bank,
+      categoryId: subscriptions,
+      since: before,
+    };
+    const added = await me.book('POST', '/payers', alex);
+    expect(added.payers).toMatchObject([
+      { name: 'Alex', waiting: [before, last, now], next, lastPaid: null },
+    ]);
+    // Nothing is recorded until the user says so.
+    expect(added.recent).toEqual([]);
+    expect((await me.book('POST', '/payers', alex)).payers).toHaveLength(1);
+
+    // Two months on the same day, in any order, and another amount.
+    const pays = (month: string, changes: object = {}) =>
+      lunch({
+        type: 'income',
+        name: 'Alex',
+        amount: '600',
+        categoryId: subscriptions,
+        payer: { id: alex.id, month },
+        ...changes,
+      });
+    const first = pays(now);
+    await me.book('POST', '/records', first);
+    await me.book('POST', '/records', first);
+    const two = await me.book('POST', '/records', pays(before, { amount: '500' }));
+    expect(two.payers).toMatchObject([{ waiting: [last], lastPaid: book.today }]);
+    // Both count this month, when the money came in.
+    expect(two.month).toMatchObject({ spending: '-1100', income: '0' });
+    expect(await me.code('POST', '/records', pays(now))).toBe('already-recorded');
+
+    // A deleted payment is expected again, and can't come back once there is another.
+    const gone = await me.book('POST', `/records/${first.id}/delete`);
+    expect(gone.payers[0]!.waiting).toEqual([last, now]);
+    await me.book('POST', '/records', pays(now));
+    expect(await me.code('POST', `/records/${first.id}/restore`)).toBe('already-recorded');
+
+    const early = await me.book('POST', '/records', pays(next));
+    expect(early.payers[0]!.next).toBeNull();
+    const tooEarly = addMonths(`${now}-01`, 2).slice(0, 7);
+    expect(await me.code('POST', '/records', pays(tooEarly))).toBe('invalid');
+    expect(await me.code('POST', '/records', pays(last, { type: 'expense' }))).toBe('invalid');
+
+    const path = `/payers/${alex.id}`;
+    const skipped = await me.book('PATCH', path, { skip: last, amount: '700' });
+    expect(skipped.payers).toMatchObject([{ amount: '700', waiting: [], skipped: [last] }]);
+    expect(await me.code('POST', '/records', pays(last))).toBe('invalid');
+    expect((await me.book('PATCH', path, { ask: last })).payers[0]!.waiting).toEqual([last]);
+
+    const removed = await me.book('PATCH', path, { removed: true });
+    expect(removed.payers).toEqual([]);
+    expect(removed.recent).toHaveLength(3);
+    expect(await me.code('POST', '/records', pays(last))).toBe('not-found');
+    expect((await me.book('PATCH', path, { removed: false })).payers[0]!.waiting).toEqual([last]);
+
+    const income = starter(book, 'paidBack').id;
+    expect(await me.code('PATCH', path, { categoryId: income })).toBe('invalid');
+    expect(await me.code('POST', '/payers', { ...alex, id: newId(), since: tooEarly })).toBe(
+      'invalid',
+    );
+  });
+
+  it('keeps the people who pay in their own budget', async () => {
+    const { book, bank, lunch } = await withAccounts();
+    const since = book.today.slice(0, 7);
+    const categoryId = starter(book, 'subscriptions').id;
+    const alex = { id: newId(), name: 'Alex', amount: '600', accountId: bank, categoryId, since };
+    const record = newId();
+    const paid = { record, date: book.today };
+    const added = await me.book('POST', '/payers', { ...alex, paid });
+    expect(added.payers).toMatchObject([{ waiting: [], lastPaid: book.today }]);
+    expect(added.recent).toMatchObject([{ id: record, type: 'income', name: 'Alex' }]);
+
+    const other = await api.person(`Other${++people}`);
+    const theirs = await other.book('POST', '/accounts', {
+      id: newId(),
+      name: 'Bank',
+      kind: 'bank',
+      balance: '0',
+    });
+    expect(theirs.payers).toEqual([]);
+    expect(await other.code('PATCH', `/payers/${alex.id}`, { removed: true })).toBe('not-found');
+    const own = {
+      accountId: accountNamed(theirs, 'Bank').id,
+      categoryId: starter(theirs, 'subscriptions').id,
+    };
+    const part = lunch({ type: 'income', ...own, payer: { id: alex.id, month: since } });
+    expect(await other.code('POST', '/records', part)).toBe('not-found');
+    expect(await other.code('POST', '/payers', { ...alex, id: newId() })).toBe('not-found');
   });
 
   it('a transfer changes its accounts, its amount and its fee', async () => {

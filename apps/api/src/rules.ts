@@ -442,7 +442,8 @@ export async function addRule(tx: Tx, workspaceId: string, input: z.output<typeo
   const date = await today(tx);
   if (!record.name || (record.type === 'transfer' && record.fee)) throw new AppError('invalid');
   // Each payment is for one expense, so it can't repeat by itself.
-  if (record.type !== 'transfer' && record.paysBack) throw new AppError('invalid');
+  if (record.type !== 'transfer' && (record.paysBack || record.payer))
+    throw new AppError('invalid');
   if (record.date > addMonths(date, 24)) throw new AppError('invalid');
   const other = record.type === 'transfer' ? record.toAccountId : record.categoryId;
   await assertSides(tx, record.type, record.accountId, other);

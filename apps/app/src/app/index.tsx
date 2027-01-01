@@ -1,6 +1,6 @@
 import type { Charge } from '@mullu/core';
 import { newId, parseMinor, withCharges } from '@mullu/core';
-import type { Account, LedgerRecord, NewRecord, Repeat } from '@mullu/schemas';
+import type { Account, LedgerRecord, NewPayer, NewRecord, Repeat } from '@mullu/schemas';
 import { repeats } from '@mullu/schemas';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
@@ -13,7 +13,18 @@ import { money, useText } from '../lib/text';
 import { Badge, lookOf } from '../ui/badge';
 import { ChargesSheet } from '../ui/charges';
 import { DateSheet } from '../ui/date-sheet';
-import { AddName, Button, Chip, Field, NewChip, Row, Scroller, Sheet, Text } from '../ui/kit';
+import {
+  AddName,
+  Button,
+  Check,
+  Chip,
+  Field,
+  NewChip,
+  Row,
+  Scroller,
+  Sheet,
+  Text,
+} from '../ui/kit';
 import type { PaidFor } from '../ui/paid-back';
 import { PaidForSheet } from '../ui/paid-back';
 import { RepeatSheet } from '../ui/repeat';
@@ -54,6 +65,7 @@ export default function Add() {
   const [fee, setFee] = useState<string | null>(null);
   const [charges, setCharges] = useState<Charge[]>([]);
   const [pickedExpense, setExpense] = useState<PaidFor | null>(null);
+  const [monthly, setMonthly] = useState(false);
   const [showKeys, setShowKeys] = useState(true);
   const [sheet, setSheet] = useState<
     'account' | 'to' | 'date' | 'repeat' | 'charges' | 'expense' | null
@@ -81,6 +93,8 @@ export default function Add() {
   const ask = noteText(selected);
   const forOne = type === 'income' && selected?.starterKey === 'paidBack' && !repeat;
   const expense = forOne ? pickedExpense : null;
+  // Somebody's part of a whole category usually comes every month.
+  const canBeMonthly = !!expense && !expense.id && !!note?.trim();
   const expenseText =
     expense && (expense.name || nameOf(book.categories.find((x) => x.id === expense.categoryId)));
   const ready =
@@ -126,6 +140,7 @@ export default function Add() {
     setFee(null);
     setCharges([]);
     setExpense(null);
+    setMonthly(false);
     setRepeat(null);
     setAuto(true);
     setShowKeys(true);
@@ -162,6 +177,18 @@ export default function Add() {
       const rule = { id: ruleId.current, repeat, auto, record: { ...body, name } };
       const message = t('repeat.saved', name, t(`repeat.${repeat}`).toLowerCase());
       if (await send(rule.id, 'POST', '/rules', rule, message)) clear();
+      return;
+    }
+    if (canBeMonthly && monthly && expense.categoryId) {
+      const { date: day, id: paid, ...rest } = base;
+      const body: NewPayer = {
+        ...rest,
+        id: ruleId.current,
+        categoryId: expense.categoryId,
+        since: day.slice(0, 7),
+        paid: { record: paid, date: day },
+      };
+      if (await change('POST', '/payers', body, { message: t('payers.added', base.name) })) clear();
       return;
     }
     const seconds = started.current
@@ -408,6 +435,11 @@ export default function Add() {
               end={<Text look="quiet">{expenseText ?? t('back.choose')}</Text>}
               onPress={() => setSheet('expense')}
             />
+          )}
+          {!keypad && canBeMonthly && (
+            <Check on={monthly} onPress={() => setMonthly(!monthly)}>
+              {t('payers.every')}
+            </Check>
           )}
           {!keypad && transfer && !repeat && fee !== null && (
             <Field

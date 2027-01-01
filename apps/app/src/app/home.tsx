@@ -4,7 +4,7 @@ import { useBook } from '../lib/book';
 import { money, useText } from '../lib/text';
 import { BudgetSummary } from '../ui/budgets';
 import { CategoryCards } from '../ui/category-cards';
-import { Button, Page, Text } from '../ui/kit';
+import { Button, Page, Row, Text } from '../ui/kit';
 import { Upcoming } from '../ui/payment';
 import { Empty, Records } from '../ui/records';
 
@@ -20,6 +20,11 @@ export default function Home() {
   const { book } = useBook();
   const router = useRouter();
   const currency = book.workspace.currency;
+  const waiting = book.payers.filter((p) => p.waiting.length);
+  const expected = waiting.reduce(
+    (sum, p) => sum + BigInt(p.amount) * BigInt(p.waiting.length),
+    0n,
+  );
 
   return (
     <Page>
@@ -55,6 +60,15 @@ export default function Home() {
         <Upcoming payments={book.upcoming.slice(0, 3)} />
       ) : (
         <Text look="small">{t(book.rules.length ? 'rules.nothingSoon' : 'rules.none')}</Text>
+      )}
+
+      {waiting.length > 0 && (
+        <Row
+          title={t('payers.waiting')}
+          detail={waiting.map((p) => p.name).join(', ')}
+          end={<Text look="number">{money(expected, currency)}</Text>}
+          onPress={() => router.navigate('/payers')}
+        />
       )}
 
       <View role="region" aria-label={t('home.recent')}>

@@ -85,7 +85,8 @@ erDiagram
 | `account` | class, kind, name, starter key, parent, currency, icon, colour, used first, counts in the total, archived |
 | `account_image` | account, small JPEG (40 KB at most) |
 | `card_terms` | credit limit, statement day, due day |
-| `transaction` | description, local date, timestamp, status (draft, posted, void), merchant, note, source, `pays_back` (the expense it pays for; empty when it is for a whole category) |
+| `transaction` | description, local date, timestamp, status (draft, posted, void), merchant, note, source, `pays_back` (the expense it pays for; empty when it is for a whole category), `payer_id` and `payer_month` (who pays every month, and for which month) |
+| `payer` | name, usual amount, account, spending category, `since` (first month), `skipped` (months they don't pay), archived ([ADR-0013](adr/0013-people-who-pay-every-month.md)) |
 | `posting` | transaction, account, amount in minor units, currency, `charge` (comes with the expense), `rate` (its percentage, in hundredths), reconciled |
 | `merchant` | name, aliases, default category |
 | `tag`, `transaction_tag` | labels from an import. The app does not show them |

@@ -19,6 +19,7 @@ import { and, between, desc, eq, exists, inArray, isNull, lt, ne, sql } from 'dr
 import { AppError } from './errors.ts';
 import { moneyAccount, today } from './ledger.ts';
 import { expensesNamed, paidBackFor } from './paybacks.ts';
+import { readPayers } from './payers.ts';
 import { readRules } from './rules.ts';
 import { familyOf, readSpending } from './spending.ts';
 
@@ -237,6 +238,7 @@ export async function readBook(tx: Tx, user: Book['user']): Promise<Book> {
     accounts,
     categories,
     ...(await readRules(tx, rows)),
+    payers: await readPayers(tx, date),
     recent: await records(tx, 'posted', { limit: 40 }),
     // A skipped payment is restored from its series.
     trash: await records(tx, 'void', { limit: 20, single: true }),

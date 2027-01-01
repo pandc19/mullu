@@ -17,6 +17,8 @@ import {
   paymentChange,
   recordChange,
   recordPayment,
+  newPayer,
+  payerChange,
   recordsQuery,
   ruleChange,
   searchQuery,
@@ -38,6 +40,7 @@ import { firstMonth, readBook, readHistory, readMonth } from './book.ts';
 import { AppError } from './errors.ts';
 import { exportBudget } from './export.ts';
 import * as ledger from './ledger.ts';
+import * as payers from './payers.ts';
 import * as rules from './rules.ts';
 import { search } from './search.ts';
 import { readSpendingOf, setBudgets } from './spending.ts';
@@ -58,6 +61,7 @@ function known(error: unknown): ErrorCode | undefined {
     const code = rules.explain(e);
     if (code) return code;
     if ('constraint' in e && e.constraint === 'category_depth') return 'category-depth';
+    if ('constraint' in e && e.constraint === 'transaction_payer_month') return 'already-recorded';
   }
   return undefined;
 }
@@ -261,6 +265,15 @@ export function createApp({ db, auth, appUrl, webDir, log = console.error }: App
     return change(c, (tx, ws) =>
       rules.restorePaymentOf(tx, ws, paramId(c), paramSeq(c), input.change),
     );
+  });
+
+  app.post('/api/payers', async (c) => {
+    const input = await body(c, newPayer);
+    return change(c, (tx, ws) => payers.addPayer(tx, ws, input));
+  });
+  app.patch('/api/payers/:id', async (c) => {
+    const input = await body(c, payerChange);
+    return change(c, (tx) => payers.changePayer(tx, paramId(c), input));
   });
 
   app.post('/api/categories', async (c) => {

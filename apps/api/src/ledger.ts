@@ -1,5 +1,6 @@
 import type { Charge, Posting } from '@mullu/core';
 import {
+  addMonths,
   adjustment,
   chargedExpense,
   chargesIn,
@@ -30,7 +31,7 @@ import { categoryOfExpense, followCategory } from './paybacks.ts';
  * transaction, so it is saved whole or not at all.
  */
 
-const { account, accountImage, occurrence, posting, transaction, workspace } = schema;
+const { account, accountImage, occurrence, payer, posting, transaction, workspace } = schema;
 export type Row = typeof account.$inferSelect;
 
 export async function today(tx: Tx): Promise<string> {
@@ -135,6 +136,32 @@ async function assertSame(tx: Tx, id: string, postings: Posting[], date: string)
   }
 }
 
+/** A month can be paid late, early or together with another, but only once. */
+async function assertExpected(
+  tx: Tx,
+  recordId: string,
+  { id, month }: { id: string; month: string },
+) {
+  const [who] = await tx.select().from(payer).where(eq(payer.id, id)).for('update');
+  if (!who || who.archivedAt) throw new AppError('not-found');
+  const last = addMonths(`${(await today(tx)).slice(0, 7)}-01`, 1);
+  const first = `${month}-01`;
+  if (first < who.since || first > last || who.skipped.includes(month))
+    throw new AppError('invalid');
+  const [paid] = await tx
+    .select({ id: transaction.id })
+    .from(transaction)
+    .where(
+      and(
+        eq(transaction.payerId, id),
+        eq(transaction.payerMonth, first),
+        eq(transaction.status, 'posted'),
+        ne(transaction.id, recordId),
+      ),
+    );
+  if (paid) throw new AppError('already-recorded');
+}
+
 export async function addRecord(tx: Tx, workspaceId: string, input: z.output<typeof newRecord>) {
   if (input.date > (await today(tx))) throw new AppError('future-date');
   let postings: Posting[];
@@ -149,7 +176,8 @@ export async function addRecord(tx: Tx, workspaceId: string, input: z.output<typ
       postings = transfer(accountId, toAccountId, input.amount, fee);
     } else {
       const { accountId, amount, charges, paysBack } = input;
-      if (paysBack && input.type !== 'income') throw new AppError('invalid');
+      if ((paysBack || input.payer) && input.type !== 'income') throw new AppError('invalid');
+      if (input.payer) await assertExpected(tx, input.id, input.payer);
       const categoryId = paysBack ? await categoryOfExpense(tx, paysBack) : input.categoryId;
       find = await load(tx, [accountId, categoryId, ...idsOf(charges)]);
       assertCharges(find, input.type, charges);
@@ -172,6 +200,9 @@ export async function addRecord(tx: Tx, workspaceId: string, input: z.output<typ
     occurredAt: new Date(),
     description: input.name,
     paysBack: input.type === 'transfer' ? null : (input.paysBack ?? null),
+    ...(input.type !== 'transfer' && input.payer
+      ? { payerId: input.payer.id, payerMonth: `${input.payer.month}-01` }
+      : {}),
   };
   if (!(await save(tx, workspaceId, row, postings, find))) {
     await assertSame(tx, input.id, postings, input.date);

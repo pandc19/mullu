@@ -11,8 +11,10 @@ export type {
   CategoryChange,
   NewAccount,
   NewCategory,
+  NewPayer,
   NewRecord,
   NewRule,
+  PayerChange,
   PaymentChange,
   RecordChange,
   RuleChange,
@@ -188,6 +190,24 @@ export type PaymentScope = (typeof scopes)[number];
 /** For each scope, how many past records would change, or why it is not possible. */
 export type ChangePreview = Record<PaymentScope, { past: number } | { error: ErrorCode }>;
 
+/** Somebody who pays the user their part every month. Months are YYYY-MM. */
+export interface Payer {
+  id: string;
+  name: string;
+  /** What is expected each month. */
+  amount: string;
+  accountId: string;
+  categoryId: string;
+  /** Months up to this one without a payment, the oldest first. */
+  waiting: string[];
+  /** Next month, unless it is already paid. */
+  next: string | null;
+  /** Months they don't pay. */
+  skipped: string[];
+  /** The day of their last payment. */
+  lastPaid: string | null;
+}
+
 /** Everything the main screens need, in one request. */
 export interface Book {
   workspace: { id: string; name: string; currency: string; timeZone: string };
@@ -217,6 +237,7 @@ export interface Book {
   upcoming: Payment[];
   /** Cents to pay in `upcoming`: spending only. */
   upcomingTotal: string;
+  payers: Payer[];
   recent: LedgerRecord[];
   trash: LedgerRecord[];
 }

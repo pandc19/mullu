@@ -15,7 +15,7 @@ The owner pays for things others share, such as subscriptions and dinners, and g
 5. **It follows its expense** to another category, Undo included. Its own category can't be changed.
 6. **It can be for a whole category instead**, such as somebody's part of several subscriptions. It lowers that category and points to no expense.
 7. **Saying what it is for is optional.** Without it, the money stays in the income category "Paid by others", and can be linked later. That is also how imported records are linked.
-8. **It can't repeat by itself yet.** One for an expense is for a different one each time. One for a category could, but a series takes its kind from its category, and would become an expense.
+8. **It never repeats by itself.** People who pay every month are a list of their own, and the user confirms each payment ([ADR-0013](0013-people-who-pay-every-month.md)).
 
 ## Alternatives
 
@@ -27,4 +27,4 @@ The owner pays for things others share, such as subscriptions and dinners, and g
 
 - A category can go below zero in a month when more came back than was spent.
 - Deleting the expense leaves the money that came in, because it did come in.
-- Mullu does not say yet who has not paid.
+- Mullu says who has not paid only for people who pay every month (ADR-0013).

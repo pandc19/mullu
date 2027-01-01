@@ -839,6 +839,62 @@ test('others pay their part of an expense, from it or from Add', async ({ page, 
   await expect(cards(page).getByRole('button')).toHaveText(['Food$13.00']);
 });
 
+test('people who pay every month wait until the user confirms', async ({ page, email }) => {
+  await signIn(page, email);
+  await addAccount(page, 'Bank', 'Bank', '100');
+  await go(page, 'Settings');
+  await button(page, /^Who pays me every month/).click();
+  await button(page, 'New person').click();
+  await page.getByLabel('Who pays you?').fill('Alex');
+  await page.getByLabel('How much every month?').fill('6');
+  await exact(page, 'Save').click();
+  const waiting = page.getByRole('region', { name: 'Haven’t paid you yet' });
+  await expect(waiting.getByRole('button', { name: /^Alex/ }).first()).toContainText('$6.00');
+  await go(page, 'Home');
+  await expect(button(page, /^Haven’t paid you yet/)).toContainText('Alex');
+  await button(page, /^Haven’t paid you yet/).click();
+
+  // One tap, and Undo.
+  await waiting.getByRole('button', { name: /^Alex paid/ }).click();
+  await expect(waiting).toBeHidden();
+  await button(page, 'Undo').click();
+  await expect(waiting).toBeVisible();
+
+  // Another amount, or a month without paying.
+  await waiting.getByRole('button', { name: /^Alex.*6\.00/ }).click();
+  await button(page, /^They don’t pay/).click();
+  await expect(waiting).toBeHidden();
+  await button(page, 'Undo').click();
+  await waiting.getByRole('button', { name: /^Alex.*6\.00/ }).click();
+  await page.getByLabel('How much did they pay you?').fill('5');
+  await button(page, 'They paid $5.00').click();
+  await expect(waiting).toBeHidden();
+  await go(page, 'Accounts');
+  await expect(button(page, /^Bank/)).toContainText('$105.00');
+
+  // From Add, where the first payment is recorded too.
+  await go(page, 'Add');
+  await choice(page, 'Income').click();
+  await type(page, '4');
+  await choice(page, 'Paid by others').click();
+  await page.getByLabel('Who paid you?').fill('Sam');
+  await button(page, /^What is it for/).click();
+  await choice(page, 'A category').click();
+  await choice(page, 'Subscriptions').click();
+  await button(page, 'Done').click();
+  await page.getByRole('checkbox', { name: 'They pay me every month' }).click();
+  await button(page, 'Save $4.00').click();
+  await expect(button(page, 'Amount: $0')).toBeVisible();
+  await go(page, 'Settings');
+  await button(page, /^Who pays me every month/).click();
+  const everyone = page.getByRole('region', { name: 'Everyone' });
+  await expect(everyone.getByRole('button')).toHaveCount(2);
+  await expect(waiting).toBeHidden();
+  await everyone.getByRole('button', { name: /^Sam/ }).click();
+  await button(page, 'They no longer pay me').click();
+  await expect(everyone.getByRole('button')).toHaveCount(1);
+});
+
 test('budgets say what is left, and which category went over', async ({ page, email }) => {
   await signIn(page, email);
   await addAccount(page, 'Bank', 'Bank', '1000');
