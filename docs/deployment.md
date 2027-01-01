@@ -17,25 +17,6 @@ flowchart LR
   DB -->|"daily backup"| S["Spaces"]
 ```
 
-## Git flow
-
-| Branch | Purpose |
-|---|---|
-| `type/short-description` | One change, off `main`. Deleted after merging |
-| `main` | Finished work. Only through pull requests that pass CI. Merging deploys nothing |
-| `staging` | What the server runs. Always a commit of `main`. Nobody commits to it |
-
-```sh
-pnpm deploy:staging --check   # what would go out
-pnpm deploy:staging           # shows it, asks, and deploys
-```
-
-The command refuses a commit whose checks on `main` have not passed, and says when the database changes. It moves the branch forward instead of merging, so `staging` never differs from the `main` that was tested.
-
-- **Urgent fix:** the same path, with a small pull request.
-- **Going back:** revert on `main` with a pull request, then deploy. Migrations are not undone.
-- **Production, later:** a `production` branch moved the same way, from what `staging` already runs.
-
 ## Settings
 
 | Setting | Value |
@@ -65,7 +46,7 @@ All are runtime only, with Coolify's **Build Variable** option off.
 - **Memory in use:** about 45 MB idle, with the heap capped at 192 MB.
 - **Migrations:** the server applies pending ones before it starts. A failed migration exits, so the previous version keeps serving.
 - **`/api/health`:** returns 200 only when the database answers.
-- **CI:** every test, and a check that the image builds, starts and answers ([CI](ci.md)).
+- **CI:** every test, and a check that the image builds, starts and answers ([CI](guides/ci.md)).
 - **Compatible migrations:** they run while the old version is still serving, so add first and remove in a later deploy.
 
 ## Rules specific to financial data
@@ -78,7 +59,7 @@ All are runtime only, with Coolify's **Build Variable** option off.
 
 ## First deployment
 
-1. Done: the GitHub repository exists and `main` is protected ([CI](ci.md)).
+1. Done: the GitHub repository exists and `main` is protected ([CI](guides/ci.md)).
 2. Give Coolify's GitHub App access to it.
 3. Create the role and database, and revoke public access.
 4. Add the database to the `shared-postgres` backup schedule, run a backup, and confirm the file in Spaces.
@@ -89,15 +70,8 @@ All are runtime only, with Coolify's **Build Variable** option off.
 
 Check free memory and disk on the droplet before step 5 (`free -h`, `df -h /`).
 
-## Moving to another environment
-
-Until there is a production environment, staging holds the owner's real data. Never reset it.
-
-- **With a database dump:** use a backup from Spaces and the restore section of `new-app-database.md`. It keeps everything, sign-in included.
-- **With the app's own file:** download it in Settings, open an SSH tunnel to the new database, and run `pnpm backup:restore <file> --commit` with `DATABASE_URL` pointing at it. Then create the owner with `--workspace <id>`. The budget must not exist there yet.
-
 ## Known limits
 
 - Up to a day of entries can be lost, because backups are daily.
 - Moving the droplet back to its intended region replaces it and wipes its databases. Back up and verify first, as described in `shared-infra`.
-- Coolify's rollback is disabled on this server. Go back as described in [Git flow](#git-flow).
+- Coolify's rollback is disabled on this server. Go back as described in [Git flow](guides/git-flow.md).

@@ -17,7 +17,7 @@ Phases are ordered by dependency. Each one ends with something usable and a clea
 - [x] 2026 history imported locally; yearly spending equals an independent calculation from the spreadsheet; a second import adds nothing
 - [x] Every balance compared with the old app by the owner: all match
 - [x] Prototype and brand approved by the owner
-- [x] Unit, integration and end-to-end tests ([testing](testing.md))
+- [x] Unit, integration and end-to-end tests ([testing](guides/testing.md))
 - [x] Prototype of setup: recurring payments, categories, subcategories, English and Spanish
 - [ ] Setup tried on a phone by the owner
 - [x] Repository on GitHub with CI running
@@ -41,7 +41,7 @@ Phases are ordered by dependency. Each one ends with something usable and a clea
 - [x] Accounts in sections, settings as a menu, and every record month by month
 - [x] Each account opens with its records, and has an icon or the user's own picture (adding a picture needs the web app until the iOS build has its own picker)
 - [x] Recurring payments in the app, transfers included, with a list of common services
-- [x] A past year brought into a budget in use, to compare with it ([import](import-budget-app.md))
+- [x] A past year brought into a budget in use, to compare with it ([import](guides/import-past-year.md))
 - [ ] Editing a record
 - [x] Monthly budgets, and charts by category and by month
 - [ ] Search and export

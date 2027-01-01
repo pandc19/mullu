@@ -1,6 +1,6 @@
 name: CI
 
-# docs/ci.md. Everything runs on pull requests, where main's ruleset requires it, and again on
+# docs/guides/ci.md. Everything runs on pull requests, where main's ruleset requires it, and again on
 # main. A change that only touches docs skips the checks.
 # The ruleset names these jobs: renaming one here means updating it there.
 on:
