@@ -1,12 +1,14 @@
 import { useRouter } from 'expo-router';
 import { View } from 'react-native';
-import { useBook } from '../lib/book';
+import { ApiError } from '../lib/api';
+import { useBook, useBookQuery } from '../lib/book';
 import { money, useText } from '../lib/text';
 import { BudgetSummary } from '../ui/budgets';
 import { CategoryCards } from '../ui/category-cards';
 import { Button, Page, Row, Text } from '../ui/kit';
 import { Upcoming } from '../ui/payment';
 import { Empty, Records } from '../ui/records';
+import { UnsentRecords } from '../ui/unsent';
 
 const line = {
   flexDirection: 'row',
@@ -16,8 +18,10 @@ const line = {
 
 /** How am I doing this month, and what is coming? It fits on one screen; the rest is behind "See all". */
 export default function Home() {
-  const { t } = useText();
+  const { t, day } = useText();
   const { book } = useBook();
+  const { data: seen, error } = useBookQuery();
+  const offline = error instanceof ApiError && error.code === 'offline';
   const router = useRouter();
   const currency = book.workspace.currency;
   const waiting = book.payers.filter((p) => p.waiting.length);
@@ -28,6 +32,12 @@ export default function Home() {
 
   return (
     <Page>
+      {offline && seen && (
+        <Text look="small" style={{ marginBottom: 12 }}>
+          {t('unsent.offline', day(seen.today, book.today))}
+        </Text>
+      )}
+      <UnsentRecords />
       <View style={line}>
         <Text look="quiet">{t('home.spent')}</Text>
         <Button kind="plain" onPress={() => router.navigate('/spending')}>

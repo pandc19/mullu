@@ -1,4 +1,12 @@
-import type { Book, History, MonthRecords, SearchResult, Spending } from '@mullu/schemas';
+import { localDate } from '@mullu/core';
+import type {
+  Book,
+  History,
+  MonthRecords,
+  NewRecord,
+  SearchResult,
+  Spending,
+} from '@mullu/schemas';
 import {
   keepPreviousData,
   useInfiniteQuery,
@@ -16,6 +24,9 @@ import {
   useState,
 } from 'react';
 import { ApiError, call } from './api';
+import { isOffline, keepBook, updateOutbox, useOutbox, useSending } from './offline';
+import type { Unsent } from './outbox';
+import { add, discard as discardFrom, ownerOf, retry, withUnsent } from './outbox';
 import { useText } from './text';
 
 export interface Toast {
@@ -30,7 +41,14 @@ interface BookValue {
   saving: boolean;
   toast: Toast | null;
   dismiss: () => void;
+  /** Records that wait for a connection. They are not in `book` yet. */
+  unsent: Unsent[];
+  discard: (id: string) => void;
+  sendAgain: (id: string) => void;
 }
+
+/** A new record can wait on this device, so a weak signal is given less time. */
+const PATIENCE = 6000;
 const Context = createContext<BookValue | null>(null);
 
 /** The records of one month. A change marks every month as out of date. */
@@ -79,16 +97,47 @@ export const useSpending = (month: string, category?: string) => {
 export const useBookQuery = () =>
   useQuery({
     queryKey: ['book'],
-    queryFn: () => call('GET', '/book'),
-    retry: (count, error) => error instanceof ApiError && error.code === 'offline' && count < 2,
+    queryFn: async () => {
+      try {
+        return await call('GET', '/book');
+      } catch (error) {
+        // What others can see on this device ends with the session.
+        if (error instanceof ApiError && error.code === 'signed-out') keepBook(null);
+        throw error;
+      }
+    },
+    retry: (count, error) =>
+      error instanceof ApiError && error.code === 'offline' && !isOffline() && count < 2,
   });
 
-export function BookProvider({ book, children }: { book: Book; children: ReactNode }) {
+export function BookProvider({ book: saved, children }: { book: Book; children: ReactNode }) {
   const client = useQueryClient();
   const { t } = useText();
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState<Toast | null>(null);
   const busy = useRef(false);
+  const owner = ownerOf(saved);
+  const unsent = useOutbox(owner);
+
+  // A kept book can be from another day.
+  const now = localDate(new Date(), saved.workspace.timeZone);
+  const book = useMemo(
+    () => withUnsent(now > saved.today ? { ...saved, today: now } : saved, unsent),
+    [saved, now, unsent],
+  );
+  useEffect(() => keepBook(saved), [saved]);
+
+  const refresh = useCallback(() => {
+    for (const key of ['book', 'records', 'rule', 'spending'])
+      void client.invalidateQueries({ queryKey: [key] });
+  }, [client]);
+  useSending(saved, refresh);
+  const discard = useCallback((id: string) => {
+    updateOutbox((list) => discardFrom(list, id));
+  }, []);
+  const sendAgain = useCallback((id: string) => {
+    updateOutbox((list) => retry(list, id));
+  }, []);
 
   useEffect(() => {
     if (!toast) return;
@@ -101,10 +150,14 @@ export function BookProvider({ book, children }: { book: Book; children: ReactNo
       if (busy.current) return false; // A double tap must not save twice.
       busy.current = true;
       setSaving(true);
+      const canWait = method === 'POST' && path === '/records';
       try {
         // An older read still on its way must not replace the answer to this change.
         await client.cancelQueries({ queryKey: ['book'] });
-        client.setQueryData(['book'], await call(method, path, body));
+        client.setQueryData(
+          ['book'],
+          await call(method, path, body, canWait ? PATIENCE : undefined),
+        );
         void client.invalidateQueries({ queryKey: ['records'] });
         void client.invalidateQueries({ queryKey: ['rule'] });
         void client.invalidateQueries({ queryKey: ['spending'] });
@@ -112,6 +165,15 @@ export function BookProvider({ book, children }: { book: Book; children: ReactNo
         return true;
       } catch (error) {
         const code = error instanceof ApiError ? error.code : 'unexpected';
+        const record = body as NewRecord;
+        if (canWait && code === 'offline' && updateOutbox((list) => add(list, owner, record))) {
+          const undo = () => {
+            setToast({ message: t('unsent.deleted') });
+            discard(record.id);
+          };
+          setToast({ message: t('unsent.kept'), undo });
+          return true;
+        }
         setToast({ message: t(`error.${code}`), error: true });
         if (code === 'signed-out') await client.invalidateQueries({ queryKey: ['book'] });
         return false;
@@ -120,14 +182,14 @@ export function BookProvider({ book, children }: { book: Book; children: ReactNo
         setSaving(false);
       }
     },
-    [client, t],
+    [client, t, owner, discard],
   );
 
   const dismiss = useCallback(() => setToast(null), []);
 
   const value = useMemo(
-    () => ({ book, change, saving, toast, dismiss }),
-    [book, change, saving, toast, dismiss],
+    () => ({ book, change, saving, toast, dismiss, unsent, discard, sendAgain }),
+    [book, change, saving, toast, dismiss, unsent, discard, sendAgain],
   );
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

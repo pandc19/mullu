@@ -151,6 +151,16 @@ export const en = {
   'budget.none': 'Choose how much to spend on each category, and see what is left.',
   'budget.nonePast': 'There were no budgets in this month.',
 
+  // Without a connection
+  'unsent.title': 'Waiting to be sent',
+  'unsent.hint': 'Your totals will include them once they are sent.',
+  'unsent.waiting': 'It is kept on this device and will be sent when there is a connection.',
+  'unsent.refused': 'Could not be saved. Tap to see why',
+  'unsent.again': 'Try again',
+  'unsent.kept': 'No connection. Kept on this device, to send later',
+  'unsent.deleted': 'Deleted. It will not be sent',
+  'unsent.offline': 'No connection. This is how things were on {0}.',
+
   // People who pay every month
   'payers.title': 'Who pays me every month',
   'payers.new': 'New person',
