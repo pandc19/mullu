@@ -21,7 +21,7 @@ import type {
   recordChange,
 } from '@mullu/schemas/requests';
 import { isDebt } from '@mullu/schemas';
-import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import { AppError } from './errors.ts';
 import { categoryOfExpense, followCategory } from './paybacks.ts';
@@ -31,7 +31,17 @@ import { categoryOfExpense, followCategory } from './paybacks.ts';
  * transaction, so it is saved whole or not at all.
  */
 
-const { account, accountImage, occurrence, payer, posting, transaction, workspace } = schema;
+const {
+  account,
+  accountImage,
+  occurrence,
+  payer,
+  posting,
+  recurringRule,
+  ruleVersion,
+  transaction,
+  workspace,
+} = schema;
 export type Row = typeof account.$inferSelect;
 
 export async function today(tx: Tx): Promise<string> {
@@ -353,6 +363,7 @@ async function assertNameFree(tx: Tx, row: Pick<Row, 'id' | 'class' | 'parentId'
     .where(
       and(
         ne(account.id, row.id),
+        isNull(account.deletedAt),
         sql`lower(${account.name}) = lower(${row.name})`,
         isMoney
           ? inArray(account.class, ['asset', 'liability'])
@@ -502,11 +513,38 @@ export async function correctBalance(
   if (!saveOk) throw new AppError('already-used');
 }
 
+/** What still happens every month would go on in an account that is not there. */
+async function assertNotInUse(tx: Tx, id: string) {
+  const [person] = await tx
+    .select({ id: payer.id })
+    .from(payer)
+    .where(and(eq(payer.accountId, id), isNull(payer.archivedAt)))
+    .limit(1);
+  // `category_id` is the account that receives, in a transfer. Only the last version goes on.
+  const [rule] = await tx
+    .select({ id: recurringRule.id })
+    .from(recurringRule)
+    .innerJoin(ruleVersion, eq(ruleVersion.ruleId, recurringRule.id))
+    .where(
+      and(
+        isNull(recurringRule.archivedAt),
+        or(eq(ruleVersion.accountId, id), eq(ruleVersion.categoryId, id)),
+        sql`${ruleVersion.fromSeq} = (select max(v.from_seq) from rule_version v where v.rule_id = ${recurringRule.id})`,
+        sql`not exists (select 1 from rule_pause p where p.rule_id = ${recurringRule.id} and p.to_seq is null)`,
+      ),
+    )
+    .limit(1);
+  if (person || rule) throw new AppError('account-in-use');
+}
+
 export async function changeAccount(tx: Tx, id: string, change: z.output<typeof accountChange>) {
   const saved = await moneyAccount(tx, id);
-  if (change.name !== undefined && change.name !== saved.name) {
-    await assertNameFree(tx, { ...saved, name: change.name });
+  const isNew = change.name !== undefined && change.name !== saved.name;
+  // Another account may have taken its name while it was deleted.
+  if (isNew || (change.deleted === false && saved.deletedAt)) {
+    await assertNameFree(tx, { ...saved, name: change.name ?? saved.name });
   }
+  if (change.deleted) await assertNotInUse(tx, id);
   // Money held can't turn into money owed: every record would change its meaning.
   if (change.kind && isDebt(change.kind) !== (saved.class === 'liability')) {
     throw new AppError('invalid');
@@ -518,12 +556,13 @@ export async function changeAccount(tx: Tx, id: string, change: z.output<typeof 
     .update(account)
     .set({
       name: change.name ?? saved.name,
-      isDefault: change.hidden ? false : (change.isDefault ?? saved.isDefault),
+      isDefault: change.hidden || change.deleted ? false : (change.isDefault ?? saved.isDefault),
       inTotal: change.inTotal ?? saved.inTotal,
       kind: change.kind ?? saved.kind,
       icon: change.icon ?? saved.icon,
       color: change.color ?? saved.color,
       ...(change.hidden === undefined ? {} : { archivedAt: change.hidden ? new Date() : null }),
+      ...(change.deleted === undefined ? {} : { deletedAt: change.deleted ? new Date() : null }),
     })
     .where(eq(account.id, id));
 

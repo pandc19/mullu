@@ -298,7 +298,7 @@ test('the account to use first is already chosen, and one can stay out of the to
   await addAccount(page, 'Visa', 'Credit card', '30');
   await addAccount(page, 'Fund', 'Investment', '500');
   await expect(page.getByText('$70.00', { exact: true })).toBeVisible();
-  await expect(page.getByText('Not counted here: $500.00')).toBeVisible();
+  await expect(page.getByText('Investments, not included: $500.00')).toBeVisible();
   await button(page, /^Visa/).click();
   await exact(page, 'Edit').click();
   await page.getByRole('checkbox', { name: 'Use first when adding a record' }).click();
@@ -565,6 +565,34 @@ test('the app opens without a connection, and a refused record waits for the use
   await button(page, 'Sign out').click();
   await expect(page.getByLabel('Email')).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem('book'))).toBeNull();
+});
+
+test('deletes an account, keeps its records and brings it back', async ({ page, email }) => {
+  await signIn(page, email);
+  await addAccount(page, 'Bank', 'Bank', '100');
+  await addAccount(page, 'Old bank', 'Bank', '50');
+  await go(page, 'Add');
+  await type(page, '8');
+  await button(page, /^Paid with/).click();
+  await choice(page, 'Old bank').click();
+  await choice(page, 'Food').click();
+  await button(page, 'Save $8.00').click();
+  await go(page, 'Accounts');
+  await expect(page.getByText('$142.00').first()).toBeVisible();
+  await button(page, /^Old bank/).click();
+  await button(page, 'Edit').click();
+  await exact(page, 'Delete').click();
+  await expect(page.getByRole('dialog')).toContainText('$42.00 will no longer count');
+  await button(page, 'Delete account').click();
+  await expect(button(page, /^Old bank/)).toHaveCount(0);
+  await expect(button(page, /^Hidden accounts/)).toHaveCount(0);
+  await go(page, 'Home');
+  await expect(recent(page).getByRole('button', { name: /^Food/ })).toContainText('Old bank');
+  await recent(page).getByRole('button', { name: 'See all' }).click();
+  await button(page, 'Trash').click();
+  await button(page, 'Restore').click();
+  await go(page, 'Accounts');
+  await expect(button(page, /^Old bank/)).toContainText('$42.00');
 });
 
 test('a day from the calendar', async ({ page, email }) => {
@@ -865,7 +893,7 @@ test('others pay their part of an expense, from it or from Add', async ({ page, 
   await button(page, 'Nothing in particular').click();
   await button(page, 'Save changes').click();
   await expect(cards(page).getByRole('button')).toHaveText(['Food$20.00']);
-  await expect(page.getByText('Money in: $5.00')).toBeVisible();
+  await expect(page.getByText('Received this month: $5.00')).toBeVisible();
   await button(page, 'Undo').click();
   await expect(cards(page).getByRole('button')).toHaveText(['Food$15.00']);
 
@@ -1006,7 +1034,7 @@ test('the year shows each month, and one can be opened', async ({ page, email })
   await choice(page, 'Year').click();
   await expect(page.getByText('Saved, 75%')).toBeVisible();
   await expect(page.getByRole('radio', { checked: true }).last()).toHaveAccessibleName(
-    /: Spent \$50\.00, Money in \$200\.00$/,
+    /: Spent \$50\.00, Received \$200\.00$/,
   );
   await button(page, /^See /).click();
   await expect(choice(page, 'Categories')).toBeChecked();

@@ -82,7 +82,7 @@ erDiagram
 |---|---|
 | `workspace` | name, base currency, time zone, locale |
 | `member` | workspace, user, role |
-| `account` | class, kind, name, starter key, parent, currency, icon, colour, used first, counts in the total, archived |
+| `account` | class, kind, name, starter key, parent, currency, icon, colour, used first, counts in the total, archived (hidden), deleted (in no list or total; its records stay) |
 | `account_image` | account, small JPEG (40 KB at most) |
 | `card_terms` | credit limit, statement day, due day |
 | `transaction` | description, local date, timestamp, status (draft, posted, void), merchant, note, source, `pays_back` (the expense it pays for; empty when it is for a whole category), `payer_id` and `payer_month` (who pays every month, and for which month) |

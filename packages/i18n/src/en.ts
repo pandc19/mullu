@@ -90,7 +90,7 @@ export const en = {
 
   // Home
   'home.spent': 'Spent this month',
-  'home.income': 'Money in: {0}',
+  'home.income': 'Received this month: {0}',
   'home.recent': 'Recent',
   'home.all': 'See all',
   'records.title': 'Records',
@@ -128,7 +128,7 @@ export const en = {
   'spending.previousYear': 'Previous year',
   'spending.nextYear': 'Next year',
   'spending.spent': 'Spent',
-  'spending.in': 'Money in',
+  'spending.in': 'Received',
   'spending.saved': 'Saved',
   'spending.savedPart': 'Saved, {0}%',
   'spending.none': 'Nothing spent this month.',
@@ -282,7 +282,14 @@ export const en = {
   'accounts.edit': 'Edit account',
   'accounts.useFirst': 'Use first when adding a record',
   'accounts.inTotal': 'Count it in the total',
-  'accounts.notInTotal': 'Not counted here: {0}',
+  'accounts.notInTotal': '{0}, not included: {1}',
+  'accounts.delete': 'Delete account',
+  'accounts.deleteAsk': 'Delete {0}?',
+  'accounts.deleteTotal': 'Its {0} will no longer count in your total.',
+  'accounts.deleteHint':
+    'Its records stay, so your spending does not change. You can restore it from the trash.',
+  'accounts.deleted': '{0} deleted',
+  'trash.account': 'Account',
   'accounts.hideHint': 'Hiding it keeps its records and its balance.',
   'accounts.oweLabel': 'You owe',
   'accounts.showHidden': 'Hidden accounts ({0})',
@@ -383,6 +390,8 @@ export const en = {
   'error.no-workspace': 'This user has no budget yet',
   'error.not-found': 'That no longer exists. Refresh and try again',
   'error.invalid': 'Check what you typed and try again',
+  'error.account-in-use':
+    'A recurring payment or somebody who pays you uses this account. Change that first',
   'error.name-taken': 'That name is already used',
   'error.future-date': 'Choose today or an earlier date',
   'error.currency-mismatch': 'Those accounts use different currencies',

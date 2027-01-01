@@ -5,12 +5,35 @@ import { Empty, useDetail, useRestore } from '../ui/records';
 
 export default function Trash() {
   const { t, recordName } = useText();
-  const { book } = useBook();
+  const { book, change } = useBook();
+  const accounts = book.accounts.filter((a) => a.deleted);
   const detail = useDetail();
   const restore = useRestore();
   return (
     <Page>
       <Heading title={t('home.trash')} back="/records" />
+      {accounts.map((a) => (
+        <Row
+          key={a.id}
+          title={a.name}
+          detail={`${t('trash.account')}, ${money(a.balance, a.currency)}`}
+          end={
+            <Button
+              kind="plain"
+              onPress={() =>
+                void change(
+                  'PATCH',
+                  `/accounts/${a.id}`,
+                  { deleted: false },
+                  { message: t('home.restored') },
+                )
+              }
+            >
+              {t('restore')}
+            </Button>
+          }
+        />
+      ))}
       {book.trash.map((r) => (
         <Row
           key={r.id}
@@ -23,7 +46,7 @@ export default function Trash() {
           }
         />
       ))}
-      {!book.trash.length && <Empty>{t('trash.empty')}</Empty>}
+      {!book.trash.length && !accounts.length && <Empty>{t('trash.empty')}</Empty>}
     </Page>
   );
 }

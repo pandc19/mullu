@@ -16,7 +16,9 @@ export default function Accounts() {
   const params = useLocalSearchParams<{ new?: string }>();
   const creating = params.new === '1';
   const [showHidden, setShowHidden] = useState(false);
-  const hidden = book.accounts.filter((a) => a.hidden);
+  const hidden = book.accounts.filter((a) => a.hidden && !a.deleted);
+  const apart = book.accounts.filter((a) => !a.deleted && !a.inTotal && BigInt(a.balance) !== 0n);
+  const apartIn = [...new Set(apart.map((a) => t(`group.${groupOf(a.kind)}`)))].join(', ');
   const currency = book.workspace.currency;
 
   const tile = (a: Account) => {
@@ -45,14 +47,16 @@ export default function Accounts() {
 
   return (
     <Page>
-      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 12 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 12, marginTop: 12 }}>
         <View style={{ flex: 1 }}>
           <Text look="quiet">{t('accounts.total')}</Text>
           <Text look="title" role="none" style={{ fontSize: 40 }}>
             {money(book.total, currency)}
           </Text>
           {book.notInTotal !== null && (
-            <Text look="small">{t('accounts.notInTotal', money(book.notInTotal, currency))}</Text>
+            <Text look="small">
+              {t('accounts.notInTotal', apartIn, money(book.notInTotal, currency))}
+            </Text>
           )}
         </View>
         <Button

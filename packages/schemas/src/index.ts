@@ -85,7 +85,10 @@ export interface Account {
   color: AccountColor | null;
   /** The ID of its picture, which goes before the icon. */
   image: string | null;
+  /** Always true in a deleted one. */
   hidden: boolean;
+  /** Only its name matters, for its records. It is in no list and no total. */
+  deleted: boolean;
   /** Already chosen when a record is added. At most one. */
   isDefault: boolean;
   /** Whether `total` adds it. */
@@ -323,6 +326,7 @@ export const errorCodes = [
   'not-found',
   'invalid',
   'name-taken',
+  'account-in-use',
   'future-date',
   'currency-mismatch',
   'is-recurring',
