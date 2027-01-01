@@ -3,6 +3,8 @@
  * because JSON has no integer type that is safe for money.
  */
 
+import type { Charge } from '@mullu/core';
+
 export type {
   AccountChange,
   BalanceChange,
@@ -107,6 +109,10 @@ export interface LedgerRecord {
   name: string;
   /** Cents. Only adjustments and money returned can be negative. */
   amount: string;
+  /** The amount and its charges. */
+  total: string;
+  /** What came with an expense, such as a tax. */
+  charges: Charge[];
   /** Null in imported records that never had an account. */
   accountId: string | null;
   toAccountId: string | null;
@@ -132,6 +138,9 @@ export interface Payment {
   seq: number;
   date: string;
   amount: string;
+  /** The amount and its charges. */
+  total: string;
+  charges: Charge[];
   accountId: string;
   /** Only in transfers, which have no category. */
   toAccountId: string | null;

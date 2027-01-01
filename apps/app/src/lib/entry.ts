@@ -15,7 +15,7 @@ export function usual(recent: LedgerRecord[], limit = 4): LedgerRecord[] {
   for (const record of recent) {
     if (record.type !== 'expense' || record.ruleId || !record.categoryId) continue;
     if (BigInt(record.amount) <= 0n) continue;
-    const key = [record.name.toLowerCase(), record.categoryId, record.amount].join('|');
+    const key = [record.name.toLowerCase(), record.categoryId, record.total].join('|');
     const group = groups.get(key);
     if (group) group.times++;
     else groups.set(key, { record, times: 1 });
@@ -29,6 +29,12 @@ export function usual(recent: LedgerRecord[], limit = 4): LedgerRecord[] {
 /** Where the fee of a transfer goes, unless the user has no such category any more. */
 export const feeCategoryOf = (categories: Category[]) =>
   categories.find((c) => c.starterKey === 'fees') ?? mainCategories(categories, 'expense')[0];
+
+/** Where the tax and the cost that come with an expense go. */
+export const chargeCategories = (categories: Category[]) => ({
+  tax: (categories.find((c) => c.starterKey === 'digitalTax') ?? feeCategoryOf(categories))?.id,
+  cost: feeCategoryOf(categories)?.id,
+});
 
 /** Main categories, the most used first. Their subcategories count. */
 export function mainCategories(categories: Category[], type: Category['type']): Category[] {

@@ -2,10 +2,11 @@ import type { Posting, Rule, Scope, TimelineEntry } from '@mullu/core';
 import {
   addDays,
   addMonths,
+  chargedExpense,
+  chargesIn,
   createRule,
   dueDate,
   edit,
-  expense,
   income,
   LedgerError,
   markPosted,
@@ -13,10 +14,12 @@ import {
   RecurrenceError,
   restore,
   resume,
+  sameCharges,
   skip,
   stop,
   timeline,
   transfer,
+  withCharges,
 } from '@mullu/core';
 import type { Tx } from '@mullu/db';
 import { schema } from '@mullu/db';
@@ -42,7 +45,7 @@ import { and, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 import type { z } from 'zod';
 import { AppError } from './errors.ts';
 import type { Row } from './ledger.ts';
-import { addRecord, assertSides, load, save, today } from './ledger.ts';
+import { addRecord, assertCharges, assertSides, idsOf, load, save, today } from './ledger.ts';
 
 /*
  * Recurring payments. `@mullu/core` decides what a change does to the series; this file keeps the
@@ -101,6 +104,7 @@ function toRule(id: string, rows: Rows, reconciled: Set<string>): Rule {
         ...(o.overrideAmount === null ? {} : { amount: o.overrideAmount }),
         ...(o.overrideAccountId === null ? {} : { accountId: o.overrideAccountId }),
         ...(o.overrideCategoryId === null ? {} : { categoryId: o.overrideCategoryId }),
+        ...(o.overrideCharges ? { charges: o.overrideCharges } : {}),
         ...(o.overrideDate === null ? {} : { date: o.overrideDate }),
       };
       return {
@@ -125,7 +129,7 @@ function omit<T extends object, K extends keyof T>(row: T, ...keys: K[]): Omit<T
 const toRows = (rule: Rule, autoFrom: string | null): Rows => ({
   name: rule.name,
   autoFrom,
-  versions: rule.versions,
+  versions: rule.versions.map((v) => ({ ...v, charges: v.charges ?? [] })),
   pauses: rule.pauses,
   occurrences: rule.occurrences.map((o) => ({
     seq: o.seq,
@@ -137,6 +141,7 @@ const toRows = (rule: Rule, autoFrom: string | null): Rows => ({
     overrideDate: o.overrides?.date ?? null,
     overrideAccountId: o.overrides?.accountId ?? null,
     overrideCategoryId: o.overrides?.categoryId ?? null,
+    overrideCharges: o.overrides?.charges ?? null,
   })),
 });
 
@@ -203,8 +208,8 @@ async function writeRows(tx: Tx, workspaceId: string, ruleId: string, rows: Rows
     await tx.insert(occurrence).values(occurrences.map((o) => ({ ...o, ...key })));
 }
 
-const plain = (postings: { accountId: string; amount: bigint }[]) =>
-  postings.map(({ accountId, amount }) => ({ accountId, amount }));
+const plain = (postings: Required<Posting>[]): Posting[] =>
+  postings.map(({ accountId, amount, charge, rate }) => ({ accountId, amount, charge, rate }));
 
 async function replacePostings(tx: Tx, workspaceId: string, id: string, postings: Posting[]) {
   const find = await load(
@@ -250,7 +255,7 @@ class Ledger {
 
   /** Records a payment. The record copies the name, so it never depends on the series. */
   async record(rule: Rule, entry: TimelineEntry, id: string) {
-    const find = await load(this.tx, [entry.accountId, entry.categoryId]);
+    const find = await load(this.tx, [entry.accountId, entry.categoryId, ...idsOf(entry.charges)]);
     const { type, postings } = lines(entry, find(entry.categoryId));
     const row = { id, type, localDate: entry.date, description: rule.name };
     if (
@@ -262,7 +267,7 @@ class Ledger {
 
   async rewrite(id: string, entry: TimelineEntry) {
     await this.remember(id);
-    const find = await load(this.tx, [entry.accountId, entry.categoryId]);
+    const find = await load(this.tx, [entry.accountId, entry.categoryId, ...idsOf(entry.charges)]);
     await replacePostings(
       this.tx,
       this.workspaceId,
@@ -280,14 +285,14 @@ class Ledger {
 const typeOf = (other: Pick<Row, 'class'>): Payment['type'] =>
   other.class === 'expense' || other.class === 'income' ? other.class : 'transfer';
 
-function lines({ accountId, categoryId, amount }: TimelineEntry, other: Row) {
+function lines({ accountId, categoryId, amount, charges }: TimelineEntry, other: Row) {
   const type = typeOf(other);
   const postings =
     type === 'transfer'
       ? transfer(accountId, categoryId, amount)
       : type === 'income'
         ? income(accountId, categoryId, amount)
-        : expense(accountId, [{ accountId: categoryId, amount }]);
+        : chargedExpense(accountId, categoryId, amount, charges);
   return { type, postings };
 }
 
@@ -435,6 +440,8 @@ export async function addRule(tx: Tx, workspaceId: string, input: z.output<typeo
   if (record.date > addMonths(date, 24)) throw new AppError('invalid');
   const other = record.type === 'transfer' ? record.toAccountId : record.categoryId;
   await assertSides(tx, record.type, record.accountId, other);
+  const charges = record.type === 'transfer' ? undefined : record.charges;
+  assertCharges(await load(tx, idsOf(charges)), record.type, charges);
   let rule = createRule({
     id: input.id,
     name: record.name,
@@ -443,6 +450,7 @@ export async function addRule(tx: Tx, workspaceId: string, input: z.output<typeo
     amount: record.amount,
     accountId: record.accountId,
     categoryId: other,
+    ...(charges ? { charges } : {}),
   });
   const created: string[] = [];
   if (record.date <= date) {
@@ -471,11 +479,19 @@ export async function repeatRecord(
     .from(occurrence)
     .where(eq(occurrence.transactionId, recordId));
   if (linked) throw new AppError('is-recurring');
-  const own = await tx
-    .select({ accountId: posting.accountId, amount: posting.amount, class: account.class })
+  const all = await tx
+    .select({
+      accountId: posting.accountId,
+      amount: posting.amount,
+      charge: posting.charge,
+      rate: posting.rate,
+      class: account.class,
+    })
     .from(posting)
     .innerJoin(account, eq(account.id, posting.accountId))
     .where(eq(posting.transactionId, recordId));
+  const charges = chargesIn(all);
+  const own = all.filter((l) => !l.charge);
   const holds = (line: (typeof own)[number]) =>
     line.class === 'asset' || line.class === 'liability';
   const other =
@@ -491,9 +507,10 @@ export async function repeatRecord(
     name: row.description || input.name,
     firstDate: row.localDate,
     ...unitOf(input.repeat),
-    amount: money.amount < 0n ? -money.amount : money.amount,
+    amount: other.amount < 0n ? -other.amount : other.amount,
     accountId: money.accountId,
     categoryId: other.accountId,
+    charges,
   });
   const posted = markPosted(rule, 0, recordId);
   await insertRule(tx, workspaceId, posted, input, await today(tx), []);
@@ -579,6 +596,8 @@ async function toChange(tx: Tx, rule: Rule, seq: number, fields: Fields) {
   const other = (type === 'transfer' ? fields.toAccountId : fields.categoryId) ?? now.categoryId;
   if (accountId !== now.accountId || other !== now.categoryId)
     await assertSides(tx, type, accountId, other);
+  const { charges } = fields;
+  if (charges) assertCharges(await load(tx, idsOf(charges)), type, charges);
   return {
     ...(fields.amount === undefined || fields.amount === now.amount
       ? {}
@@ -586,6 +605,7 @@ async function toChange(tx: Tx, rule: Rule, seq: number, fields: Fields) {
     ...(fields.date === undefined || fields.date === now.date ? {} : { dueDate: fields.date }),
     ...(accountId === now.accountId ? {} : { accountId }),
     ...(other === now.categoryId ? {} : { categoryId: other }),
+    ...(!charges || sameCharges(charges, now.charges) ? {} : { charges }),
   };
 }
 type PaymentEdit = Awaited<ReturnType<typeof toChange>>;
@@ -742,6 +762,8 @@ const toPayment =
       seq: e.seq,
       date: e.date,
       amount: String(e.amount),
+      total: String(withCharges(e.amount, e.charges ?? [])),
+      charges: e.charges ?? [],
       accountId: e.accountId,
       toAccountId: type === 'transfer' ? e.categoryId : null,
       categoryId: type === 'transfer' ? null : e.categoryId,
@@ -777,7 +799,7 @@ export async function readRules(tx: Tx, accounts: Row[]) {
     upcomingTotal: String(
       upcoming
         .filter((p) => p.type === 'expense')
-        .reduce((total, p) => total + BigInt(p.amount), 0n),
+        .reduce((total, p) => total + BigInt(p.total), 0n),
     ),
   };
 }

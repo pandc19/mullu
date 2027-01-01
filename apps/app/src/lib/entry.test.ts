@@ -19,12 +19,15 @@ const record = (changes: Partial<LedgerRecord>): LedgerRecord => ({
   date: '2026-01-01',
   name: 'Coffee',
   amount: '250',
+  total: '250',
+  charges: [],
   accountId: 'bank',
   toAccountId: null,
   fee: null,
   categoryId: 'food',
   ruleId: null,
   ...changes,
+  ...(changes.amount ? { total: changes.amount } : {}),
 });
 
 it('offers the most repeated expenses, never recurring ones or refunds', () => {

@@ -1,5 +1,13 @@
-import type { Posting } from '@mullu/core';
-import { adjustment, expense, income, LedgerError, localDate, transfer } from '@mullu/core';
+import type { Charge, Posting } from '@mullu/core';
+import {
+  adjustment,
+  chargedExpense,
+  chargesIn,
+  income,
+  LedgerError,
+  localDate,
+  transfer,
+} from '@mullu/core';
 import type { Tx } from '@mullu/db';
 import { accountBalances, schema } from '@mullu/db';
 import type {
@@ -68,6 +76,17 @@ export async function assertSides(
   if (find(accountId).currency !== find(other).currency) throw new AppError('currency-mismatch');
 }
 
+/** Each charge goes to its own spending category. */
+export function assertCharges(
+  find: (id: string) => Row,
+  type: 'expense' | 'income' | 'transfer',
+  charges: Charge[] = [],
+) {
+  if (charges.length && type !== 'expense') throw new AppError('invalid');
+  for (const { categoryId } of charges) isCategory(find(categoryId), 'expense');
+}
+export const idsOf = (charges: Charge[] = []) => charges.map((c) => c.categoryId);
+
 /** Saves a transaction. False when this exact ID was saved before. */
 export async function save(
   tx: Tx,
@@ -88,8 +107,7 @@ export async function save(
     postings.map((p) => ({
       workspaceId,
       transactionId: row.id,
-      accountId: p.accountId,
-      amount: p.amount,
+      ...p,
       currency: find(p.accountId).currency,
     })),
   );
@@ -124,13 +142,14 @@ export async function addRecord(tx: Tx, workspaceId: string, input: z.output<typ
       if (fee) isCategory(find(fee.categoryId), 'expense');
       postings = transfer(accountId, toAccountId, input.amount, fee);
     } else {
-      const { accountId, categoryId, amount } = input;
-      find = await load(tx, [accountId, categoryId]);
+      const { accountId, categoryId, amount, charges } = input;
+      find = await load(tx, [accountId, categoryId, ...idsOf(charges)]);
+      assertCharges(find, input.type, charges);
       holdsMoney(find(accountId));
       isCategory(find(categoryId), input.type);
       postings =
         input.type === 'expense'
-          ? expense(accountId, [{ accountId: categoryId, amount }])
+          ? chargedExpense(accountId, categoryId, amount, charges)
           : income(accountId, categoryId, amount);
     }
   } catch (error) {
@@ -180,18 +199,25 @@ export async function changeRecord(
     change.accountId !== undefined ||
     change.toAccountId !== undefined ||
     change.categoryId !== undefined ||
+    change.charges !== undefined ||
     change.fee !== undefined;
   if (moves) {
     const own = await tx
-      .select({ accountId: posting.accountId, amount: posting.amount, class: account.class })
+      .select({
+        accountId: posting.accountId,
+        amount: posting.amount,
+        charge: posting.charge,
+        rate: posting.rate,
+        class: account.class,
+      })
       .from(posting)
       .innerJoin(account, eq(account.id, posting.accountId))
       .where(eq(posting.transactionId, id));
-    const category = own.find((l) => l.class === 'expense' || l.class === 'income');
+    const category = own.find((l) => !l.charge && (l.class === 'expense' || l.class === 'income'));
     let postings: Posting[];
     let find: (id: string) => Row;
     if (saved.type === 'transfer') {
-      if (change.categoryId) throw new AppError('invalid');
+      if (change.categoryId || change.charges) throw new AppError('invalid');
       const to = own.find((l) => l !== category && l.amount > 0n);
       const from = own.find((l) => l !== category && l.amount < 0n);
       if (!to || !from || own.length !== (category ? 3 : 2)) throw new AppError('invalid');
@@ -206,23 +232,30 @@ export async function changeRecord(
       if (fee) isCategory(find(fee.categoryId), 'expense');
       postings = transfer(accountId, toAccountId, change.amount ?? to.amount, fee);
     } else {
-      const money = own.find((l) => l !== category);
-      if (change.toAccountId || change.fee || !category || !money || own.length !== 2) {
+      const before = chargesIn(own);
+      const charges = change.charges ?? before;
+      const money = own.find((l) => l !== category && !l.charge);
+      const known = own.length === 2 + before.length;
+      if (change.toAccountId || change.fee || !category || !money || !known) {
         throw new AppError('invalid');
       }
       const accountId = change.accountId ?? money.accountId;
       const categoryId = change.categoryId ?? category.accountId;
-      find = await load(tx, [accountId, categoryId]);
+      find = await load(tx, [accountId, categoryId, ...idsOf(charges)]);
+      assertCharges(find, saved.type, charges);
       // An imported record may have no account, and keeps being one until it gets one.
       if (change.accountId) holdsMoney(find(accountId));
       isCategory(find(categoryId), saved.type);
       const typed = saved.type === 'expense' ? change.amount : change.amount && -change.amount;
       // Without a new amount it keeps its sign: money returned is a negative expense.
       const amount = typed ?? category.amount;
-      postings = [
-        { accountId: categoryId, amount },
-        { accountId, amount: -amount },
-      ];
+      if (charges.length && amount < 0n) throw new AppError('invalid');
+      postings = charges.length
+        ? chargedExpense(accountId, categoryId, amount, charges)
+        : [
+            { accountId: categoryId, amount },
+            { accountId, amount: -amount },
+          ];
     }
     if (new Set(postings.map((p) => find(p.accountId).currency)).size > 1) {
       throw new AppError('currency-mismatch');

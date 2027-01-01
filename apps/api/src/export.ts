@@ -39,6 +39,9 @@ export async function exportBudget(tx: Tx, user: Book['user'], language: Languag
       accounts.get(r.accountId ?? '') ?? null,
       accounts.get(r.toAccountId ?? '') ?? null,
       decimal(r.amount),
+      r.total === r.amount
+        ? r.fee && decimal(r.fee)
+        : decimal(String(BigInt(r.total) - BigInt(r.amount))),
       notes.get(r.id) ?? null,
       deleted ? t('export.yes') : null,
     ];
@@ -55,6 +58,7 @@ export async function exportBudget(tx: Tx, user: Book['user'], language: Languag
         t('export.account'),
         t('export.toAccount'),
         t('export.amount'),
+        t('charge.title'),
         t('export.note'),
         t('export.deleted'),
       ],
@@ -62,8 +66,8 @@ export async function exportBudget(tx: Tx, user: Book['user'], language: Languag
         ...(await allRecords(tx, 'posted')).map((r) => line(r, false)),
         ...(await allRecords(tx, 'void')).map((r) => line(r, true)),
       ],
-      widths: [11, 12, 20, 20, 30, 20, 20, 12, 30, 10],
-      money: [7],
+      widths: [11, 12, 20, 20, 30, 20, 20, 12, 18, 30, 10],
+      money: [7, 8],
     },
     {
       name: t('nav.accounts'),

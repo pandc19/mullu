@@ -1,4 +1,5 @@
-import { newId, parseMinor } from '@mullu/core';
+import type { Charge } from '@mullu/core';
+import { newId, parseMinor, withCharges } from '@mullu/core';
 import type { Account, LedgerRecord, NewRecord, Repeat } from '@mullu/schemas';
 import { repeats } from '@mullu/schemas';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -10,6 +11,7 @@ import { feeCategoryOf, mainCategories, noteText, press, usual } from '../lib/en
 import { following, useRuleChange } from '../lib/rules';
 import { money, useText } from '../lib/text';
 import { Badge, lookOf } from '../ui/badge';
+import { ChargesSheet } from '../ui/charges';
 import { DateSheet } from '../ui/date-sheet';
 import { AddName, Button, Chip, Field, NewChip, Scroller, Sheet, Text } from '../ui/kit';
 import { RepeatSheet } from '../ui/repeat';
@@ -48,8 +50,9 @@ export default function Add() {
   const [date, setDate] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(given.name ?? null);
   const [fee, setFee] = useState<string | null>(null);
+  const [charges, setCharges] = useState<Charge[]>([]);
   const [showKeys, setShowKeys] = useState(true);
-  const [sheet, setSheet] = useState<'account' | 'to' | 'date' | 'repeat' | null>(null);
+  const [sheet, setSheet] = useState<'account' | 'to' | 'date' | 'repeat' | 'charges' | null>(null);
   const [adding, setAdding] = useState<{ parentId: string | null; name: string } | null>(null);
   const started = useRef<number | null>(null);
   // Kept until the record is saved, so trying again after a lost answer can't save it twice.
@@ -63,6 +66,8 @@ export default function Add() {
     book.accounts.find((a) => a.id === which)?.name ?? '—';
   const transfer = type === 'transfer';
   const cents = parseMinor(amount) ?? 0n;
+  const taxed = type === 'expense' ? charges : [];
+  const total = withCharges(cents, taxed);
   const feeCents = fee ? parseMinor(fee) : 0n;
   const selected = book.categories.find((x) => x.id === categoryId);
   const mainId = selected?.parentId ?? selected?.id ?? null;
@@ -110,6 +115,7 @@ export default function Add() {
     setDate(null);
     setNote(null);
     setFee(null);
+    setCharges([]);
     setRepeat(null);
     setAuto(true);
     setShowKeys(true);
@@ -134,7 +140,12 @@ export default function Add() {
           toAccountId: toId!,
           ...(withFee ? { fee: { amount: String(feeCents), categoryId: feeCategory.id } } : {}),
         }
-      : { ...base, type, categoryId: categoryId! };
+      : {
+          ...base,
+          type,
+          categoryId: categoryId!,
+          ...(taxed.length ? { charges: taxed } : {}),
+        };
     if (repeat) {
       const name = base.name || (transfer ? t('transfer') : nameOf(selected));
       const rule = { id: ruleId.current, repeat, auto, record: { ...body, name } };
@@ -146,8 +157,8 @@ export default function Add() {
       ? ((performance.now() - started.current) / 1000).toFixed(1)
       : null;
     const message = seconds
-      ? t('add.savedIn', money(cents, book.workspace.currency), seconds)
-      : t('add.saved', money(cents, book.workspace.currency));
+      ? t('add.savedIn', money(total, book.workspace.currency), seconds)
+      : t('add.saved', money(total, book.workspace.currency));
     if (await change('POST', '/records', body, { message, undo: undo(record) })) clear();
   };
 
@@ -161,9 +172,10 @@ export default function Add() {
       name: r.name,
       accountId: accounts.find((a) => a.id === r.accountId)?.id ?? accountId!,
       categoryId: r.categoryId!,
+      charges: r.charges,
     };
     void change('POST', '/records', body, {
-      message: t('add.saved', money(r.amount, book.workspace.currency)),
+      message: t('add.saved', money(r.total, book.workspace.currency)),
       undo: undo(record),
     });
   };
@@ -435,6 +447,13 @@ export default function Add() {
               >
                 {t(repeat ? `repeat.${repeat}` : 'repeat.ask')}
               </Button>
+              {type === 'expense' && cents > 0n && (
+                <Button kind="plain" onPress={() => setSheet('charges')}>
+                  {taxed.length
+                    ? `${t('charge.title')}: ${money(total - cents, book.workspace.currency)}`
+                    : t('charge.add')}
+                </Button>
+              )}
               {repeat && (
                 <Text look="small">
                   {chosenDate > book.today
@@ -455,7 +474,7 @@ export default function Add() {
                       style={{ minHeight: 44, borderRadius: 12 }}
                       onPress={() => again(r)}
                     >
-                      {`${r.name || nameOf(book.categories.find((x) => x.id === r.categoryId))} ${money(r.amount, book.workspace.currency)}`}
+                      {`${r.name || nameOf(book.categories.find((x) => x.id === r.categoryId))} ${money(r.total, book.workspace.currency)}`}
                     </Button>
                   ))}
                 </Scroller>
@@ -515,10 +534,10 @@ export default function Add() {
             ? repeat
               ? t(
                   'repeat.save',
-                  money(cents, book.workspace.currency),
+                  money(total, book.workspace.currency),
                   t(`repeat.${repeat}`).toLowerCase(),
                 )
-              : t('add.save', money(cents, book.workspace.currency))
+              : t('add.save', money(total, book.workspace.currency))
             : cents === 0n
               ? t('add.typeAmount')
               : t(transfer ? 'add.chooseAccounts' : 'add.chooseCategory')}
@@ -532,6 +551,17 @@ export default function Add() {
           anyDay={repeat !== null}
           onPick={(picked) => {
             setDate(picked);
+            setSheet(null);
+          }}
+          onClose={() => setSheet(null)}
+        />
+      )}
+      {sheet === 'charges' && (
+        <ChargesSheet
+          amount={cents}
+          value={charges}
+          onDone={(picked) => {
+            setCharges(picked);
             setSheet(null);
           }}
           onClose={() => setSheet(null)}

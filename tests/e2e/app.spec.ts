@@ -729,6 +729,44 @@ test('Home has a card for each category, and money paid back asks who', async ({
   await expect(button(page, /^Alex, pizza/)).toBeVisible();
 });
 
+test('a subscription with its tax and what the bank takes', async ({ page, email }) => {
+  await signIn(page, email);
+  await addAccount(page, 'Bank', 'Bank', '100');
+  await go(page, 'Recurring');
+  await button(page, 'New recurring payment').click();
+  await button(page, 'Netflix').click();
+  await type(page, '10');
+  await button(page, 'Add tax or fee').click();
+  await page.getByRole('checkbox', { name: 'Tax on digital services, 15%: $1.50' }).click();
+  await page.getByLabel('Operating cost or other fee').fill('0.35');
+  await expect(page.getByText('Total: $11.85')).toBeVisible();
+  await exact(page, 'Done').click();
+  await button(page, 'Save $11.85, every month').click();
+  await expect(button(page, 'Amount: $0')).toBeVisible();
+  await go(page, 'Accounts');
+  await expect(button(page, /^Bank/)).toContainText('$88.15');
+  await go(page, 'Recurring');
+  await expect(button(page, /^Netflix/)).toContainText('$11.85');
+
+  // This month the bank took something else.
+  await button(page, /^Netflix/).click();
+  await button(page, today).click();
+  await button(page, /^Tax or fee/).click();
+  await page.getByLabel('Operating cost or other fee').fill('');
+  await exact(page, 'Done').click();
+  await button(page, 'Save changes').click();
+  await expect(choice(page, /^Only this one/)).toBeChecked();
+  await button(page, 'Save changes').click();
+  await expect(button(page, today)).toContainText('$11.50');
+  await expect(button(page, /Upcoming/).first()).toContainText('$11.85');
+  await go(page, 'Home');
+  await expect(recent(page).getByRole('button', { name: /^Netflix/ })).toContainText('with $1.50');
+  await expect(cards(page).getByRole('button')).toHaveText([
+    'Subscriptions$10.00',
+    'Bank and taxes$1.50',
+  ]);
+});
+
 test('budgets say what is left, and which category went over', async ({ page, email }) => {
   await signIn(page, email);
   await addAccount(page, 'Bank', 'Bank', '1000');

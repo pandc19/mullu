@@ -12,9 +12,26 @@ const cents = z
 const positiveCents = cents.refine((amount) => amount > 0n);
 const day = z.iso.date();
 
+/** What comes with an expense: a part of it, in hundredths of a percent, or a typed amount. */
+const charges = z
+  .array(
+    z.union([
+      z.strictObject({ categoryId: id, rate: z.int().min(1).max(10_000) }),
+      z.strictObject({ categoryId: id, cents: z.string().regex(/^[1-9]\d{0,11}$/) }),
+    ]),
+  )
+  .max(4);
+
 const record = { id, amount: positiveCents, date: day, name: z.string().trim().max(80) };
 export const newRecord = z.discriminatedUnion('type', [
-  z.object({ type: z.enum(['expense', 'income']), ...record, accountId: id, categoryId: id }),
+  z.object({
+    type: z.enum(['expense', 'income']),
+    ...record,
+    accountId: id,
+    categoryId: id,
+    /** Only in expenses. */
+    charges: charges.optional(),
+  }),
   z.object({
     type: z.literal('transfer'),
     ...record,
@@ -35,6 +52,8 @@ export const recordChange = z.object({
   fee: z.object({ amount: positiveCents, categoryId: id }).nullable().optional(),
   /** Not in transfers. */
   categoryId: id.optional(),
+  /** Only in expenses. All of them: what is not here is taken out. */
+  charges: charges.optional(),
 });
 
 /*
@@ -66,6 +85,7 @@ const paymentFields = {
   accountId: id.optional(),
   toAccountId: id.optional(),
   categoryId: id.optional(),
+  charges: charges.optional(),
 };
 export const paymentChange = z.object(paymentFields);
 export const editPayment = z.object({ change, scope: z.enum(scopes), ...paymentFields });

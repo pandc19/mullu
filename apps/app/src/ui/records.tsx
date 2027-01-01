@@ -12,7 +12,7 @@ import { brand, useColors } from './theme';
 
 /** The second line of a record: its category, its accounts and, unless it is above, its day. */
 export function useDetail() {
-  const { category, day } = useText();
+  const { t, category, day } = useText();
   const { book } = useBook();
   const account = (id: string | null) => book.accounts.find((a) => a.id === id)?.name;
   return (r: LedgerRecord, withDay = true) =>
@@ -25,6 +25,8 @@ export function useDetail() {
         : // In the list of one account, its name is already the title.
           r.change === undefined && account(r.accountId),
       withDay ? day(r.date, book.today) : '',
+      r.total !== r.amount &&
+        t('charge.includes', money(BigInt(r.total) - BigInt(r.amount), book.workspace.currency)),
     ]
       .filter(Boolean)
       .join(', ');
@@ -52,7 +54,7 @@ export function Records({ records, byDay }: { records: LedgerRecord[]; byDay?: b
   const entered = (r: LedgerRecord) =>
     r.change === undefined ? r.type === 'income' : BigInt(r.change) > 0n;
   const shown = (r: LedgerRecord) => {
-    const cents = BigInt(r.change ?? r.amount);
+    const cents = BigInt(r.change ?? r.total);
     return r.change !== undefined && cents < 0n ? -cents : cents;
   };
 

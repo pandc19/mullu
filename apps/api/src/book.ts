@@ -1,3 +1,4 @@
+import { chargesIn, sum as sumOf } from '@mullu/core';
 import type { Tx } from '@mullu/db';
 import { accountBalances, investmentGains, monthlyTotals, schema } from '@mullu/db';
 import type {
@@ -75,6 +76,8 @@ export async function records(
       transactionId: posting.transactionId,
       accountId: posting.accountId,
       amount: posting.amount,
+      charge: posting.charge,
+      rate: posting.rate,
       class: account.class,
     })
     .from(posting)
@@ -90,7 +93,10 @@ export async function records(
   return rows.map((row) => {
     const own = lines.filter((line) => line.transactionId === row.id);
     const money = own.filter((line) => line.class === 'asset' || line.class === 'liability');
-    const category = own.find((line) => line.class === 'expense' || line.class === 'income');
+    const category = own.find(
+      (line) => !line.charge && (line.class === 'expense' || line.class === 'income'),
+    );
+    const charged = sumOf(own.filter((line) => line.charge).map((line) => line.amount));
     // An imported record may have no account: the other side of its category is its amount.
     const total = (money.length ? money : own.filter((line) => line.class === 'equity')).reduce(
       (sum, line) => sum + line.amount,
@@ -102,7 +108,9 @@ export async function records(
     return {
       ...row,
       type,
-      amount: String(to ? to.amount : type === 'expense' ? -total : total),
+      amount: String(to ? to.amount : type === 'expense' ? -total - charged : total),
+      total: String(to ? to.amount : type === 'expense' ? -total : total),
+      charges: chargesIn(own),
       accountId: from?.accountId ?? null,
       toAccountId: to?.accountId ?? null,
       categoryId: category?.accountId ?? null,

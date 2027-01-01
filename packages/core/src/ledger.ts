@@ -8,6 +8,10 @@ import { sum } from './money.ts';
 export interface Posting {
   accountId: string;
   amount: Minor;
+  /** Comes with the expense, such as a tax (charges.ts). */
+  charge?: boolean;
+  /** When the charge is a part of the expense: hundredths of a percent. */
+  rate?: number | null;
 }
 
 export interface Split {

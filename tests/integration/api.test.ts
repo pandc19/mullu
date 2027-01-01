@@ -1,5 +1,6 @@
 import { testApi, testPassword } from '@mullu/api/testing';
 import { newId } from '@mullu/core';
+import { inWorkspace, schema } from '@mullu/db';
 import { freshTestDatabase } from '@mullu/db/testing';
 import type { Book, History, MonthRecords, SearchResult } from '@mullu/schemas';
 import { sql } from 'drizzle-orm';
@@ -159,20 +160,28 @@ describe('every month', () => {
       [other, 'History other'],
     ])
       await me.book('POST', '/accounts', { id, name, kind: 'bank', balance: '0' });
-    const add = (date: string, amount: string, accountId = bank) =>
-      me.book('POST', '/records', {
-        id: newId(),
-        type: 'expense',
-        amount,
-        date,
-        name: '',
-        accountId,
-        categoryId: starter(book, 'food').id,
+    const food = starter(book, 'food').id;
+    const workspaceId = book.workspace.id;
+    const add = (date: string, amount: bigint, times: number, accountId = bank) =>
+      inWorkspace(connection.db, workspaceId, async (tx) => {
+        const rows = Array.from({ length: times }, () => ({ id: newId(), workspaceId }));
+        await tx
+          .insert(schema.transaction)
+          .values(
+            rows.map((r) => ({ ...r, type: 'expense' as const, localDate: date, description: '' })),
+          );
+        const line = { workspaceId, currency: 'USD' };
+        await tx.insert(schema.posting).values(
+          rows.flatMap(({ id: transactionId }) => [
+            { ...line, transactionId, accountId: food, amount },
+            { ...line, transactionId, accountId, amount: -amount },
+          ]),
+        );
       });
-    for (let i = 0; i < 35; i++) await add('2020-05-10', '100');
-    for (let i = 0; i < 30; i++) await add('2020-03-10', '10');
-    await add('2020-01-31', '7');
-    await add('2020-04-01', '9', other);
+    await add('2020-05-10', 100n, 35);
+    await add('2020-03-10', 10n, 30);
+    await add('2020-01-31', 7n, 1);
+    await add('2020-04-01', 9n, 1, other);
 
     const first = await history(me, `account=${bank}`);
     expect(first.months.map((m) => [m.month, m.records.length, m.spending])).toEqual([
@@ -329,6 +338,49 @@ describe('records', () => {
     expect(await me.code('PATCH', path, { toAccountId: card })).toBe('invalid');
     await me.book('POST', `${path}/delete`);
     expect(await me.code('PATCH', path, { amount: '1' })).toBe('not-found');
+  });
+
+  it('an expense takes its charges along, and the tax follows the amount', async () => {
+    const { book, lunch, card } = await withAccounts();
+    const [tax, fees] = [starter(book, 'digitalTax').id, starter(book, 'fees').id];
+    const charges = [
+      { categoryId: tax, rate: 1500 },
+      { categoryId: fees, cents: '45' },
+    ];
+    const netflix = lunch({ amount: '999', accountId: card, charges });
+    const path = `/records/${netflix.id}`;
+    const saved = await me.book('POST', '/records', netflix);
+    expect(balances(saved)['Card']).toBe('-3194');
+    expect(saved.month.spending).toBe('1194');
+    expect(saved.recent).toMatchObject([
+      { amount: '999', total: '1194', categoryId: netflix.categoryId, charges },
+    ]);
+    // Both are in "Bank and taxes".
+    expect(saved.month.spentIn.map((c) => c.spent)).toEqual(['999', '195']);
+
+    const cheaper = await me.book('PATCH', path, { amount: '500' });
+    expect(cheaper.recent[0]).toMatchObject({ amount: '500', total: '620', charges });
+    const without = await me.book('PATCH', path, { charges: [] });
+    expect(without.recent[0]).toMatchObject({ amount: '500', total: '500', charges: [] });
+    expect(balances(await me.book('PATCH', path, { charges }))['Card']).toBe('-2620');
+    expect(balances(await me.book('POST', `${path}/delete`))['Card']).toBe('-2000');
+    expect(balances(await me.book('POST', `${path}/restore`))['Card']).toBe('-2620');
+  });
+
+  it('only an expense has charges, and only in spending categories of its owner', async () => {
+    const { book, lunch, bank } = await withAccounts();
+    const salary = starter(book, 'salary').id;
+    const tax = { categoryId: starter(book, 'digitalTax').id, rate: 1500 };
+    const other = await api.person(`Person${++people}`);
+    const theirs = starter(await other.book(), 'digitalTax').id;
+    const send = (changes: object) => me.code('POST', '/records', lunch(changes));
+    expect(await send({ type: 'income', categoryId: salary, charges: [tax] })).toBe('invalid');
+    expect(await send({ charges: [{ ...tax, categoryId: salary }] })).toBe('invalid');
+    expect(await send({ charges: [{ ...tax, categoryId: bank }] })).toBe('invalid');
+    expect(await send({ charges: [{ ...tax, categoryId: theirs }] })).toBe('not-found');
+    expect(await send({ charges: [{ ...tax, rate: 0 }] })).toBe('invalid');
+    expect(await send({ charges: [{ ...tax, cents: '5' }] })).toBe('invalid');
+    expect((await me.book()).recent).toEqual([]);
   });
 
   it('a transfer changes its accounts, its amount and its fee', async () => {

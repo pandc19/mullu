@@ -73,6 +73,15 @@ describe('the downloaded file', () => {
     await me.book('POST', '/records', trashed);
     await me.book('POST', `/records/${trashed.id}/delete`);
 
+    const tax = categories.find((c) => c.starterKey === 'digitalTax')!.id;
+    await me.book('POST', '/rules', {
+      id: newId(),
+      change: newId(),
+      repeat: 'month:1',
+      auto: true,
+      record: { ...record('Music'), amount: '1000', charges: [{ categoryId: tax, rate: 1500 }] },
+    });
+
     const response = await me.call('GET', '/export?language=es');
     expect(response.status).toBe(200);
     const file = new Uint8Array(await response.arrayBuffer());
@@ -90,6 +99,11 @@ describe('the downloaded file', () => {
       { Categoría: 'Comida', Subcategoría: 'Supermercado', Nombre: null, Eliminado: null },
       { Nombre: '=1+1', Eliminado: 'Sí' },
     ]);
+
+    expect(sheets['Registros']!.find((r) => r['Nombre'] === 'Music')).toMatchObject({
+      Monto: 10,
+      'Impuesto o comisión': 1.5,
+    });
 
     const before = await inWorkspace(db, ws, everything);
     expect(before['account_image']).toHaveLength(1);
