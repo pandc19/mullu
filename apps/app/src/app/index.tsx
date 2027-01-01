@@ -1,7 +1,7 @@
 import type { Charge } from '@mullu/core';
 import { chargesOn, newId, parseMinor, totalOf } from '@mullu/core';
 import type { Account, LedgerRecord, NewPayer, NewRecord, Repeat } from '@mullu/schemas';
-import { repeats } from '@mullu/schemas';
+import { groupOf, repeats } from '@mullu/schemas';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, View } from 'react-native';
@@ -46,10 +46,19 @@ export default function Add() {
   const accounts = book.accounts.filter((a) => !a.hidden);
   const lastUsed = book.recent.find((r) => accounts.some((a) => a.id === r.accountId))?.accountId;
 
-  const [type, setType] = useState<Type>('expense');
-  const [amount, setAmount] = useState('');
-  // Starting a recurring payment from the list of services fills in what is known.
-  const given = useLocalSearchParams<{ repeat?: string; name?: string; category?: string }>();
+  // A service from the list, or a card to pay, fills in what is known.
+  const given = useLocalSearchParams<{
+    repeat?: string;
+    name?: string;
+    category?: string;
+    to?: string;
+    amount?: string;
+  }>();
+  const payTo = accounts.find((a) => a.id === given.to)?.id ?? null;
+  const [type, setType] = useState<Type>(payTo ? 'transfer' : 'expense');
+  const [amount, setAmount] = useState(
+    payTo && parseMinor(given.amount ?? '') ? given.amount! : '',
+  );
   const [repeat, setRepeat] = useState<Repeat | null>(
     repeats.find((r) => r === given.repeat) ?? null,
   );
@@ -59,8 +68,16 @@ export default function Add() {
     .map((key) => book.categories.find((x) => key && x.starterKey === key && !x.hidden))
     .find(Boolean);
   const [categoryId, setCategoryId] = useState<string | null>(suggested?.id ?? null);
-  const [pickedAccount, setAccount] = useState<string | null>(null);
-  const [pickedTo, setTo] = useState<string | null>(null);
+  const [pickedAccount, setAccount] = useState<string | null>(
+    // Money to pay a card comes from an account that holds some.
+    () =>
+      (payTo &&
+        [...accounts]
+          .sort((a, b) => Number(b.isDefault) - Number(a.isDefault))
+          .find((a) => groupOf(a.kind) === 'everyday')?.id) ||
+      null,
+  );
+  const [pickedTo, setTo] = useState(payTo);
   const [date, setDate] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(given.name ?? null);
   const [charges, setCharges] = useState<Charge[]>([]);
@@ -109,6 +126,11 @@ export default function Add() {
     dismiss(); // The last message must not cover Save.
     setAmount((before) => press(before, key));
   };
+  // With the amount already filled in nothing is typed, so the message goes on opening.
+  const filledIn = useRef(amount !== '');
+  useEffect(() => {
+    if (filledIn.current) dismiss();
+  }, [dismiss]);
   const onKey = useRef(type_);
   onKey.current = type_;
   useEffect(() => {

@@ -148,6 +148,67 @@ describe('a new recurring payment', () => {
   });
 });
 
+describe('a credit card', () => {
+  const see = (book: Book) => book.accounts.find((a) => a.id === card)!.card;
+  const terms = (body: object) =>
+    me.book('PUT', `/accounts/${card}/card`, {
+      limit: '100000',
+      statementDay: 10,
+      dueDay: 25,
+      ...body,
+    });
+  const buy = (amount: string, date: string, changes: object = {}) =>
+    me.book('POST', '/records', {
+      id: newId(),
+      type: 'expense',
+      amount,
+      date,
+      name: '',
+      accountId: card,
+      categoryId: starter('gym'),
+      ...changes,
+    });
+
+  it('asks for what was owed at the cut-off, less what was paid since', async () => {
+    expect(see(start)).toBeNull();
+    await buy('3000', '2027-03-10');
+    await buy('500', '2027-03-11');
+    const set = await terms({});
+    expect(see(set)).toEqual({
+      limit: '100000',
+      available: '96500',
+      statementDay: 10,
+      dueDay: 25,
+      statement: { cut: '2027-03-10', due: '2027-03-25', next: '2027-04-10', toPay: '3000' },
+    });
+    const transfer = { type: 'transfer', accountId: bank, toAccountId: card };
+    const some = await buy('1000', start.today, transfer);
+    expect(see(some)).toMatchObject({ available: '97500', statement: { toPay: '2000' } });
+    const all = await buy('2400', start.today, transfer);
+    expect(see(all)!.statement!.toPay).toBe('0');
+  });
+
+  it('counts a starting debt, and can have only a limit or only dates', async () => {
+    const correct = { id: newId(), balance: '4000', record: false };
+    await me.book('POST', `/accounts/${card}/balance`, correct);
+    expect(see(await terms({ limit: null }))).toMatchObject({
+      limit: null,
+      available: null,
+      statement: { toPay: '4000' },
+    });
+    const limited = see(await terms({ statementDay: null, dueDay: null }));
+    expect(limited).toMatchObject({ available: '96000', statement: null });
+    const wrong = (id: string, body: object) =>
+      me.code('PUT', `/accounts/${id}/card`, { limit: null, statementDay: 1, dueDay: 9, ...body });
+    expect(await wrong(card, { dueDay: null })).toBe('invalid');
+    expect(await wrong(card, { dueDay: 32 })).toBe('invalid');
+    expect(await wrong(bank, {})).toBe('invalid');
+    const other = await api.person(`Payer${++people}`);
+    const body = { limit: '1', statementDay: null, dueDay: null };
+    expect(await other.code('PUT', `/accounts/${card}/card`, body)).toBe('not-found');
+  });
+});
+
 describe('charges that come with each payment', () => {
   const charges = () => [
     { categoryId: starter('digitalTax'), rate: 1500 },

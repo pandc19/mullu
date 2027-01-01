@@ -927,6 +927,34 @@ test('a subscription with its tax and what the bank takes', async ({ page, email
   ]);
 });
 
+test('a card says what to pay and by when, and paying it is two taps', async ({ page, email }) => {
+  await signIn(page, email);
+  await addAccount(page, 'Bank', 'Bank', '500');
+  await addAccount(page, 'Visa', 'Credit card', '120');
+  await button(page, /^Visa/).click();
+  await button(page, 'Add its limit and dates').click();
+  await page.getByLabel('Credit limit').fill('1000');
+  await page.getByLabel('Cut-off day').fill('15');
+  await expect(exact(page, 'Save')).toBeDisabled();
+  await page.getByLabel('Last day to pay').fill('5');
+  await expect(page.getByText(/^What you bought up to .* 15/)).toBeVisible();
+  await exact(page, 'Save').click();
+  await expect(page.getByText('$880.00 available')).toBeVisible();
+  await go(page, 'Home');
+  await expect(button(page, /^Pay Visa/)).toContainText('$120.00');
+  await button(page, /^Pay Visa/).click();
+  await button(page, 'Record the payment').click();
+  await expect(button(page, /^From:/)).toContainText('Bank');
+  await expect(button(page, /^To:/)).toContainText('Visa');
+  await button(page, 'Save $120.00').click();
+  await expect(button(page, 'Amount: $0')).toBeVisible();
+  await go(page, 'Home');
+  await expect(button(page, /^Pay Visa/)).toHaveCount(0);
+  await go(page, 'Accounts');
+  await button(page, /^Visa/).click();
+  await expect(page.getByText('Nothing to pay from the last statement')).toBeVisible();
+});
+
 test('savings goals fill from the account, one after another', async ({ page, email }) => {
   await signIn(page, email);
   await addAccount(page, 'Bank', 'Bank', '500');

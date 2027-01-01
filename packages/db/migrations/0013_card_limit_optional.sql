@@ -1,0 +1,1 @@
+ALTER TABLE "card_terms" ALTER COLUMN "credit_limit" DROP NOT NULL;

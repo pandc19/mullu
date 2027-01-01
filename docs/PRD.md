@@ -47,7 +47,7 @@ Priority: **P0** needed to switch from the current app, **P1** the reason to pre
 | A1 | Checking, savings, cash, credit card, investment and loan accounts, each with an opening balance | P0 |
 | A2 | Record income and expenses with date, account, category, merchant and note | P0 |
 | A3 | Transfer between accounts as one entry, with an optional fee | P0 |
-| A4 | Credit cards with limit, statement day, due day, amount owed and card payments | P0 |
+| A4 | Credit cards with what is owed and, optionally, a limit, a cut-off day and a last day to pay. The card shows what is available and what the last statement still asks for, and Home reminds by when. Its payment is recorded in two taps | P0 |
 | A5 | An ATM withdrawal is spending in "Cash spending", so small cash payments need no record. Someone who tracks their cash adds a cash account and records a transfer instead | P0 |
 | A6 | Correct a balance by typing what the bank says, or what an investment is worth. Either a record is left, which can be deleted, or only the starting balance changes. It is never income or spending | P0 |
 | A7 | Split one transaction across several categories | P1 |

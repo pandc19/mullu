@@ -168,6 +168,24 @@ export const en = {
   'unsent.offline': 'No connection. This is how things were on {0}.',
 
   // People who pay every month
+  'card.title': 'Limit and dates',
+  'card.add': 'Add its limit and dates',
+  'card.change': 'Change its limit and dates',
+  'card.limit': 'Credit limit',
+  'card.cutDay': 'Cut-off day',
+  'card.dueDay': 'Last day to pay',
+  'card.daysHint': 'Only the day of the month, as in your statement.',
+  'card.example': 'What you bought up to {0} is paid by {1}.',
+  'card.available': '{0} available',
+  'card.over': '{0} over the limit',
+  'card.ofLimit': 'Limit: {0}',
+  'card.pay': 'Pay {0}',
+  'card.payBy': 'Pay by {0}',
+  'card.late': 'It was due on {0}',
+  'card.nothing': 'Nothing to pay from the last statement',
+  'card.dates': 'Last cut-off: {0}. Next one: {1}',
+  'card.record': 'Record the payment',
+
   'goals.title': 'Savings goals',
   'goals.new': 'New goal',
   'goals.none':

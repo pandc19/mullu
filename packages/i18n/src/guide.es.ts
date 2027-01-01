@@ -51,6 +51,11 @@ Cuando cambie su valor, abre la cuenta, toca <accounts.correct> y escribe cuánt
 No registras nada para una meta. Pasa dinero a tu cuenta de ahorros con una <transfer>, y la meta se llena sola.
 Con varias metas en una cuenta, se llena la primera y luego la siguiente. Para cambiar cuál va primero, abre una meta y toca <goals.first>.
 Cuando uses el dinero, registra el gasto y toca <goals.remove>.`,
+  'guide.cardDates.q': '¿Cómo sé cuánto pagar de mi tarjeta, y cuándo?',
+  'guide.cardDates.a': `Abre la tarjeta y toca <card.add>. Escribe su cupo, el día de corte y el último día de pago, como en tu estado de cuenta.
+Inicio muestra cuánto pagar y hasta cuándo. Es lo que debías el día de corte, menos lo que pagaste desde entonces. Lo que compras después es para el próximo corte.
+Para pagarla, abre la tarjeta y toca <card.record>.
+Si compraste algo diferido, tu banco te pide menos. Paga lo que dice el estado de cuenta.`,
   'guide.hide.q': '¿Oculto o elimino una cuenta?',
   'guide.hide.a': `Abre la cuenta y toca <edit> para ver las dos opciones.
 <hide> es para una cuenta que todavía tienes y no usas. Su dinero sigue contando en tu total.

@@ -93,7 +93,7 @@ erDiagram
 | `member` | workspace, user, role |
 | `account` | class, kind, name, starter key, parent, currency, icon, colour, used first, counts in the total, archived (hidden), deleted (in no list or total; its records stay) |
 | `account_image` | account, small JPEG (40 KB at most) |
-| `card_terms` | credit limit, statement day, due day |
+| `card_terms` | credit limit, statement day, last day to pay. Each can be empty, the two days together |
 | `transaction` | description, local date, timestamp, status (draft, posted, void), merchant, note, source, `pays_back` (the expense it pays for; empty when it is for a whole category), `payer_id` and `payer_month` (who pays every month, and for which month) |
 | `payer` | name, usual amount, account, spending category, `since` (first month), `skipped` (months they don't pay), archived ([ADR-0013](adr/0013-people-who-pay-every-month.md)) |
 | `goal` | name, target, account, `by_month`, `position` (the lowest is filled first), archived. What it has is not stored ([ADR-0015](adr/0015-savings-goals.md)) |
@@ -137,6 +137,7 @@ Editing a posted transaction (not built yet) replaces its postings in one databa
 - **Savings rate:** (income - spending) / income.
 - **Net worth:** sum of asset and liability balances.
 - **Corrected balance:** the difference is posted against equity, as an `adjustment` dated today or as another `opening` on the day the account started. Neither is income or spending. An `opening` is not listed as a record. In an investment, whatever is not an `opening` or a `transfer` is its profit or loss.
+- **To pay on a card:** what was owed at the end of the last cut-off day, less all the money that came in since, and never below zero. The cut-off day itself is still open until it ends. The starting balance counts as owed by then. Installments are not told apart yet.
 - **Backup file:** one hidden sheet per tenant table, with every row as text and amounts in minor units. A new tenant table must be added to `backupTables`; a test fails otherwise.
 
 ## Dates and currencies
