@@ -241,6 +241,15 @@ export interface MonthRecords {
   records: LedgerRecord[];
 }
 
+/** Records of any date that match what was typed. */
+export interface SearchResult {
+  /** All that match. `records` has only the newest. */
+  count: number;
+  spending: string;
+  income: string;
+  records: LedgerRecord[];
+}
+
 /** The app shows its own text for each code, in the user's language. */
 export const errorCodes = [
   'signed-out',

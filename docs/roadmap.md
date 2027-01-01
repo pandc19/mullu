@@ -44,7 +44,7 @@ Phases are ordered by dependency. Each one ends with something usable and a clea
 - [x] A past year brought into a budget in use, to compare with it ([import](guides/import-past-year.md))
 - [x] Editing a record
 - [x] Monthly budgets, and charts by category and by month
-- [ ] Search and export
+- [x] Search and export
 - [ ] Entry without a connection, sent later
 - [ ] Native iOS build
 

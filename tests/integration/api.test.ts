@@ -1,7 +1,7 @@
 import { testApi, testPassword } from '@mullu/api/testing';
 import { newId } from '@mullu/core';
 import { freshTestDatabase } from '@mullu/db/testing';
-import type { Book, MonthRecords } from '@mullu/schemas';
+import type { Book, MonthRecords, SearchResult } from '@mullu/schemas';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -307,6 +307,43 @@ describe('records', () => {
     const repeat = { id: newId(), change: newId(), repeat: 'month:1', auto: true, name: 'Gym' };
     await me.book('POST', `/records/${record.id}/repeat`, repeat);
     expect(await me.code('PATCH', `/records/${record.id}`, { amount: '1' })).toBe('is-recurring');
+  });
+
+  it('are found by name, category, account, amount, month or year, without accents', async () => {
+    const { lunch, book, bank, card } = await withAccounts();
+    const add = (changes: object) => me.book('POST', '/records', lunch(changes));
+    const dinner = starter(book, 'dinner').id;
+    await add({ name: 'Café Ñandú', date: '2026-03-05', categoryId: dinner });
+    await add({ name: 'Carl’s', date: '2025-03-09', amount: '1250', accountId: card });
+    await add({ type: 'income', amount: '5000', categoryId: starter(book, 'salary').id });
+    const moved = { type: 'transfer', accountId: bank, toAccountId: card, categoryId: undefined };
+    await add({ ...moved, date: '2026-04-01' });
+    const gone = lunch({ name: 'Cafeteria' });
+    await me.book('POST', '/records', gone);
+    await me.book('POST', `/records/${gone.id}/delete`);
+
+    const find = async (text: string) => {
+      const response = await me.call('GET', `/search?${new URLSearchParams({ text }).toString()}`);
+      return (await response.json()) as SearchResult;
+    };
+    const names = async (text: string) => (await find(text)).records.map((r) => r.name || r.type);
+    expect(await names('cafe')).toEqual(['Café Ñandú']);
+    expect(await names('NANDU')).toEqual(['Café Ñandú']);
+    expect(await names("carl's")).toEqual(['Carl’s']);
+    // A main category finds its subcategories, in any language.
+    expect(await names('comida')).toEqual(['Café Ñandú', 'Carl’s']);
+    expect(await names('cena')).toEqual(['Café Ñandú']);
+    expect(await names('12.50')).toEqual(['Carl’s']);
+    expect(await names('card food')).toEqual(['Carl’s']);
+    expect(await names('marzo')).toEqual(['Café Ñandú', 'Carl’s']);
+    expect(await names('march 2025')).toEqual(['Carl’s']);
+    expect(await names('transferencia')).toEqual(['transfer']);
+    expect(await find('food')).toMatchObject({ count: 2, spending: '1900', income: '0' });
+    expect(await find('100%')).toMatchObject({ count: 0, records: [] });
+    expect((await me.call('GET', '/search?text=')).status).toBe(400);
+    const other = await api.person(`Searcher${people}`);
+    const theirs = await other.call('GET', '/search?text=cafe');
+    expect(await theirs.json()).toMatchObject({ count: 0, records: [] });
   });
 
   it('refuses what makes no sense', async () => {

@@ -1,4 +1,4 @@
-import type { Book, MonthRecords, Spending } from '@mullu/schemas';
+import type { Book, MonthRecords, SearchResult, Spending } from '@mullu/schemas';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import {
@@ -36,6 +36,15 @@ export const useMonth = (month: string, only: { account?: string; category?: str
     queryFn: () => call<MonthRecords>('GET', `/records?${query}`),
   });
 };
+
+/** Records of any date. Kept with the months, so a change updates both. */
+export const useSearch = (text: string) =>
+  useQuery({
+    queryKey: ['records', 'search', text],
+    queryFn: () => call<SearchResult>('GET', `/search?${new URLSearchParams({ text }).toString()}`),
+    enabled: text !== '',
+    placeholderData: keepPreviousData,
+  });
 
 /** Where the money went. The last answer stays on screen while another month loads. */
 export const useSpending = (month: string, category?: string) => {

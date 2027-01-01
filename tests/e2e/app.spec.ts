@@ -187,6 +187,38 @@ test('a record is changed, and Undo changes it back', async ({ page, email }) =>
   await expect(button(page, /^Food/)).toContainText('Bank');
 });
 
+test('a record is found and changed from the search', async ({ page, email }) => {
+  await signIn(page, email);
+  await addAccount(page, 'Bank', 'Bank', '100');
+  await go(page, 'Add');
+  for (const [amount, name] of [
+    ['3', 'Panadería'],
+    ['8', 'Cinema'],
+  ] as const) {
+    await type(page, amount);
+    await choice(page, 'Food').click();
+    await button(page, 'Add a note').click();
+    await page.getByLabel('Add a note').fill(name);
+    await button(page, `Save $${amount}.00`).click();
+    await expect(button(page, 'Amount: $0')).toBeVisible();
+  }
+  await go(page, 'Home');
+  await button(page, 'See all').click();
+  await page.getByLabel('Search').fill('panaderia');
+  await expect(page.getByText('1 record', { exact: true })).toBeVisible();
+  await expect(button(page, /^Cinema/)).toBeHidden();
+  await button(page, /^Panadería/).click();
+  await page.getByLabel('Amount').fill('5');
+  await button(page, 'Save changes').click();
+  await expect(button(page, /^Panadería/)).toContainText('$5.00');
+  await page.getByLabel('Search').fill('food');
+  await expect(page.getByText('2 records')).toBeVisible();
+  await page.getByLabel('Search').fill('zzz');
+  await expect(page.getByText('Nothing found')).toBeVisible();
+  await page.getByLabel('Search').fill('');
+  await expect(button(page, /^Cinema/)).toBeVisible();
+});
+
 test('a transfer gets a fee afterwards', async ({ page, email }) => {
   await signIn(page, email);
   await addAccount(page, 'Bank', 'Bank', '100');

@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { formatMinor, sum } from '@mullu/core';
+import { formatMinor, plain, sum } from '@mullu/core';
 import type { Tx } from '@mullu/db';
 import { accountBalances, schema } from '@mullu/db';
 import { languageNames, isTextKey, translate } from '@mullu/i18n';
@@ -184,9 +184,6 @@ function answerFor(line: HistoryLine, answers: Map<string, string>): string | un
   if (general?.toLowerCase() !== BY_NAME.toLowerCase()) return general;
   return answers.get(key({ type, category, name: name || '(no name)' }));
 }
-
-/** Without capitals or accents, which people leave out on one side or the other. */
-const plain = (name: string) => name.normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase();
 
 type NewRow = typeof schema.account.$inferInsert & { id: string };
 type Category = Pick<NewRow, 'id' | 'name' | 'class' | 'parentId' | 'starterKey'>;

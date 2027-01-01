@@ -98,6 +98,7 @@ var MulluCore = (() => {
     occurrenceAt: () => occurrenceAt,
     parseMinor: () => parseMinor,
     parts: () => parts,
+    plain: () => plain,
     restore: () => restore,
     resume: () => resume,
     skip: () => skip,
@@ -470,6 +471,9 @@ var MulluCore = (() => {
     if (change.dueDate !== void 0) delete overrides.date;
     return { ...o, overrides };
   }
+
+  // packages/core/src/text.ts
+  var plain = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").replaceAll("\u2019", "'").trim().toLowerCase();
   return __toCommonJS(index_exports);
 })();
 </script>

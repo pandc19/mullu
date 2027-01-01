@@ -18,6 +18,7 @@ import {
   recordPayment,
   recordsQuery,
   ruleChange,
+  searchQuery,
   skipPayment,
   spendingQuery,
 } from '@mullu/schemas/requests';
@@ -37,6 +38,7 @@ import { AppError } from './errors.ts';
 import { exportBudget } from './export.ts';
 import * as ledger from './ledger.ts';
 import * as rules from './rules.ts';
+import { search } from './search.ts';
 import { readSpendingOf, setBudgets } from './spending.ts';
 
 export interface AppOptions {
@@ -139,6 +141,11 @@ export function createApp({ db, auth, appUrl, webDir, log = console.error }: App
         readMonth(tx, query.data.month, query.data),
       ),
     );
+  });
+  app.get('/api/search', async (c) => {
+    const query = searchQuery.safeParse(c.req.query());
+    if (!query.success) throw new AppError('invalid');
+    return c.json(await inWorkspace(db, c.get('workspaceId'), (tx) => search(tx, query.data.text)));
   });
   app.get('/api/spending', async (c) => {
     const query = spendingQuery.safeParse(c.req.query());
