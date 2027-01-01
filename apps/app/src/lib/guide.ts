@@ -23,7 +23,13 @@ export const guide = {
     offline: null,
     data: settings,
   },
-  accounts: { balance: accounts, total: accounts, invest: accounts, hide: accounts },
+  accounts: {
+    balance: accounts,
+    total: accounts,
+    invest: accounts,
+    goals: ['/goals', 'goals.title'],
+    hide: accounts,
+  },
   repeat: { recurring, oneMonth: recurring, untilPaid: home, tax: add, incomeFee: add },
   others: { paidBack: add, monthly: ['/payers', 'payers.title'] },
   plan: {

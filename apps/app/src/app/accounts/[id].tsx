@@ -7,6 +7,7 @@ import { useBook } from '../../lib/book';
 import { money, useText } from '../../lib/text';
 import { CorrectBalanceSheet, EditAccountSheet } from '../../ui/accounts';
 import { Badge, lookOf } from '../../ui/badge';
+import { Goals } from '../../ui/goals';
 import { Button, Heading, Page, Text } from '../../ui/kit';
 import { Months } from '../../ui/month';
 import { useColors } from '../../ui/theme';
@@ -43,6 +44,7 @@ export default function AccountScreen() {
   const account = book.accounts.find((a) => a.id === id);
   if (!account || account.deleted) return <Redirect href="/accounts" />;
 
+  const goals = book.goals.filter((g) => g.accountId === account.id);
   const owes = isDebt(account.kind) && BigInt(account.balance) < 0n;
   return (
     <Page>
@@ -66,6 +68,12 @@ export default function AccountScreen() {
           {t('accounts.correct')}
         </Button>
       </View>
+      {goals.length > 0 && (
+        <View role="region" aria-label={t('goals.title')} style={{ marginBottom: 20 }}>
+          <Text look="heading">{t('goals.title')}</Text>
+          <Goals goals={goals} />
+        </View>
+      )}
       <Months key={account.id} account={account} />
       {correcting && <CorrectBalanceSheet account={account} onClose={() => setCorrecting(false)} />}
       {editing && <EditAccountSheet account={account} onClose={() => setEditing(false)} />}

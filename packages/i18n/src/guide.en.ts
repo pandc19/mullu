@@ -49,6 +49,11 @@ To change it, open the account, tap <edit> and mark or unmark <accounts.inTotal>
   'guide.invest.q': 'How do I follow an investment?',
   'guide.invest.a': `When you put money in or take it out, record a <transfer>.
 When its value changes, open the account, tap <accounts.correct> and type what it is worth now. Mullu shows how much you gained or lost.`,
+  'guide.goals.q': 'How do savings goals work?',
+  'guide.goals.a': `In <nav.accounts>, open <goals.title>. Say what you are saving for, how much you need and, if you want, by when.
+You don’t record anything for a goal. Move money to your savings account with a <transfer>, and the goal fills by itself.
+With several goals in one account, the first one fills, then the next. To change which goes first, open a goal and tap <goals.first>.
+Once you use the money, record the expense and tap <goals.remove>.`,
   'guide.hide.q': 'Should I hide or delete an account?',
   'guide.hide.a': `Open the account and tap <edit> to find both.
 <hide> is for an account that you still have and don’t use. Its money still counts in your total.

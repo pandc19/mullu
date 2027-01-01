@@ -201,6 +201,34 @@ export const payer = pgTable(
   ],
 );
 
+/** Something the user saves for (ADR-0015). What it has comes from the balance of its account. */
+export const goal = pgTable(
+  'goal',
+  {
+    id: id(),
+    workspaceId: workspaceId(),
+    name: text('name').notNull(),
+    target: minor('target').notNull(),
+    accountId: uuid('account_id').notNull(),
+    /** The first day of the month when it is needed. */
+    byMonth: date('by_month', { mode: 'string' }),
+    /** The lowest is filled first. */
+    position: integer('position').notNull(),
+    archivedAt: at('archived_at'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.accountId, t.workspaceId],
+      foreignColumns: [account.id, account.workspaceId],
+    }),
+    check(
+      'goal_values',
+      sql`${t.target} > 0 and (${t.byMonth} is null or extract(day from ${t.byMonth}) = 1)`,
+    ),
+  ],
+);
+
 export const transaction = pgTable(
   'transaction',
   {

@@ -17,6 +17,7 @@ import { accountGroups, countsByKind, groupOf } from '@mullu/schemas';
 import type { SQL } from 'drizzle-orm';
 import { and, between, desc, eq, exists, inArray, isNull, lt, ne, sql } from 'drizzle-orm';
 import { AppError } from './errors.ts';
+import { readGoals } from './goals.ts';
 import { moneyAccount, today } from './ledger.ts';
 import { expensesNamed, paidBackFor } from './paybacks.ts';
 import { readPayers } from './payers.ts';
@@ -244,6 +245,7 @@ export async function readBook(tx: Tx, user: Book['user']): Promise<Book> {
     ...rules,
     untilPaid: untilPaid(accounts, rules.upcoming, date, ws.baseCurrency),
     payers: await readPayers(tx, date),
+    goals: await readGoals(tx, accounts, date),
     recent: await records(tx, 'posted', { limit: 40 }),
     // A skipped payment is restored from its series.
     trash: await records(tx, 'void', { limit: 20, single: true }),

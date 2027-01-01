@@ -94,11 +94,13 @@ var MulluCore = (() => {
     dueDate: () => dueDate,
     edit: () => edit,
     expense: () => expense,
+    fillGoals: () => fillGoals,
     formatMinor: () => formatMinor,
     income: () => income,
     localDate: () => localDate,
     markPosted: () => markPosted,
     minorFromNumber: () => minorFromNumber,
+    monthlyFor: () => monthlyFor,
     monthsBetween: () => monthsBetween,
     newId: () => newId,
     occurrenceAt: () => occurrenceAt,
@@ -278,6 +280,21 @@ var MulluCore = (() => {
       month: "2-digit",
       day: "2-digit"
     }).format(instant);
+  }
+
+  // packages/core/src/goals.ts
+  function fillGoals(balance, targets) {
+    let left = balance > 0n ? balance : 0n;
+    return targets.map((target) => {
+      const saved = left < target ? left : target;
+      left -= saved;
+      return saved;
+    });
+  }
+  function monthlyFor(missing, today, by) {
+    const months = BigInt(monthsBetween(today, by) + 1);
+    if (months < 1n) return null;
+    return (missing + months - 1n) / months;
   }
 
   // packages/core/src/ids.ts

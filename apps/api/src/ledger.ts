@@ -36,6 +36,7 @@ const {
   account,
   accountImage,
   occurrence,
+  goal,
   payer,
   posting,
   recurringRule,
@@ -522,12 +523,17 @@ export async function correctBalance(
   if (!saveOk) throw new AppError('already-used');
 }
 
-/** What still happens every month would go on in an account that is not there. */
+/** A goal would lose its money, and what still happens every month would go on in an account that is not there. */
 async function assertNotInUse(tx: Tx, id: string) {
   const [person] = await tx
     .select({ id: payer.id })
     .from(payer)
     .where(and(eq(payer.accountId, id), isNull(payer.archivedAt)))
+    .limit(1);
+  const [saving] = await tx
+    .select({ id: goal.id })
+    .from(goal)
+    .where(and(eq(goal.accountId, id), isNull(goal.archivedAt)))
     .limit(1);
   // `category_id` is the account that receives, in a transfer. Only the last version goes on.
   const [rule] = await tx
@@ -543,7 +549,7 @@ async function assertNotInUse(tx: Tx, id: string) {
       ),
     )
     .limit(1);
-  if (person || rule) throw new AppError('account-in-use');
+  if (person || saving || rule) throw new AppError('account-in-use');
 }
 
 export async function changeAccount(tx: Tx, id: string, change: z.output<typeof accountChange>) {

@@ -9,8 +9,10 @@ export type {
   AccountChange,
   BalanceChange,
   CategoryChange,
+  GoalChange,
   NewAccount,
   NewCategory,
+  NewGoal,
   NewPayer,
   NewRecord,
   NewRule,
@@ -35,6 +37,10 @@ export const groupOf = (kind: AccountKind) =>
   (Object.keys(accountGroups) as AccountGroup[]).find((group) =>
     (accountGroups[group] as readonly AccountKind[]).includes(kind),
   )!;
+/** Where money is kept and not spent, so it can be for a goal. */
+export const goalKinds = ['savings', 'investment'] as const satisfies readonly AccountKind[];
+export const holdsGoals = (kind: AccountKind) =>
+  (goalKinds as readonly AccountKind[]).includes(kind);
 /** What an account can look like. The app draws each icon. */
 export const accountIcons = [
   'bank',
@@ -211,6 +217,21 @@ export interface Payer {
   lastPaid: string | null;
 }
 
+/** Something the user saves for. Amounts are cents. */
+export interface Goal {
+  id: string;
+  name: string;
+  accountId: string;
+  target: string;
+  /** What its account has for it, once the goals before it are full. */
+  saved: string;
+  missing: string;
+  /** The month when it is needed, as YYYY-MM. */
+  by: string | null;
+  /** What to save each month to have it by then. Null without a month, once full, or too late. */
+  monthly: string | null;
+}
+
 /** What is free to spend until the next income. Cents, negative when they leave. */
 export interface UntilPaid {
   /** The income it waits for. Null without one in the next 31 days: it looks that far instead. */
@@ -258,6 +279,8 @@ export interface Book {
   /** Null when nothing is known to be coming. */
   untilPaid: UntilPaid | null;
   payers: Payer[];
+  /** The ones of an account are in the order they are filled. */
+  goals: Goal[];
   recent: LedgerRecord[];
   trash: LedgerRecord[];
 }

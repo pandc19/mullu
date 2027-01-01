@@ -103,7 +103,7 @@ Priority: **P0** needed to switch from the current app, **P1** the reason to pre
 | B7 | See spending by category, by month and against the budget, and open a category to its subcategories and records | P0 |
 | B2 | Monthly income, spending, savings rate and net worth | P0 |
 | B3 | One search box for every date: each word can be part of a name, a category, an account, an amount, a month or a year. Shows how many match and their totals | P0 |
-| B4 | Savings goals | P1 |
+| B4 | Savings goals: what for, how much and, optionally, by when. The balance of a savings or investment account fills its goals in order, so nothing else is recorded. With a date, it says what to save each month | P1 |
 | B5 | Download everything as one Excel file that people can read and that can be loaded into another database without losing anything | P0 |
 
 ### Import

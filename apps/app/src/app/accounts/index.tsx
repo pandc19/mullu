@@ -8,7 +8,7 @@ import { money, useText } from '../../lib/text';
 import { NewAccountSheet } from '../../ui/accounts';
 import { Badge, lookOf } from '../../ui/badge';
 import { Ask } from '../../ui/guide';
-import { Button, Page, Text, Tile, Tiles } from '../../ui/kit';
+import { Button, Page, Row, Text, Tile, Tiles } from '../../ui/kit';
 
 export default function Accounts() {
   const { t } = useText();
@@ -93,6 +93,15 @@ export default function Accounts() {
           </View>
         );
       })}
+      {book.accounts.length > 0 && (
+        <View style={{ marginTop: 20 }}>
+          <Row
+            title={t('goals.title')}
+            end={<Text look="quiet">{book.goals.length || t('add')}</Text>}
+            onPress={() => router.navigate('/goals')}
+          />
+        </View>
+      )}
       {hidden.length > 0 && (
         <View style={{ marginTop: 20, gap: 8, alignItems: 'flex-start' }}>
           <Button kind="plain" onPress={() => setShowHidden(!showHidden)}>
