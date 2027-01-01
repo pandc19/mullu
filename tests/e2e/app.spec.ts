@@ -335,12 +335,12 @@ test('an investment shows its profit after correcting its balance', async ({ pag
   await addAccount(page, 'Fund', 'Investment', '100');
   await go(page, 'Accounts');
   await button(page, /^Fund/).click();
-  await expect(page.getByText('Put in, minus taken out: $100.00')).toBeVisible();
+  await expect(page.getByText('Invested: $100.00')).toBeVisible();
   await button(page, 'Correct balance').click();
   await page.getByLabel('How much is really in it?').fill('130');
-  await expect(page.getByText('The difference is shown as profit or loss.')).toBeVisible();
+  await expect(page.getByText('The difference is shown as gained or lost.')).toBeVisible();
   await exact(page, 'Save').click();
-  await expect(page.getByText('Profit: $30.00')).toBeVisible();
+  await expect(page.getByText('Gained: $30.00')).toBeVisible();
 });
 
 test('the data can be downloaded', async ({ page, email }) => {

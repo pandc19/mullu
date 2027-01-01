@@ -15,11 +15,13 @@ import { useColors } from '../../ui/theme';
 function Gain({ account, gain }: { account: Account; gain: bigint }) {
   const { t } = useText();
   const c = useColors();
+  const invested = BigInt(account.balance) - gain;
   return (
     <>
-      <Text look="small">
-        {t('accounts.putIn', money(BigInt(account.balance) - gain, account.currency))}
-      </Text>
+      {/* Below zero when more was taken out than put in: only the gain says something then. */}
+      {invested > 0n && (
+        <Text look="small">{t('accounts.invested', money(invested, account.currency))}</Text>
+      )}
       {gain !== 0n && (
         <Text look="bold" style={{ color: gain > 0n ? c.income : c.action }}>
           {gain > 0n
