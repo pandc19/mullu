@@ -35,6 +35,7 @@ export const guide = {
   others: { split: ['/owed', 'owed.title'], paidBack: add, monthly: ['/payers', 'payers.title'] },
   plan: {
     budget: ['/spending?view=budgets', 'spending.budgets'],
+    aside: ['/spending?view=budgets', 'aside.title'],
     average: ['/spending?view=average', 'spending.average'],
     categories: ['/settings/expense', 'settings.spending'],
   },

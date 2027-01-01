@@ -100,3 +100,22 @@ export async function categoryTotals(
     amount: r.class === 'income' ? -BigInt(r.amount) : BigInt(r.amount),
   }));
 }
+
+/** How much each account changed between two days. Starting and corrected balances don't count. */
+export async function accountChanges(tx: Tx, from: string, to: string) {
+  const rows = await tx
+    .select({ id: account.id, amount: sql<string>`sum(${posting.amount})` })
+    .from(posting)
+    .innerJoin(transaction, eq(transaction.id, posting.transactionId))
+    .innerJoin(account, eq(account.id, posting.accountId))
+    .where(
+      and(
+        eq(transaction.status, 'posted'),
+        inArray(transaction.type, ['expense', 'income', 'transfer']),
+        inArray(account.class, ['asset', 'liability']),
+        between(transaction.localDate, from, to),
+      ),
+    )
+    .groupBy(account.id);
+  return new Map(rows.map((r) => [r.id, BigInt(r.amount)]));
+}

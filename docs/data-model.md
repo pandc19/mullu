@@ -112,7 +112,7 @@ erDiagram
 | `rule_version` | rule, valid from, amount, account, `category_id` (the category or, for a transfer, the account that receives), schedule, `charges`. `auto_post` is no longer used |
 | `occurrence` | rule, due date, status (pending, posted, skipped), overrides, skip reason, transaction |
 | `installment_plan` | purchase, number of payments, first due date |
-| `budget` | category, first month, amount (empty: no budget from then on) |
+| `budget` | `category_id` (a main category, or the account where money is set aside, [ADR-0018](adr/0018-money-set-aside.md)), first month, amount (empty: no budget from then on) |
 | `import_batch`, `import_item` | source, external ID, resulting transaction |
 | `ai_run` | feature, model, tokens, cost, user feedback |
 
@@ -141,6 +141,8 @@ Editing a posted transaction (not built yet) replaces its postings in one databa
 
 - **Spending:** sum of expense postings. Refunds, and what others pay for an expense or a category, reduce it in the month they arrive. Transfers, investments and card payments are excluded.
 - **Budget:** spending in a main category and its subcategories, against the latest amount set on or before that month. Hidden categories have none ([ADR-0010](adr/0010-budgets.md)).
+- **Set aside:** how much the balance of a savings, investment or loan account changed in the month, without `opening` and `adjustment`, against its budget.
+- **Left without a plan:** income received this month and recurring income still to come in it, less the budgets, what was spent over or without one, and the larger of what is planned and moved in each account where money is set aside.
 - **Average of a category:** its total, with its subcategories, in the full months of a year, divided by all those months. They start with the oldest record, when it is in that year, and the current month never counts. Months without spending do count, so the averages add up.
 - **Income:** sum of income postings with the sign reversed. What others pay is excluded once it is linked to an expense or is in a spending category ([ADR-0012](adr/0012-money-others-pay.md)).
 - **Savings rate:** (income - spending) / income.

@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { ApiError } from '../lib/api';
 import { useBook, useBookQuery } from '../lib/book';
 import { money, useText } from '../lib/text';
+import { AsideRow } from '../ui/aside';
 import { BudgetSummary } from '../ui/budgets';
 import { CardsToPay } from '../ui/cards';
 import { CategoryCards } from '../ui/category-cards';
@@ -79,6 +80,7 @@ export default function Home() {
       )}
 
       <CardsToPay />
+      <AsideRow />
       {book.untilPaid && (
         <UntilPaidRow until={book.untilPaid} waiting={expected + totalOwed(book.owed)} />
       )}

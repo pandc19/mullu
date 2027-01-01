@@ -216,6 +216,27 @@ export const es: Texts = {
   'goals.removeHint': 'El dinero se queda en la cuenta.',
   'goals.removed': '{0} ya no es una meta',
 
+  // Dinero que se aparta cada mes
+  'aside.title': 'Apartar',
+  'aside.missing': 'Falta apartar',
+  'aside.done': 'Listo',
+  'aside.hint': 'Cuánto pasar cada mes a ahorros o inversiones, o pagar de un préstamo.',
+  'aside.needsAccount': 'Crea una cuenta de ahorros o de inversión para planear cuánto pasar allí.',
+  'aside.goals': 'Tus metas necesitan: {0}',
+  'aside.total': 'Apartar cada mes: {0}',
+  'budget.spend': 'Para gastar',
+  'plan.title': 'Plan de este mes',
+  'plan.income': 'Ingresos',
+  'plan.pending': '{0} por llegar',
+  'plan.outside': 'Gastado fuera de tus presupuestos',
+  'plan.free': 'Queda sin plan',
+  'plan.leaves': 'De {0} de ingresos, quedan {1} sin plan',
+  'plan.noIncome': 'Agrega tu sueldo como ingreso recurrente para verlo aquí antes de que llegue.',
+  'saved.title': 'Lo que de verdad ahorraste',
+  'saved.moved': 'Pasado a ahorros, inversiones o préstamos',
+  'saved.rest': 'Quedó en tus otras cuentas',
+  'saved.total': 'Ahorrado',
+
   // Dividir un gasto
   'split.action': 'Dividir',
   'split.title': '¿Quién te debe una parte?',

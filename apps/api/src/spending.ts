@@ -1,12 +1,15 @@
 import { addDays, addMonths, average, monthsBetween, sum } from '@mullu/core';
 import type { Tx } from '@mullu/db';
 import { categoryTotals, schema } from '@mullu/db';
-import type { Averages, BudgetTotal, MonthTotal, Spending } from '@mullu/schemas';
+import type { AccountKind, Averages, BudgetTotal, MonthTotal, Spending } from '@mullu/schemas';
+import { canSetAside } from '@mullu/schemas';
 import type { budgetChange } from '@mullu/schemas/requests';
 import { and, desc, eq, inArray, lt, lte } from 'drizzle-orm';
 import type { z } from 'zod';
 import { AppError } from './errors.ts';
 import { today } from './ledger.ts';
+import { planOf, readAside, savedFrom } from './plan.ts';
+import { readRules } from './rules.ts';
 
 /*
  * Budgets, and where the money went. Every figure on those screens is worked out here. A budget
@@ -46,7 +49,10 @@ export async function setBudgets(
   for (const { categoryId, amount } of budgets) {
     const [category] = await tx.select().from(account).where(eq(account.id, categoryId));
     if (!category) throw new AppError('not-found');
-    if (category.class !== 'expense' || category.parentId) throw new AppError('invalid');
+    const isMain = category.class === 'expense' && !category.parentId;
+    // Money that is set aside is a budget of the account where it goes (ADR-0018).
+    if (!isMain && (category.deletedAt || !canSetAside(category.kind as AccountKind)))
+      throw new AppError('invalid');
     const [before] = await tx
       .select()
       .from(budget)
@@ -91,7 +97,7 @@ export async function readSpending(
   month: string,
   rows: Row[],
   within?: string[],
-): Promise<Omit<Spending, 'first' | 'averages'>> {
+): Promise<Omit<Spending, 'first' | 'averages' | 'plan'> & { committed: bigint }> {
   const year = month.slice(0, 4);
   const all = await categoryTotals(tx, `${year}-01-01`, `${year}-12-31`);
   const inMonth = all.filter((r) => r.month === month);
@@ -134,8 +140,12 @@ export async function readSpending(
   });
   const [spending, income] = [of(counted, 'expense'), of(counted, 'income')];
   const everything = sum(now.map((r) => r.amount));
+  const { aside, moved, committed } = await readAside(tx, month, rows, limits);
   return {
     month,
+    aside,
+    committed,
+    saved: savedFrom(of(inMonth, 'income') - everything, moved),
     total: months.find((m) => m.month === month)!,
     categories: list.map(shown),
     sources: listOf('income').map(shown),
@@ -198,5 +208,11 @@ export async function readSpendingOf(
   const oldest = await firstMonth();
   const first = (within ? await firstMonth(within) : oldest) ?? month;
   const averages = await readAverages(tx, month.slice(0, 4), rows, oldest);
-  return { ...(await readSpending(tx, month, rows, within)), first, averages };
+  const { committed, ...spending } = await readSpending(tx, month, rows, within);
+  const isNow = month === (await today(tx)).slice(0, 7);
+  const plan =
+    isNow && !within
+      ? planOf(month, spending, committed, (await readRules(tx, rows)).upcoming)
+      : null;
+  return { ...spending, first, averages, plan };
 }

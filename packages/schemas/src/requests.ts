@@ -205,7 +205,7 @@ export const recordsQuery = z.object({
 export const historyQuery = z.object({ account: id.optional(), before: month.optional() });
 export const searchQuery = z.object({ text: z.string().trim().min(1).max(80) });
 export const spendingQuery = z.object({ month, category: id.optional() });
-/** From this month on. Categories that are not named stay as they are. */
+/** From this month on, for main spending categories and for accounts where money is set aside. What is not named stays as it is. */
 export const budgetChange = z.object({
   budgets: z
     .array(z.object({ categoryId: id, amount: positiveCents.nullable() }))

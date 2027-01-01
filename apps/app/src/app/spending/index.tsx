@@ -5,6 +5,7 @@ import { View } from 'react-native';
 import { useBook, useSpending } from '../../lib/book';
 import { monthToAverage, part } from '../../lib/chart';
 import { money, useText } from '../../lib/text';
+import { AsideList, PlanLines, SavedLines } from '../../ui/aside';
 import { BudgetSheet, BudgetSummary, useLeft } from '../../ui/budgets';
 import { BarRow, MonthsChart } from '../../ui/charts';
 import { Ask } from '../../ui/guide';
@@ -90,6 +91,7 @@ function Budgets({ data }: { data: Spending }) {
   const [editing, setEditing] = useState(false);
   const currency = book.workspace.currency;
   const now = data.month === book.today.slice(0, 7);
+  const any = data.budget !== null || data.aside !== null;
   // The one closest to its limit first.
   const used = (c: { spent: string; limit: string | null }) => Number(c.spent) / Number(c.limit);
   const list = data.categories.filter((c) => c.limit !== null).sort((a, b) => used(b) - used(a));
@@ -116,19 +118,35 @@ function Budgets({ data }: { data: Spending }) {
             </Text>
           )}
         </>
-      ) : (
+      ) : data.aside ? null : (
         <Empty>{t(now ? 'budget.none' : 'budget.nonePast')}</Empty>
+      )}
+      {data.aside && (
+        <View style={{ marginTop: data.budget ? 18 : 0 }}>
+          <AsideList aside={data.aside} now={now} />
+        </View>
+      )}
+      {any && data.plan && (
+        <View style={{ marginTop: 18 }}>
+          <PlanLines plan={data.plan} />
+        </View>
+      )}
+      {any && !now && (
+        <View style={{ marginTop: 18 }}>
+          <SavedLines saved={data.saved} />
+        </View>
       )}
       {now && (
         <Button
-          kind={data.budget ? 'second' : 'main'}
+          kind={any ? 'second' : 'main'}
           style={{ marginTop: 14 }}
           onPress={() => setEditing(true)}
         >
-          {t(data.budget ? 'budget.edit' : 'budget.set')}
+          {t(any ? 'budget.edit' : 'budget.set')}
         </Button>
       )}
       <Ask topic="budget" />
+      <Ask topic="aside" />
       {editing && <BudgetSheet now={data} onClose={() => setEditing(false)} />}
     </>
   );
@@ -204,7 +222,7 @@ function Average({ first }: { first: string }) {
           )}
           {now && list.length > 0 && (
             <Button style={{ marginTop: 14 }} onPress={() => setEditing(true)}>
-              {t(now.budget ? 'budget.edit' : 'budget.set')}
+              {t(now.budget || now.aside ? 'budget.edit' : 'budget.set')}
             </Button>
           )}
           <Ask topic="average" />
@@ -274,6 +292,7 @@ function Year({
         <View style={{ gap: 8 }}>
           <Text look="heading">{monthName(month)}</Text>
           {figures(one, t('spending.saved'))}
+          <SavedLines saved={data.saved} />
           <Button kind="second" style={{ marginTop: 6 }} onPress={onOpen}>
             {t('spending.seeMonth', monthName(month))}
           </Button>

@@ -221,6 +221,27 @@ export const en = {
   'goals.removeHint': 'The money stays in the account.',
   'goals.removed': '{0} is no longer a goal',
 
+  // Money set aside each month
+  'aside.title': 'Set aside',
+  'aside.missing': 'Still to set aside',
+  'aside.done': 'Done',
+  'aside.hint': 'How much to move each month to savings or investments, or to pay on a loan.',
+  'aside.needsAccount': 'Create a savings or investment account to plan how much to move there.',
+  'aside.goals': 'Your goals need: {0}',
+  'aside.total': 'Set aside each month: {0}',
+  'budget.spend': 'To spend',
+  'plan.title': 'Plan of this month',
+  'plan.income': 'Income',
+  'plan.pending': '{0} still to come',
+  'plan.outside': 'Spent outside your budgets',
+  'plan.free': 'Left without a plan',
+  'plan.leaves': 'Of {0} of income, {1} is left without a plan',
+  'plan.noIncome': 'Add your salary as a recurring income to see it here before it arrives.',
+  'saved.title': 'What you really saved',
+  'saved.moved': 'Moved to savings, investments or loans',
+  'saved.rest': 'Left in your other accounts',
+  'saved.total': 'Saved',
+
   // Splitting an expense
   'split.action': 'Split it',
   'split.title': 'Who owes you a part?',
