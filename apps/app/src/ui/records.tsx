@@ -1,15 +1,13 @@
-import { newId } from '@mullu/core';
-import type { LedgerRecord, Repeat } from '@mullu/schemas';
+import type { LedgerRecord } from '@mullu/schemas';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useColorScheme, View } from 'react-native';
 import { useBook } from '../lib/book';
-import { useRuleChange } from '../lib/rules';
 import { money, useText } from '../lib/text';
-import { Button, Row, Sheet, Text } from './kit';
+import { Row, Text } from './kit';
 import { RecordBadge } from './badge';
 import { Bead } from './marks';
-import { RepeatChips } from './repeat';
+import { RecordSheet } from './record';
 import { brand, useColors } from './theme';
 
 /** The second line of a record: its category, its accounts and, unless it is above, its day. */
@@ -39,22 +37,13 @@ export function useRestore() {
     void change('POST', `/records/${id}/restore`, undefined, { message: t('home.restored') });
 }
 
-/** Not refunds, corrections, transfers with a fee, or records without an account. */
-const repeatable = (r: LedgerRecord) =>
-  r.type !== 'adjustment' &&
-  r.accountId !== null &&
-  BigInt(r.amount) > 0n &&
-  !(r.type === 'transfer' && r.categoryId);
-
 /** Records that open when tapped. With `byDay`, each day has its own heading. */
 export function Records({ records, byDay }: { records: LedgerRecord[]; byDay?: boolean }) {
   const c = useColors();
-  const { t, day, recordName } = useText();
-  const { book, change } = useBook();
+  const { day, recordName } = useText();
+  const { book } = useBook();
   const detail = useDetail();
-  const restore = useRestore();
   const router = useRouter();
-  const send = useRuleChange();
   const [open, setOpen] = useState<LedgerRecord | null>(null);
   const currency = book.workspace.currency;
 
@@ -65,22 +54,6 @@ export function Records({ records, byDay }: { records: LedgerRecord[]; byDay?: b
   const shown = (r: LedgerRecord) => {
     const cents = BigInt(r.change ?? r.amount);
     return r.change !== undefined && cents < 0n ? -cents : cents;
-  };
-
-  const makeRepeat = async (r: LedgerRecord, repeat: Repeat) => {
-    const name = recordName(r, book);
-    const id = newId();
-    const body = { id, repeat, auto: true, name };
-    const message = t('repeat.saved', name, t(`repeat.${repeat}`).toLowerCase());
-    if (await send(id, 'POST', `/records/${r.id}/repeat`, body, message)) setOpen(null);
-  };
-
-  const remove = async (id: string) => {
-    setOpen(null);
-    await change('POST', `/records/${id}/delete`, undefined, {
-      message: t('home.deleted'),
-      undo: () => restore(id),
-    });
   };
 
   return (
@@ -116,29 +89,7 @@ export function Records({ records, byDay }: { records: LedgerRecord[]; byDay?: b
           />
         </View>
       ))}
-      {open && (
-        <Sheet
-          title={`${recordName(open, book)}, ${money(open.amount, currency)}`}
-          detail={detail(open)}
-          onClose={() => setOpen(null)}
-        >
-          {repeatable(open) && (
-            <>
-              <Text look="bold">{t('repeat.ask')}</Text>
-              <RepeatChips
-                value={null}
-                onPick={(repeat) => repeat && void makeRepeat(open, repeat)}
-              />
-            </>
-          )}
-          <Button kind="second" onPress={() => void remove(open.id)}>
-            {t('delete')}
-          </Button>
-          <Button kind="second" onPress={() => setOpen(null)}>
-            {t('close')}
-          </Button>
-        </Sheet>
-      )}
+      {open && <RecordSheet record={open} detail={detail(open)} onClose={() => setOpen(null)} />}
     </>
   );
 }

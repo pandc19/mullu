@@ -163,6 +163,8 @@ export const en = {
   'rules.repeatClears': 'Skipped payments that were still to come will be back.',
   'rules.undone': 'Undone',
 
+  'record.note': 'Note',
+  'record.undone': 'Changed back',
   'payment.due': 'Due',
   'payment.upcoming': 'Upcoming',
   'payment.recorded': 'Recorded',

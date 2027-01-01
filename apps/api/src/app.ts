@@ -14,6 +14,7 @@ import {
   newRule,
   newRuleFromRecord,
   paymentChange,
+  recordChange,
   recordPayment,
   recordsQuery,
   ruleChange,
@@ -173,6 +174,10 @@ export function createApp({ db, auth, appUrl, webDir, log = console.error }: App
   app.post('/api/records', async (c) => {
     const input = await body(c, newRecord);
     return change(c, (tx, ws) => ledger.addRecord(tx, ws, input));
+  });
+  app.patch('/api/records/:id', async (c) => {
+    const input = await body(c, recordChange);
+    return change(c, (tx, ws) => ledger.changeRecord(tx, ws, paramId(c), input));
   });
   app.post('/api/records/:id/delete', (c) =>
     change(c, (tx) => ledger.setDeleted(tx, paramId(c), true)),

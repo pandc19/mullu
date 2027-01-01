@@ -157,6 +157,8 @@ export const es: Texts = {
   'rules.repeatClears': 'Los pagos omitidos que aún no llegan volverán a aparecer.',
   'rules.undone': 'Deshecho',
 
+  'record.note': 'Nota',
+  'record.undone': 'Como estaba antes',
   'payment.due': 'Pendiente',
   'payment.upcoming': 'Próximo',
   'payment.recorded': 'Registrado',

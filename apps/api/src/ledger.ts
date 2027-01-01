@@ -9,6 +9,7 @@ import type {
   newAccount,
   newCategory,
   newRecord,
+  recordChange,
 } from '@mullu/schemas/requests';
 import { isDebt } from '@mullu/schemas';
 import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
@@ -148,13 +149,107 @@ export async function addRecord(tx: Tx, workspaceId: string, input: z.output<typ
   }
 }
 
-/** Moves a record to the trash, or brings it back. Nothing is erased. */
-export async function setDeleted(tx: Tx, id: string, deleted: boolean) {
+async function assertSingle(tx: Tx, id: string) {
   const [linked] = await tx
     .select({ id: occurrence.id })
     .from(occurrence)
     .where(eq(occurrence.transactionId, id));
   if (linked) throw new AppError('is-recurring');
+}
+
+/** Changes a record in place. One payment of a series is changed from the series. */
+export async function changeRecord(
+  tx: Tx,
+  workspaceId: string,
+  id: string,
+  change: z.output<typeof recordChange>,
+) {
+  await assertSingle(tx, id);
+  const [saved] = await tx
+    .select()
+    .from(transaction)
+    .where(and(eq(transaction.id, id), eq(transaction.status, 'posted')))
+    .for('update');
+  if (!saved || saved.type === 'opening') throw new AppError('not-found');
+  // A correction is the difference on one day: delete it and correct the balance again.
+  if (saved.type === 'adjustment') throw new AppError('invalid');
+  if (change.date && change.date > (await today(tx))) throw new AppError('future-date');
+
+  const moves =
+    change.amount !== undefined ||
+    change.accountId !== undefined ||
+    change.toAccountId !== undefined ||
+    change.categoryId !== undefined ||
+    change.fee !== undefined;
+  if (moves) {
+    const own = await tx
+      .select({ accountId: posting.accountId, amount: posting.amount, class: account.class })
+      .from(posting)
+      .innerJoin(account, eq(account.id, posting.accountId))
+      .where(eq(posting.transactionId, id));
+    const category = own.find((l) => l.class === 'expense' || l.class === 'income');
+    let postings: Posting[];
+    let find: (id: string) => Row;
+    if (saved.type === 'transfer') {
+      if (change.categoryId) throw new AppError('invalid');
+      const to = own.find((l) => l !== category && l.amount > 0n);
+      const from = own.find((l) => l !== category && l.amount < 0n);
+      if (!to || !from || own.length !== (category ? 3 : 2)) throw new AppError('invalid');
+      const accountId = change.accountId ?? from.accountId;
+      const toAccountId = change.toAccountId ?? to.accountId;
+      if (accountId === toAccountId) throw new AppError('invalid');
+      const before = category && { categoryId: category.accountId, amount: category.amount };
+      const fee = change.fee === undefined ? before : (change.fee ?? undefined);
+      find = await load(tx, [accountId, toAccountId, ...(fee ? [fee.categoryId] : [])]);
+      holdsMoney(find(accountId));
+      holdsMoney(find(toAccountId));
+      if (fee) isCategory(find(fee.categoryId), 'expense');
+      postings = transfer(accountId, toAccountId, change.amount ?? to.amount, fee);
+    } else {
+      const money = own.find((l) => l !== category);
+      if (change.toAccountId || change.fee || !category || !money || own.length !== 2) {
+        throw new AppError('invalid');
+      }
+      const accountId = change.accountId ?? money.accountId;
+      const categoryId = change.categoryId ?? category.accountId;
+      find = await load(tx, [accountId, categoryId]);
+      // An imported record may have no account, and keeps being one until it gets one.
+      if (change.accountId) holdsMoney(find(accountId));
+      isCategory(find(categoryId), saved.type);
+      const typed = saved.type === 'expense' ? change.amount : change.amount && -change.amount;
+      // Without a new amount it keeps its sign: money returned is a negative expense.
+      const amount = typed ?? category.amount;
+      postings = [
+        { accountId: categoryId, amount },
+        { accountId, amount: -amount },
+      ];
+    }
+    if (new Set(postings.map((p) => find(p.accountId).currency)).size > 1) {
+      throw new AppError('currency-mismatch');
+    }
+    await tx.delete(posting).where(eq(posting.transactionId, id));
+    await tx.insert(posting).values(
+      postings.map((p) => ({
+        workspaceId,
+        transactionId: id,
+        ...p,
+        currency: find(p.accountId).currency,
+      })),
+    );
+  }
+  await tx
+    .update(transaction)
+    .set({
+      localDate: change.date ?? saved.localDate,
+      description: change.name ?? saved.description,
+      updatedAt: new Date(),
+    })
+    .where(eq(transaction.id, id));
+}
+
+/** Moves a record to the trash, or brings it back. Nothing is erased. */
+export async function setDeleted(tx: Tx, id: string, deleted: boolean) {
+  await assertSingle(tx, id);
   const changed = await tx
     .update(transaction)
     .set({ status: deleted ? 'void' : 'posted', updatedAt: new Date() })

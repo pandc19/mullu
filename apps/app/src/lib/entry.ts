@@ -26,6 +26,10 @@ export function usual(recent: LedgerRecord[], limit = 4): LedgerRecord[] {
     .map((group) => group.record);
 }
 
+/** Where the fee of a transfer goes, unless the user has no such category any more. */
+export const feeCategoryOf = (categories: Category[]) =>
+  categories.find((c) => c.starterKey === 'fees') ?? mainCategories(categories, 'expense')[0];
+
 /** Main categories, the most used first. Their subcategories count. */
 export function mainCategories(categories: Category[], type: Category['type']): Category[] {
   const uses = (main: Category) =>

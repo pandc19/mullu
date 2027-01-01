@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useBook } from '../lib/book';
-import { mainCategories, press, usual } from '../lib/entry';
+import { feeCategoryOf, mainCategories, press, usual } from '../lib/entry';
 import { following, useRuleChange } from '../lib/rules';
 import { money, useText } from '../lib/text';
 import { Badge, lookOf } from '../ui/badge';
@@ -67,9 +67,7 @@ export default function Add() {
   const selected = book.categories.find((x) => x.id === categoryId);
   const mainId = selected?.parentId ?? selected?.id ?? null;
   const subs = book.categories.filter((x) => mainId && x.parentId === mainId && !x.hidden);
-  const feeCategory =
-    book.categories.find((x) => x.starterKey === 'fees') ??
-    mainCategories(book.categories, 'expense')[0];
+  const feeCategory = feeCategoryOf(book.categories);
   const ready =
     cents > 0n &&
     accountId !== undefined &&

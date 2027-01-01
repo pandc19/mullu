@@ -57,6 +57,7 @@ Priority: **P0** needed to switch from the current app, **P1** the reason to pre
 | A11 | Quick entry: amount, category, save, with defaults for the rest | P0 |
 | A12 | Repeat a recent or favorite entry with one tap | P0 |
 | A13 | Undo after deleting, and a trash to restore items | P0 |
+| A26 | Tapping a record opens it to change its amount, note, date, account, category or fee, with Undo. Its kind (expense, income, transfer) is fixed, and a correction of a balance is deleted and made again | P0 |
 | A14 | Categories with one level of subcategories. Choosing a subcategory is optional | P0 |
 | A15 | Add a category or subcategory from the entry screen: type its name and it is already chosen | P0 |
 | A16 | Rename, move or hide a category. Its records keep it, and totals of the parent include its subcategories | P0 |

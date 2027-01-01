@@ -1,0 +1,229 @@
+import { formatMinor, newId, parseMinor } from '@mullu/core';
+import type { LedgerRecord, RecordChange, Repeat } from '@mullu/schemas';
+import { useState } from 'react';
+import { View } from 'react-native';
+import { useBook } from '../lib/book';
+import { feeCategoryOf } from '../lib/entry';
+import { useRuleChange } from '../lib/rules';
+import { money, useText } from '../lib/text';
+import { DateSheet } from './date-sheet';
+import { Button, Field, Row, Sheet, Text } from './kit';
+import { AccountSheet, CategorySheet } from './pickers';
+import { RepeatChips } from './repeat';
+
+/** Not refunds, corrections, transfers with a fee, or records without an account. */
+const repeatable = (r: LedgerRecord) =>
+  r.type !== 'adjustment' &&
+  r.accountId !== null &&
+  BigInt(r.amount) > 0n &&
+  !(r.type === 'transfer' && r.categoryId);
+
+const plain = (cents: string) => formatMinor(BigInt(cents)).replaceAll(',', '');
+
+/** A saved record: change it, make it repeat or delete it. */
+export function RecordSheet({
+  record,
+  detail,
+  onClose,
+}: {
+  record: LedgerRecord;
+  detail: string;
+  onClose: () => void;
+}) {
+  const { t, day, category: nameOf, recordName } = useText();
+  const { book, change, saving } = useBook();
+  const send = useRuleChange();
+  const [step, setStep] = useState<'main' | 'date' | 'account' | 'to' | 'category' | 'repeat'>(
+    'main',
+  );
+  // Money returned has a negative amount, which can't be typed.
+  const fixed = BigInt(record.amount) <= 0n;
+  const [text, setText] = useState(fixed ? '' : plain(record.amount));
+  const [feeText, setFee] = useState(record.fee ? plain(record.fee) : '');
+  const [name, setName] = useState(record.name);
+  const [date, setDate] = useState(record.date);
+  const [accountId, setAccount] = useState(record.accountId);
+  const [toId, setTo] = useState(record.toAccountId);
+  const [categoryId, setCategory] = useState(record.categoryId);
+
+  const isTransfer = record.type === 'transfer';
+  const title = `${recordName(record, book)}, ${money(record.amount, book.workspace.currency)}`;
+  const account = (id: string | null) => book.accounts.find((a) => a.id === id)?.name;
+  const back = () => setStep('main');
+
+  const typed = fixed ? BigInt(record.amount) : parseMinor(text);
+  const fee = feeText.trim() ? parseMinor(feeText) : 0n;
+  const feeCategory = record.fee ? record.categoryId : feeCategoryOf(book.categories)?.id;
+  const ready = typed !== undefined && (fixed || typed > 0n) && fee !== undefined;
+  const feeOf = (cents: bigint) =>
+    cents > 0n && feeCategory ? { amount: String(cents), categoryId: feeCategory } : null;
+  // Each change with what it was before, for Undo.
+  const edits: [RecordChange, RecordChange][] = [];
+  if (ready && String(typed) !== record.amount)
+    edits.push([{ amount: String(typed) }, { amount: record.amount }]);
+  if (name.trim() !== record.name) edits.push([{ name: name.trim() }, { name: record.name }]);
+  if (date !== record.date) edits.push([{ date }, { date: record.date }]);
+  if (accountId && record.accountId && accountId !== record.accountId)
+    edits.push([{ accountId }, { accountId: record.accountId }]);
+  if (isTransfer) {
+    if (toId && record.toAccountId && toId !== record.toAccountId)
+      edits.push([{ toAccountId: toId }, { toAccountId: record.toAccountId }]);
+    const before = BigInt(record.fee ?? 0);
+    if (fee !== undefined && fee !== before)
+      edits.push([{ fee: feeOf(fee) }, { fee: feeOf(before) }]);
+  } else if (categoryId && record.categoryId && categoryId !== record.categoryId) {
+    edits.push([{ categoryId }, { categoryId: record.categoryId }]);
+  }
+
+  const path = `/records/${record.id}`;
+  const save = async () => {
+    if (!ready || !edits.length) return;
+    const all = (which: 0 | 1) =>
+      Object.assign({}, ...edits.map((pair) => pair[which])) as RecordChange;
+    const undo = () => void change('PATCH', path, all(1), { message: t('record.undone') });
+    if (await change('PATCH', path, all(0), { message: t('category.saved'), undo })) onClose();
+  };
+  const remove = async () => {
+    const undo = () =>
+      void change('POST', `${path}/restore`, undefined, { message: t('home.restored') });
+    if (await change('POST', `${path}/delete`, undefined, { message: t('home.deleted'), undo }))
+      onClose();
+  };
+  const makeRepeat = async (repeat: Repeat) => {
+    const id = newId();
+    const body = { id, repeat, auto: true, name: recordName(record, book) };
+    const message = t('repeat.saved', body.name, t(`repeat.${repeat}`).toLowerCase());
+    if (await send(id, 'POST', `${path}/repeat`, body, message)) onClose();
+  };
+
+  if (step === 'date') {
+    return (
+      <DateSheet
+        value={date}
+        today={book.today}
+        onPick={(picked) => {
+          setDate(picked);
+          back();
+        }}
+        onClose={back}
+      />
+    );
+  }
+  if (step === 'account' || step === 'to') {
+    return (
+      <AccountSheet
+        value={step === 'to' ? toId : accountId}
+        not={step === 'to' ? accountId : toId}
+        onPick={(picked) => {
+          (step === 'to' ? setTo : setAccount)(picked);
+          back();
+        }}
+        onClose={back}
+      />
+    );
+  }
+  if (step === 'category' && (record.type === 'expense' || record.type === 'income')) {
+    return (
+      <CategorySheet type={record.type} value={categoryId} onPick={setCategory} onClose={back} />
+    );
+  }
+  if (step === 'repeat') {
+    return (
+      <Sheet title={t('repeat.ask')} detail={title} onClose={back}>
+        <RepeatChips value={null} onPick={(repeat) => repeat && void makeRepeat(repeat)} />
+        <Button kind="second" onPress={back}>
+          {t('back')}
+        </Button>
+      </Sheet>
+    );
+  }
+
+  const value = (words: string | undefined) => <Text look="quiet">{words}</Text>;
+  const end = (
+    <>
+      <Button kind="second" disabled={saving} onPress={() => void remove()}>
+        {t('delete')}
+      </Button>
+      <Button kind="second" onPress={onClose}>
+        {t('close')}
+      </Button>
+    </>
+  );
+  if (record.type === 'adjustment') {
+    return (
+      <Sheet title={title} detail={detail} onClose={onClose}>
+        {end}
+      </Sheet>
+    );
+  }
+  const category = book.categories.find((c) => c.id === categoryId);
+  return (
+    <Sheet title={title} onClose={onClose}>
+      <View style={{ flexDirection: 'row', gap: 12 }}>
+        {!fixed && (
+          <Field
+            label={t('payment.amount')}
+            value={text}
+            onChangeText={setText}
+            inputMode="decimal"
+            selectTextOnFocus
+            containerStyle={{ flex: 1 }}
+          />
+        )}
+        {isTransfer ? (
+          <Field
+            label={t('add.feeAmount')}
+            value={feeText}
+            onChangeText={setFee}
+            inputMode="decimal"
+            placeholder="0.00"
+            selectTextOnFocus
+            containerStyle={{ flex: 1 }}
+          />
+        ) : null}
+      </View>
+      <Field
+        label={t('record.note')}
+        value={name}
+        onChangeText={setName}
+        placeholder={t('add.notePlaceholder')}
+        onSubmitEditing={() => void save()}
+      />
+      <View>
+        <Row
+          title={t('add.date')}
+          end={value(day(date, book.today))}
+          onPress={() => setStep('date')}
+        />
+        {record.accountId && (
+          <Row
+            title={t(isTransfer ? 'add.from' : 'payment.account')}
+            end={value(account(accountId))}
+            onPress={() => setStep('account')}
+          />
+        )}
+        {isTransfer ? (
+          <Row title={t('add.to')} end={value(account(toId))} onPress={() => setStep('to')} />
+        ) : (
+          <Row
+            title={t('payment.category')}
+            end={value(nameOf(category))}
+            onPress={() => setStep('category')}
+          />
+        )}
+        {/* It starts from what is saved, so changes come first. */}
+        {repeatable(record) && !edits.length && (
+          <Row
+            title={t('repeat.ask')}
+            end={value(t('repeat.once'))}
+            onPress={() => setStep('repeat')}
+          />
+        )}
+      </View>
+      <Button disabled={saving || !ready || !edits.length} onPress={() => void save()}>
+        {t('payment.change')}
+      </Button>
+      {end}
+    </Sheet>
+  );
+}

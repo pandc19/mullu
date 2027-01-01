@@ -102,6 +102,7 @@ async function records(
       accountId: from?.accountId ?? null,
       toAccountId: to?.accountId ?? null,
       categoryId: category?.accountId ?? null,
+      fee: type === 'transfer' && category ? String(category.amount) : null,
       ...('month' in only && only.within
         ? {
             // What a category receives is what the person spends.
