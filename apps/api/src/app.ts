@@ -7,6 +7,10 @@ import {
   budgetChange,
   cardTerms,
   categoryChange,
+  dropShares,
+  payShares,
+  sharesChange,
+  undoPayments,
   newAccount,
   newCategory,
   editPayment,
@@ -45,6 +49,7 @@ import { AppError } from './errors.ts';
 import { exportBudget } from './export.ts';
 import * as goals from './goals.ts';
 import * as ledger from './ledger.ts';
+import * as owed from './owed.ts';
 import * as payers from './payers.ts';
 import * as rules from './rules.ts';
 import { search } from './search.ts';
@@ -207,6 +212,22 @@ export function createApp({ db, auth, appUrl, webDir, log = console.error }: App
   app.post('/api/records/:id/restore', (c) =>
     change(c, (tx) => ledger.setDeleted(tx, paramId(c), false)),
   );
+  app.put('/api/records/:id/shares', async (c) => {
+    const input = await body(c, sharesChange);
+    return change(c, (tx, ws) => owed.setShares(tx, ws, paramId(c), input.shares));
+  });
+  app.post('/api/owed/pay', async (c) => {
+    const input = await body(c, payShares);
+    return change(c, (tx, ws) => owed.pay(tx, ws, input));
+  });
+  app.post('/api/owed/undo', async (c) => {
+    const input = await body(c, undoPayments);
+    return change(c, (tx) => owed.undoPay(tx, input));
+  });
+  app.post('/api/owed/drop', async (c) => {
+    const input = await body(c, dropShares);
+    return change(c, (tx) => owed.drop(tx, input));
+  });
   app.post('/api/records/:id/repeat', async (c) => {
     const input = await body(c, newRuleFromRecord);
     return change(c, (tx, ws) => rules.repeatRecord(tx, ws, paramId(c), input));

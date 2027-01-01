@@ -1,11 +1,13 @@
 import { formatMinor, newId, parseMinor, sameCharges, totalOf } from '@mullu/core';
 import type { Charge } from '@mullu/core';
-import type { LedgerRecord, RecordChange, Repeat } from '@mullu/schemas';
+import type { LedgerRecord, RecordChange, Repeat, Share, SharesChange } from '@mullu/schemas';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useBook } from '../lib/book';
 import { noteText, paidByOthers } from '../lib/entry';
 import { useRuleChange } from '../lib/rules';
+import type { Split } from '../lib/split';
+import { partsOf, splitFrom } from '../lib/split';
 import { money, useText } from '../lib/text';
 import { ChargesRow, ChargesSheet } from './charges';
 import { DateSheet } from './date-sheet';
@@ -14,6 +16,7 @@ import { PaidBackRow, PaidBackSheet, PaidForSheet } from './paid-back';
 import type { PaidFor } from './paid-back';
 import { AccountSheet, CategorySheet } from './pickers';
 import { RepeatChips } from './repeat';
+import { SplitSheet } from './split';
 
 /** Not refunds, corrections, or records without an account. */
 const repeatable = (r: LedgerRecord) =>
@@ -35,7 +38,16 @@ export function RecordSheet({
   const { book, change, saving } = useBook();
   const send = useRuleChange();
   const [step, setStep] = useState<
-    'main' | 'date' | 'account' | 'to' | 'category' | 'charges' | 'paid' | 'expense' | 'repeat'
+    | 'main'
+    | 'date'
+    | 'account'
+    | 'to'
+    | 'category'
+    | 'charges'
+    | 'paid'
+    | 'split'
+    | 'expense'
+    | 'repeat'
   >('main');
   // Money returned has a negative amount, which can't be typed.
   const fixed = BigInt(record.amount) <= 0n;
@@ -122,6 +134,17 @@ export function RecordSheet({
     if (await change('POST', `${path}/delete`, undefined, { message: t('home.deleted'), undo }))
       onClose();
   };
+  // What others paid already is not split again.
+  const toSplit = BigInt(record.total) - BigInt(record.paidBack?.total ?? 0);
+  const saveSplit = async (split: Split) => {
+    const parts = partsOf(split, toSplit);
+    if (split.people.length && !parts) return;
+    const body = (shares: Share[]): SharesChange => ({ shares });
+    const undo = () =>
+      void change('PUT', `${path}/shares`, body(record.owed), { message: t('record.undone') });
+    const done = { message: t('category.saved'), undo };
+    if (await change('PUT', `${path}/shares`, body(parts?.shares ?? []), done)) onClose();
+  };
   const makeRepeat = async (repeat: Repeat) => {
     const id = newId();
     const body = { id, repeat, auto: true, name: recordName(record, book) };
@@ -180,9 +203,20 @@ export function RecordSheet({
         expense={{ id: record.id, name: record.name, categoryId: record.categoryId }}
         total={record.total}
         paid={record.paidBack}
+        owed={record.owed}
         accountId={record.accountId}
         onClose={back}
         onDone={onClose}
+      />
+    );
+  }
+  if (step === 'split') {
+    return (
+      <SplitSheet
+        total={toSplit}
+        value={splitFrom(record.owed, toSplit)}
+        onDone={(split) => void saveSplit(split)}
+        onClose={back}
       />
     );
   }
@@ -295,6 +329,20 @@ export function RecordSheet({
             onPress={() => setStep('expense')}
           />
         )}
+        {record.type === 'expense' &&
+          !fixed &&
+          record.categoryId &&
+          !edits.length &&
+          toSplit > 0n && (
+            <Row
+              title={t('split.action')}
+              detail={record.owed
+                .map((s) => `${s.name} ${money(s.amount, book.workspace.currency)}`)
+                .join(', ')}
+              end={value(t(record.owed.length ? 'edit' : 'add'))}
+              onPress={() => setStep('split')}
+            />
+          )}
         {record.type === 'expense' && !fixed && record.categoryId && !edits.length && (
           <PaidBackRow
             total={record.total}

@@ -84,6 +84,12 @@ Un ingreso o una transferencia tienen <add.fee> en su lugar.`,
 2. Toca <add.fee> y escribe lo que cobró el banco.
 Tu cuenta recibe el resto, igual que en el banco. El monto completo cuenta como ingreso, y la comisión como gasto en su propia categoría. Si se repite, recuerda los dos.`,
 
+  'guide.split.q': '¿Cómo divido un gasto con otros?',
+  'guide.split.a': `1. Abre <nav.add>, escribe todo lo que pagaste y elige la categoría.
+2. Toca <split.action> y elige quién te debe una parte. Las partes son iguales, y puedes escribir otros montos.
+3. Guárdalo. Si ya registraste el gasto, ábrelo y haz lo mismo.
+Inicio muestra quién te debe en <owed.title>. Tócalo y, cuando alguien pague, toca <payers.paid>. Si pagó otro monto, toca antes su nombre.
+Todo el gasto cuenta como tuyo hasta que paguen. Entonces baja, en el mes en que llega el dinero. Si nunca paga, toca su nombre y luego <owed.wont>.`,
   'guide.paidBack.q': 'Alguien me pagó su parte. ¿Cómo lo registro?',
   'guide.paidBack.a': `Si es por un gasto, abre ese gasto y toca <back.action>.
 Si es por varias cosas, como suscripciones que compartes:

@@ -32,7 +32,7 @@ export const guide = {
     hide: accounts,
   },
   repeat: { recurring, oneMonth: recurring, untilPaid: home, tax: add, incomeFee: add },
-  others: { paidBack: add, monthly: ['/payers', 'payers.title'] },
+  others: { split: ['/owed', 'owed.title'], paidBack: add, monthly: ['/payers', 'payers.title'] },
   plan: {
     budget: ['/spending?view=budgets', 'spending.budgets'],
     average: ['/spending?view=average', 'spending.average'],

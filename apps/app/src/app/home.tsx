@@ -7,6 +7,7 @@ import { BudgetSummary } from '../ui/budgets';
 import { CardsToPay } from '../ui/cards';
 import { CategoryCards } from '../ui/category-cards';
 import { Button, Page, Row, SearchButton, Text } from '../ui/kit';
+import { OwedRow, totalOwed } from '../ui/owed';
 import { Upcoming } from '../ui/payment';
 import { Empty, Records } from '../ui/records';
 import { UnsentRecords } from '../ui/unsent';
@@ -78,8 +79,11 @@ export default function Home() {
       )}
 
       <CardsToPay />
-      {book.untilPaid && <UntilPaidRow until={book.untilPaid} waiting={expected} />}
+      {book.untilPaid && (
+        <UntilPaidRow until={book.untilPaid} waiting={expected + totalOwed(book.owed)} />
+      )}
 
+      <OwedRow />
       {waiting.length > 0 && (
         <Row
           title={t('payers.waiting')}

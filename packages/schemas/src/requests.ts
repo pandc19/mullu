@@ -24,6 +24,9 @@ const charges = z
 
 const month = z.string().regex(/^[1-9]\d{3}-(0[1-9]|1[0-2])$/);
 
+/** Who owes a part of an expense. */
+export const shares = z.array(z.object({ id, name, amount: positiveCents })).max(20);
+
 const record = { id, amount: positiveCents, date: day, name: z.string().trim().max(80) };
 export const newRecord = z.discriminatedUnion('type', [
   z.object({
@@ -38,6 +41,8 @@ export const newRecord = z.discriminatedUnion('type', [
     paysBack: id.optional(),
     /** Only in income: who pays their part every month, and the month it is for. */
     payer: z.object({ id, month }).optional(),
+    /** Only in expenses: what others owe for their part. */
+    shares: shares.optional(),
   }),
   z.object({
     type: z.literal('transfer'),
@@ -99,6 +104,19 @@ const paymentFields = {
 export const paymentChange = z.object(paymentFields);
 export const editPayment = z.object({ change, scope: z.enum(scopes), ...paymentFields });
 export const recordPayment = z.object({ change, record: id, ...paymentFields });
+
+export const sharesChange = z.object({ shares });
+/** What somebody paid, for one or more of their parts. */
+export const payShares = z.object({
+  date: day,
+  accountId: id,
+  payments: z
+    .array(z.object({ record: id, share: id, amount: positiveCents }))
+    .min(1)
+    .max(200),
+});
+export const undoPayments = z.object({ records: z.array(id).min(1).max(200) });
+export const dropShares = z.object({ shares: z.array(id).min(1).max(200), dropped: z.boolean() });
 
 /** Something to save for. `by` is the month when it is needed. */
 export const newGoal = z.object({
@@ -200,6 +218,9 @@ export type NewRule = z.input<typeof newRule>;
 export type RuleChange = z.input<typeof ruleChange>;
 export type PaymentChange = z.input<typeof paymentChange>;
 export type NewPayer = z.input<typeof newPayer>;
+export type SharesChange = z.input<typeof sharesChange>;
+export type PayShares = z.input<typeof payShares>;
+export type DropShares = z.input<typeof dropShares>;
 export type NewGoal = z.input<typeof newGoal>;
 export type PayerChange = z.input<typeof payerChange>;
 export type GoalChange = z.input<typeof goalChange>;

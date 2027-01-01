@@ -99,6 +99,13 @@
       "when": 1798815775803,
       "tag": "0013_card_limit_optional",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798817769262,
+      "tag": "0014_split_bill",
+      "breakpoints": true
     }
   ]
 }

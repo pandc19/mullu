@@ -38,6 +38,14 @@ export function useDetail() {
         ),
       r.fee && t('charge.includes', money(r.fee, book.workspace.currency)),
       paidBack(r.total, r.paidBack),
+      r.owed.length > 0 &&
+        t(
+          'owed.still',
+          money(
+            r.owed.reduce((sum, s) => sum + BigInt(s.amount), 0n),
+            book.workspace.currency,
+          ),
+        ),
     ]
       .filter(Boolean)
       .join(', ');

@@ -1,8 +1,9 @@
-import { newId, parseMinor } from '@mullu/core';
-import type { NewRecord, PaidBack } from '@mullu/schemas';
+import { formatMinor, newId, parseMinor } from '@mullu/core';
+import type { NewRecord, PaidBack, Share } from '@mullu/schemas';
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useBook, useSearch } from '../lib/book';
+import { usePayOwed } from '../lib/owed';
 import { money, useText } from '../lib/text';
 import { Button, Chip, Field, Row, Sheet, Text, Wrap } from './kit';
 import { AccountSheet, CategoryChips } from './pickers';
@@ -32,6 +33,16 @@ export function usePaidBack() {
       : '';
 }
 
+/** Where money from others goes. Nobody pays into a credit card: the usual account, or the first that holds money. */
+export function useReceiving(paidFrom: string | null) {
+  const { book } = useBook();
+  const holds = book.accounts.filter((a) => !a.hidden && a.kind !== 'card' && a.kind !== 'loan');
+  return useState(
+    (holds.find((a) => a.isDefault) ?? holds.find((a) => a.id === paidFrom) ?? holds[0])?.id ??
+      paidFrom,
+  );
+}
+
 /** The line that opens it from an expense. */
 export function PaidBackRow({
   total,
@@ -59,6 +70,7 @@ export function PaidBackSheet({
   expense,
   total,
   paid,
+  owed,
   accountId: paidFrom,
   onClose,
   onDone,
@@ -66,6 +78,8 @@ export function PaidBackSheet({
   expense: Expense & { categoryId: string };
   total: string;
   paid: PaidBack | null;
+  /** Who still has to pay their part. */
+  owed: Share[];
   accountId: string | null;
   onClose: () => void;
   onDone: () => void;
@@ -74,20 +88,22 @@ export function PaidBackSheet({
   const { book, change, saving } = useBook();
   const words = usePaidBack();
   const { currency } = book.workspace;
-  // Nobody pays into a credit card: the usual account, or the first that holds money.
-  const holds = book.accounts.filter((a) => !a.hidden && a.kind !== 'card' && a.kind !== 'loan');
   const [amount, setAmount] = useState('');
   const [name, setName] = useState('');
-  const [accountId, setAccount] = useState(
-    (holds.find((a) => a.isDefault) ?? holds.find((a) => a.id === paidFrom) ?? holds[0])?.id ??
-      paidFrom,
-  );
+  const [accountId, setAccount] = useReceiving(paidFrom);
+  const pay = usePayOwed();
+  // Somebody who was expected to pay. Chosen by tapping, or by typing their name.
+  const who = owed.find((s) => s.name.toLowerCase() === name.trim().toLowerCase());
   const [picking, setPicking] = useState(false);
   // Kept until it is saved, so trying again after a lost answer can't save it twice.
   const id = useRef(newId());
   const cents = parseMinor(amount) ?? 0n;
   const save = async () => {
     if (cents <= 0n || !accountId) return;
+    if (who) {
+      if (await pay(who.name, [who], cents, { accountId })) onDone();
+      return;
+    }
     const body: NewRecord = {
       id: id.current,
       type: 'income',
@@ -131,6 +147,22 @@ export function PaidBackSheet({
             </Text>
           ))}
         </View>
+      )}
+      {owed.length > 0 && (
+        <Wrap label={t('owed.title')}>
+          {owed.map((s) => (
+            <Chip
+              key={s.id}
+              on={who?.id === s.id}
+              onPress={() => {
+                setName(s.name);
+                setAmount(formatMinor(BigInt(s.amount)).replaceAll(',', ''));
+              }}
+            >
+              {`${s.name} ${money(s.amount, currency)}`}
+            </Chip>
+          ))}
+        </Wrap>
       )}
       <Field
         label={t('back.amount')}

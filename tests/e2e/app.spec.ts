@@ -1092,6 +1092,70 @@ test('others pay their part of an expense, from it or from Add', async ({ page, 
   await expect(cards(page).getByRole('button')).toHaveText(['Food$13.00']);
 });
 
+test('an expense is split, and each one pays their part', async ({ page, email }) => {
+  await signIn(page, email);
+  await addAccount(page, 'Bank', 'Bank', '100');
+  await go(page, 'Add');
+  await type(page, '60');
+  await choice(page, 'Food').click();
+  await expect(button(page, 'Split it')).toBeInViewport({ ratio: 1 });
+  await button(page, 'Split it').click();
+  for (const name of ['Alex', 'Sam']) {
+    if (name === 'Sam') await button(page, 'New person').click();
+    await page.getByLabel('Name of the person').fill(name);
+    await page.keyboard.press('Enter');
+  }
+  const part = (name: string) => page.getByRole('textbox', { name });
+  await expect(part('Alex')).toHaveValue('20.00');
+  await part('Sam').fill('70');
+  await expect(exact(page, 'Done')).toBeDisabled();
+  await part('Sam').fill('30');
+  await expect(part('Alex')).toHaveValue('15.00');
+  await expect(page.getByText('Your part: $15.00')).toBeVisible();
+  await exact(page, 'Done').click();
+  await expect(button(page, 'They owe you $45.00')).toBeVisible();
+  await button(page, 'Save $60.00').click();
+  await expect(button(page, 'Amount: $0')).toBeVisible();
+
+  await go(page, 'Home');
+  const owed = button(page, /^They owe you/);
+  await expect(owed).toContainText('$45.00');
+  await owed.click();
+  await button(page, 'Alex paid $15.00').click();
+  await expect(button(page, /^Alex/)).toHaveCount(0);
+  await button(page, 'Undo').click();
+  await expect(button(page, 'Alex paid $15.00')).toBeVisible();
+
+  // A part of it, and the rest still waits.
+  await button(page, /^Sam Food/).click();
+  await page.getByLabel('How much did they pay you?').fill('10');
+  await expect(page.getByText('$20.00 will still be missing.')).toBeVisible();
+  await button(page, 'They paid $10.00').click();
+  await expect(button(page, 'Sam paid $20.00')).toBeVisible();
+  await button(page, /^Sam Food/).click();
+  await button(page, 'They won’t pay me').click();
+  await expect(button(page, /^Sam/)).toHaveCount(0);
+
+  // From the expense itself: who owes is offered, and the split can change.
+  await go(page, 'Home');
+  await expect(cards(page).getByRole('button')).toHaveText(['Food$50.00']);
+  const dinner = recent(page).getByRole('button', { name: /they owe you \$15\.00/ });
+  await dinner.click();
+  await button(page, /^Someone paid me for this/).click();
+  await choice(page, 'Alex $15.00').click();
+  await button(page, 'Save $15.00').click();
+  await expect(owed).toBeHidden();
+  await expect(cards(page).getByRole('button')).toHaveText(['Food$35.00']);
+  await recent(page)
+    .getByRole('button', { name: /Paid back/ })
+    .click();
+  await button(page, /^Split it/).click();
+  await page.getByRole('checkbox', { name: 'Sam' }).click();
+  await page.getByRole('checkbox', { name: 'I pay a part too' }).click();
+  await exact(page, 'Done').click();
+  await expect(owed).toContainText('$35.00');
+});
+
 test('people who pay every month wait until the user confirms', async ({ page, email }) => {
   await signIn(page, email);
   await addAccount(page, 'Bank', 'Bank', '100');
