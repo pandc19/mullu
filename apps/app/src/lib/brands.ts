@@ -28,6 +28,7 @@ export const brands: Brand[] = [
   subscription('Disney+', '#0E3B9C'),
   subscription('Prime Video', '#0578B0', { short: 'P' }),
   subscription('HBO Max', '#4B1FB8', { short: 'H' }),
+  subscription('Apple One', '#4A4A4F', { short: 'A1' }),
   subscription('Apple TV', '#1C1C1E', { short: 'tv' }),
   subscription('Apple Music', '#D6213E', { short: 'A' }),
   subscription('iCloud', '#1470C4', { short: 'iC' }),
