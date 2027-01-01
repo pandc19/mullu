@@ -87,6 +87,10 @@ export const en = {
   'charge.none': 'None',
   'charge.add': 'Add tax or fee',
   'charge.includes': 'with {0} of tax or fees',
+  'charge.outOf': 'Taken from {0}',
+  'charge.taken': 'How much did the bank take?',
+  'charge.arrives': 'You receive: {0}',
+  'charge.less': 'after a fee of {0}',
   'add.previousMonth': 'Previous month',
   'add.nextMonth': 'Next month',
 

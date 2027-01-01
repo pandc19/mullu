@@ -54,6 +54,14 @@ When the friend pays, $5 moves from "Owed by friend" to the bank. It never count
 | Expense: Bank fees (charge) | +0.35 |
 | Liability: Credit card | -11.85 |
 
+**Salary of $1,000 from which the bank takes $20** ([ADR-0014](adr/0014-charges-on-income.md))
+
+| Posting | Amount |
+|---|---|
+| Income: Salary | -1,000.00 |
+| Expense: Bank fees (charge) | +20.00 |
+| Asset: Bank | +980.00 |
+
 **ATM withdrawal:** cash +50, checking -50. Not spending until the cash is used.
 
 **Investing:** brokerage +500, checking -500. It counts as saving.
@@ -87,7 +95,7 @@ erDiagram
 | `card_terms` | credit limit, statement day, due day |
 | `transaction` | description, local date, timestamp, status (draft, posted, void), merchant, note, source, `pays_back` (the expense it pays for; empty when it is for a whole category), `payer_id` and `payer_month` (who pays every month, and for which month) |
 | `payer` | name, usual amount, account, spending category, `since` (first month), `skipped` (months they don't pay), archived ([ADR-0013](adr/0013-people-who-pay-every-month.md)) |
-| `posting` | transaction, account, amount in minor units, currency, `charge` (comes with the expense), `rate` (its percentage, in hundredths), reconciled |
+| `posting` | transaction, account, amount in minor units, currency, `charge` (comes with an expense or an income), `rate` (its percentage, in hundredths), reconciled |
 | `merchant` | name, aliases, default category |
 | `tag`, `transaction_tag` | labels from an import. The app does not show them |
 | `recurring_rule` | name, start, end, archived, `auto_from` (records itself from that day; empty means ask), `undo` (how it was before its last change) |

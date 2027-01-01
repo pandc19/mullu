@@ -68,6 +68,10 @@ Agrega tu sueldo y tus cuentas por pagar como pagos recurrentes para que sea cor
   'guide.tax.q': '¿Cómo agrego un impuesto o una comisión?',
   'guide.tax.a': `Después de escribir el monto de un gasto, toca <charge.add>. Elige el impuesto, o escribe el costo.
 Se suma a lo que salió de tu cuenta, y cuenta en su propia categoría. Un pago recurrente lo recuerda.`,
+  'guide.incomeFee.q': 'El banco cobra una comisión por mi sueldo. ¿Cómo lo registro?',
+  'guide.incomeFee.a': `1. Abre <nav.add>, elige <income> y escribe el monto completo, antes de la comisión.
+2. Toca <add.fee> y escribe lo que cobró el banco.
+Tu cuenta recibe el resto, igual que en el banco. El monto completo cuenta como ingreso, y la comisión como gasto en su propia categoría. Si se repite, recuerda los dos.`,
 
   'guide.paidBack.q': 'Alguien me pagó su parte. ¿Cómo lo registro?',
   'guide.paidBack.a': `Si es por un gasto, abre ese gasto y toca <back.action>.

@@ -24,7 +24,7 @@ export const guide = {
     data: settings,
   },
   accounts: { balance: accounts, total: accounts, invest: accounts, hide: accounts },
-  repeat: { recurring, oneMonth: recurring, untilPaid: home, tax: add },
+  repeat: { recurring, oneMonth: recurring, untilPaid: home, tax: add, incomeFee: add },
   others: { paidBack: add, monthly: ['/payers', 'payers.title'] },
   plan: {
     budget: ['/spending?view=budgets', 'spending.budgets'],

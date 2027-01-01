@@ -164,6 +164,27 @@ describe('charges that come with each payment', () => {
     expect(paid.recent[0]).toMatchObject({ amount: '2000', total: '2320', charges: charges() });
   });
 
+  it('are taken from a salary every month, and never more than it', async () => {
+    const charges = [{ categoryId: starter('fees'), cents: '2000' }];
+    const salary = { type: 'income', accountId: bank, categoryId: starter('salary'), charges };
+    const { id, book } = await internet({ auto: true, changes: { ...salary, amount: '90000' } });
+    expect(balance(book, bank)).toBe('188000');
+    expect(book.rules[0]!.next).toMatchObject({ amount: '90000', total: '88000', charges });
+    const edit = (body: object) =>
+      me.code('POST', `/rules/${id}/payments/1/edit`, { change: newId(), ...body });
+    expect(await edit({ scope: 'one', amount: '2000' })).toBe('invalid');
+    expect(await edit({ scope: 'future', charges: [{ ...charges[0], cents: '90000' }] })).toBe(
+      'invalid',
+    );
+    expect(await me.code('PATCH', `/rules/${id}`, { change: newId(), amount: '500' })).toBe(
+      'invalid',
+    );
+    // A cheaper fee, also in the past.
+    const less = [{ ...charges[0], cents: '1500' }];
+    const all = await act(id, 'payments/0/edit', { scope: 'all', charges: less });
+    expect(balance(all, bank)).toBe('188500');
+  });
+
   it('can be other ones for one payment, or from one on, and undone', async () => {
     const { id } = await internet({ ago: 2, changes: { amount: '1000', charges: charges() } });
     await payAll(id);

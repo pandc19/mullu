@@ -1,5 +1,5 @@
 import type { Charge } from '@mullu/core';
-import { newId, parseMinor, withCharges } from '@mullu/core';
+import { chargesOn, newId, parseMinor, totalOf } from '@mullu/core';
 import type { Account, LedgerRecord, NewPayer, NewRecord, Repeat } from '@mullu/schemas';
 import { repeats } from '@mullu/schemas';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -84,8 +84,6 @@ export default function Add() {
     book.accounts.find((a) => a.id === which)?.name ?? '—';
   const transfer = type === 'transfer';
   const cents = parseMinor(amount) ?? 0n;
-  const taxed = type === 'expense' ? charges : [];
-  const total = withCharges(cents, taxed);
   const feeCents = fee ? parseMinor(fee) : 0n;
   const selected = book.categories.find((x) => x.id === categoryId);
   const mainId = selected?.parentId ?? selected?.id ?? null;
@@ -94,12 +92,16 @@ export default function Add() {
   const ask = noteText(selected);
   const forOne = type === 'income' && selected?.starterKey === 'paidBack' && !repeat;
   const expense = forOne ? pickedExpense : null;
+  // The tax is only for what is bought, and what others pay has no fee.
+  const taxed = transfer || forOne ? [] : charges.filter((c) => type === 'expense' || 'cents' in c);
+  const total = totalOf(type, cents, taxed);
   // Somebody's part of a whole category usually comes every month.
   const canBeMonthly = !!expense && !expense.id && !!note?.trim();
   const expenseText =
     expense && (expense.name || nameOf(book.categories.find((x) => x.id === expense.categoryId)));
   const ready =
     cents > 0n &&
+    total > 0n &&
     accountId !== undefined &&
     (transfer
       ? toId !== undefined && toId !== accountId && feeCents !== undefined
@@ -508,11 +510,11 @@ export default function Add() {
                   {expenseText ? t('back.for', expenseText) : t('back.which')}
                 </Button>
               )}
-              {type === 'expense' && cents > 0n && (
+              {!transfer && !forOne && cents > 0n && (
                 <Button kind="plain" onPress={() => setSheet('charges')}>
                   {taxed.length
-                    ? `${t('charge.title')}: ${money(total - cents, book.workspace.currency)}`
-                    : t('charge.add')}
+                    ? `${t(type === 'income' ? 'add.feeAmount' : 'charge.title')}: ${money(chargesOn(cents, taxed), book.workspace.currency)}`
+                    : t(type === 'income' ? 'add.fee' : 'charge.add')}
                 </Button>
               )}
               {repeat && (
@@ -599,7 +601,7 @@ export default function Add() {
                   t(`repeat.${repeat}`).toLowerCase(),
                 )
               : t('add.save', money(total, book.workspace.currency))
-            : cents === 0n
+            : total <= 0n
               ? t('add.typeAmount')
               : t(transfer ? 'add.chooseAccounts' : 'add.chooseCategory')}
         </Button>
@@ -627,10 +629,11 @@ export default function Add() {
           onClose={() => setSheet(null)}
         />
       )}
-      {sheet === 'charges' && (
+      {sheet === 'charges' && !transfer && (
         <ChargesSheet
+          type={type}
           amount={cents}
-          value={charges}
+          value={taxed}
           onDone={(picked) => {
             setCharges(picked);
             setSheet(null);

@@ -1,4 +1,4 @@
-import { formatMinor, newId, parseMinor, sameCharges } from '@mullu/core';
+import { formatMinor, newId, parseMinor, sameCharges, totalOf } from '@mullu/core';
 import type { ChangePreview, Payment, PaymentChange, PaymentScope } from '@mullu/schemas';
 import { scopes } from '@mullu/schemas';
 import { useRouter } from 'expo-router';
@@ -96,7 +96,8 @@ export function PaymentSheet({
   const posted = payment.status === 'posted';
   const late = !posted && payment.date <= book.today;
   const typed = parseMinor(text);
-  const cents = typed && typed > 0n ? typed : undefined;
+  const cents =
+    typed && typed > 0n && totalOf(payment.type, typed, charges) > 0n ? typed : undefined;
   const changes: PaymentChange = {
     ...(cents !== undefined && String(cents) !== payment.amount ? { amount: String(cents) } : {}),
     ...(date !== payment.date ? { date } : {}),
@@ -167,10 +168,11 @@ export function PaymentSheet({
       <CategorySheet type={payment.type} value={categoryId} onPick={setCategory} onClose={back} />
     );
   }
-  if (step === 'charges') {
+  if (step === 'charges' && payment.type !== 'transfer') {
     return (
       <ChargesSheet
-        amount={cents ?? 0n}
+        type={payment.type}
+        amount={typed ?? 0n}
         value={charges}
         onDone={(picked) => {
           setCharges(picked);
@@ -321,8 +323,13 @@ export function PaymentSheet({
             onPress={() => setStep('category')}
           />
         )}
-        {payment.type === 'expense' && (
-          <ChargesRow amount={cents ?? 0n} charges={charges} onPress={() => setStep('charges')} />
+        {payment.type !== 'transfer' && (
+          <ChargesRow
+            type={payment.type}
+            amount={typed ?? 0n}
+            charges={charges}
+            onPress={() => setStep('charges')}
+          />
         )}
         {payment.type === 'expense' && payment.recordId && !changed && (
           <PaidBackRow

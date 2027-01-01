@@ -127,9 +127,9 @@ export interface LedgerRecord {
   name: string;
   /** Cents. Only adjustments and money returned can be negative. */
   amount: string;
-  /** The amount and its charges. */
+  /** The amount and its charges, or an income less them: what the account loses or gains. */
   total: string;
-  /** What came with an expense, such as a tax. */
+  /** What came with an expense or was taken from an income, such as a tax or a fee. */
   charges: Charge[];
   /** Null in imported records that never had an account. */
   accountId: string | null;
@@ -160,7 +160,7 @@ export interface Payment {
   seq: number;
   date: string;
   amount: string;
-  /** The amount and its charges. */
+  /** The amount and its charges, or an income less them: what the account loses or gains. */
   total: string;
   charges: Charge[];
   accountId: string;

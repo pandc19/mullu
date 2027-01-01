@@ -1,4 +1,4 @@
-import { formatMinor, newId, parseMinor, sameCharges } from '@mullu/core';
+import { formatMinor, newId, parseMinor, sameCharges, totalOf } from '@mullu/core';
 import type { LedgerRecord, RecordChange, Repeat } from '@mullu/schemas';
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -60,6 +60,7 @@ export function RecordSheet({
   const [charges, setCharges] = useState(record.charges);
 
   const isTransfer = record.type === 'transfer';
+  const chargedAs = record.type === 'income' ? 'income' : 'expense';
   const title = `${recordName(record, book)}, ${money(record.total, book.workspace.currency)}`;
   const account = (id: string | null) => book.accounts.find((a) => a.id === id)?.name;
   const back = () => setStep('main');
@@ -68,7 +69,10 @@ export function RecordSheet({
   const typed = fixed ? BigInt(record.amount) : parseMinor(text);
   const fee = feeText.trim() ? parseMinor(feeText) : 0n;
   const feeCategory = record.fee ? record.categoryId : feeCategoryOf(book.categories)?.id;
-  const ready = typed !== undefined && (fixed || typed > 0n) && fee !== undefined;
+  const ready =
+    typed !== undefined &&
+    (fixed || (typed > 0n && totalOf(chargedAs, typed, charges) > 0n)) &&
+    fee !== undefined;
   const feeOf = (cents: bigint) =>
     cents > 0n && feeCategory ? { amount: String(cents), categoryId: feeCategory } : null;
   // Each change with what it was before, for Undo.
@@ -158,6 +162,7 @@ export function RecordSheet({
   if (step === 'charges') {
     return (
       <ChargesSheet
+        type={chargedAs}
         amount={typed ?? 0n}
         value={charges}
         onDone={(picked) => {
@@ -224,7 +229,9 @@ export function RecordSheet({
   }
   const category = book.categories.find((c) => c.id === categoryId);
   const ask = noteText(category);
-  const forOne = record.type === 'income' && (paysBack || category?.id === others?.id);
+  // What others pay for an expense has no fee, so it is one or the other.
+  const forOne =
+    record.type === 'income' && !charges.length && (paysBack || category?.id === others?.id);
   return (
     <Sheet title={title} onClose={onClose}>
       <View style={{ flexDirection: 'row', gap: 12 }}>
@@ -279,8 +286,13 @@ export function RecordSheet({
             onPress={() => setStep('category')}
           />
         )}
-        {record.type === 'expense' && !fixed && (
-          <ChargesRow amount={typed ?? 0n} charges={charges} onPress={() => setStep('charges')} />
+        {!isTransfer && !fixed && !forOne && (
+          <ChargesRow
+            type={chargedAs}
+            amount={typed ?? 0n}
+            charges={charges}
+            onPress={() => setStep('charges')}
+          />
         )}
         {forOne && (
           <Row

@@ -3,10 +3,11 @@ import {
   addMonths,
   adjustment,
   chargedExpense,
+  chargedIncome,
   chargesIn,
-  income,
   LedgerError,
   localDate,
+  totalOf,
   transfer,
 } from '@mullu/core';
 import type { Tx } from '@mullu/db';
@@ -93,13 +94,18 @@ export async function assertSides(
   if (find(accountId).currency !== find(other).currency) throw new AppError('currency-mismatch');
 }
 
-/** Each charge goes to its own spending category. */
+/**
+ * Each charge goes to its own spending category. What others pay for an expense has none, because
+ * everything in it lowers that spending (ADR-0014).
+ */
 export function assertCharges(
   find: (id: string) => Row,
   type: 'expense' | 'income' | 'transfer',
   charges: Charge[] = [],
+  categoryId?: string,
 ) {
-  if (charges.length && type !== 'expense') throw new AppError('invalid');
+  if (charges.length && type === 'transfer') throw new AppError('invalid');
+  if (charges.length && type === 'income' && categoryId) isCategory(find(categoryId), 'income');
   for (const { categoryId } of charges) isCategory(find(categoryId), 'expense');
 }
 export const idsOf = (charges: Charge[] = []) => charges.map((c) => c.categoryId);
@@ -190,14 +196,14 @@ export async function addRecord(tx: Tx, workspaceId: string, input: z.output<typ
       if (input.payer) await assertExpected(tx, input.id, input.payer);
       const categoryId = paysBack ? await categoryOfExpense(tx, paysBack) : input.categoryId;
       find = await load(tx, [accountId, categoryId, ...idsOf(charges)]);
-      assertCharges(find, input.type, charges);
+      assertCharges(find, input.type, charges, categoryId);
       holdsMoney(find(accountId));
       if (input.type === 'income') canReceive(find(categoryId));
       else isCategory(find(categoryId), input.type);
       postings =
         input.type === 'expense'
           ? chargedExpense(accountId, categoryId, amount, charges)
-          : income(accountId, categoryId, amount);
+          : chargedIncome(accountId, categoryId, amount, charges);
     }
   } catch (error) {
     if (error instanceof LedgerError) throw new AppError('invalid');
@@ -302,7 +308,7 @@ export async function changeRecord(
         ? await categoryOfExpense(tx, paysBack)
         : (change.categoryId ?? category.accountId);
       find = await load(tx, [accountId, categoryId, ...idsOf(charges)]);
-      assertCharges(find, saved.type, charges);
+      assertCharges(find, saved.type, charges, categoryId);
       // An imported record may have no account, and keeps being one until it gets one.
       if (change.accountId) holdsMoney(find(accountId));
       if (saved.type === 'income') canReceive(find(categoryId));
@@ -310,9 +316,12 @@ export async function changeRecord(
       const typed = saved.type === 'expense' ? change.amount : change.amount && -change.amount;
       // Without a new amount it keeps its sign: money returned is a negative expense.
       const amount = typed ?? category.amount;
-      if (charges.length && amount < 0n) throw new AppError('invalid');
+      const whole = saved.type === 'income' ? -amount : amount;
+      if (charges.length && (whole <= 0n || totalOf(saved.type, whole, charges) <= 0n))
+        throw new AppError('invalid');
+      const charged = saved.type === 'income' ? chargedIncome : chargedExpense;
       postings = charges.length
-        ? chargedExpense(accountId, categoryId, amount, charges)
+        ? charged(accountId, categoryId, whole, charges)
         : [
             { accountId: categoryId, amount },
             { accountId, amount: -amount },

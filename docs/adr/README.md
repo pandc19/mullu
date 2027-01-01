@@ -15,5 +15,6 @@
 | [0011](0011-charges-inside-the-expense.md) | Charges are part of the expense they come with | Accepted |
 | [0012](0012-money-others-pay.md) | Money that others pay for an expense lowers that spending | Accepted |
 | [0013](0013-people-who-pay-every-month.md) | People who pay every month are a list, not a recurring payment | Accepted |
+| [0014](0014-charges-on-income.md) | An income can have charges too | Accepted |
 
 Copy [template.md](template.md) for new records. Statuses: Proposed, Accepted, Superseded by ADR-NNNN.

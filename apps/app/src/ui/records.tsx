@@ -1,3 +1,4 @@
+import { chargesOn } from '@mullu/core';
 import type { LedgerRecord, PaysBack } from '@mullu/schemas';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
@@ -31,7 +32,10 @@ export function useDetail() {
       withDay ? day(r.date, book.today) : '',
       r.paysBack && t('back.for', nameOf(r.paysBack)),
       r.total !== r.amount &&
-        t('charge.includes', money(BigInt(r.total) - BigInt(r.amount), book.workspace.currency)),
+        t(
+          r.type === 'income' ? 'charge.less' : 'charge.includes',
+          money(chargesOn(BigInt(r.amount), r.charges), book.workspace.currency),
+        ),
       paidBack(r.total, r.paidBack),
     ]
       .filter(Boolean)

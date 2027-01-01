@@ -1,3 +1,4 @@
+import { chargesOn } from '@mullu/core';
 import type { Tx } from '@mullu/db';
 import { schema } from '@mullu/db';
 import type { Language, TextKey } from '@mullu/i18n';
@@ -41,7 +42,7 @@ export async function exportBudget(tx: Tx, user: Book['user'], language: Languag
       decimal(r.amount),
       r.total === r.amount
         ? r.fee && decimal(r.fee)
-        : decimal(String(BigInt(r.total) - BigInt(r.amount))),
+        : decimal(String(chargesOn(BigInt(r.amount), r.charges))),
       notes.get(r.id) ?? null,
       deleted ? t('export.yes') : null,
     ];

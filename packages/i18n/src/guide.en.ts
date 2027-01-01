@@ -71,6 +71,10 @@ Add your salary and your bills as recurring payments for it to be right. Food an
   'guide.tax.q': 'How do I add a tax or a fee?',
   'guide.tax.a': `After typing the amount of an expense, tap <charge.add>. Choose the tax, or type the cost.
 It is added to what left your account, and counted in its own category. A recurring payment remembers it.`,
+  'guide.incomeFee.q': 'My bank takes a fee from my salary. How do I record it?',
+  'guide.incomeFee.a': `1. Open <nav.add>, choose <income> and type the whole amount, before the fee.
+2. Tap <add.fee> and type what the bank took.
+Your account gets the rest, like in the bank. The whole amount counts as income, and the fee as spending in its own category. If it repeats, both are remembered.`,
 
   'guide.paidBack.q': 'Somebody paid me their part. How do I record it?',
   'guide.paidBack.a': `If it is for one expense, open that expense and tap <back.action>.

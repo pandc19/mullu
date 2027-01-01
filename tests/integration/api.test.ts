@@ -414,14 +414,42 @@ describe('records', () => {
     expect(balances(await me.book('POST', `${path}/restore`))['Card']).toBe('-2620');
   });
 
-  it('only an expense has charges, and only in spending categories of its owner', async () => {
+  it('an income arrives without what the bank took, which is spending', async () => {
+    const { book, lunch } = await withAccounts();
+    const [salary, fees] = [starter(book, 'salary').id, starter(book, 'fees').id];
+    const charges = [{ categoryId: fees, cents: '2000' }];
+    const pay = lunch({ type: 'income', amount: '100000', categoryId: salary, charges });
+    const path = `/records/${pay.id}`;
+    const saved = await me.book('POST', '/records', pay);
+    expect(balances(saved).Bank).toBe('108000');
+    expect(saved.month).toMatchObject({ income: '100000', spending: '2000' });
+    expect(saved.recent).toMatchObject([
+      { type: 'income', amount: '100000', total: '98000', categoryId: salary, charges },
+    ]);
+    const more = await me.book('PATCH', path, { amount: '110000' });
+    expect(more.recent[0]).toMatchObject({ amount: '110000', total: '108000', charges });
+    expect(balances(await me.book('PATCH', path, { charges: [] })).Bank).toBe('120000');
+    expect(balances(await me.book('PATCH', path, { charges })).Bank).toBe('118000');
+
+    // Nothing would arrive, or it is what others pay for something.
+    expect(await me.code('PATCH', path, { amount: '2000' })).toBe('invalid');
+    const dinner = lunch({ amount: '3000' });
+    await me.book('POST', '/records', dinner);
+    expect(await me.code('PATCH', path, { paysBack: dinner.id })).toBe('invalid');
+    const part = { ...pay, id: newId(), paysBack: dinner.id };
+    expect(await me.code('POST', '/records', part)).toBe('invalid');
+    expect(await me.code('POST', '/records', { ...pay, id: newId(), amount: '1500' })).toBe(
+      'invalid',
+    );
+  });
+
+  it('charges go only to spending categories of their owner', async () => {
     const { book, lunch, bank } = await withAccounts();
     const salary = starter(book, 'salary').id;
     const tax = { categoryId: starter(book, 'digitalTax').id, rate: 1500 };
     const other = await api.person(`Person${++people}`);
     const theirs = starter(await other.book(), 'digitalTax').id;
     const send = (changes: object) => me.code('POST', '/records', lunch(changes));
-    expect(await send({ type: 'income', categoryId: salary, charges: [tax] })).toBe('invalid');
     expect(await send({ charges: [{ ...tax, categoryId: salary }] })).toBe('invalid');
     expect(await send({ charges: [{ ...tax, categoryId: bank }] })).toBe('invalid');
     expect(await send({ charges: [{ ...tax, categoryId: theirs }] })).toBe('not-found');
