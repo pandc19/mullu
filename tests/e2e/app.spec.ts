@@ -493,24 +493,78 @@ test('a new category is chosen at once, and can be renamed and hidden', async ({
   await expect(button(page, /^Doctor/)).toContainText('$15.00');
 });
 
-test('no connection keeps what was typed, and trying again saves once', async ({ page, email }) => {
+test('without a connection, a record waits on the device and is saved once', async ({
+  page,
+  email,
+}) => {
   await signIn(page, email);
   await addAccount(page, 'Cash', 'Cash', '50');
-  await go(page, 'Add');
-  await type(page, '9');
-  await choice(page, 'Fun').click();
+  const unsent = page.getByRole('region', { name: 'Waiting to be sent' });
   // The server saves it, but the answer never arrives.
   await page.route('**/api/records', async (route) => {
     await route.fetch();
     await route.abort();
   });
-  await button(page, 'Save $9.00').click();
-  await expect(page.getByRole('status')).toContainText('No connection');
+  const spend = async (amount: string, category: string) => {
+    await go(page, 'Add');
+    await type(page, amount);
+    await choice(page, category).click();
+    await button(page, `Save $${amount}.00`).click();
+    await expect(page.getByRole('status')).toContainText('No connection. Kept on this device');
+  };
+  await spend('9', 'Fun');
+  await spend('4', 'Food');
+  await button(page, 'Undo').click();
+  await expect(page.getByRole('status')).toContainText('It will not be sent');
+  await go(page, 'Home');
+  await expect(unsent.getByRole('button')).toHaveText([/^Fun.*\$9\.00$/]);
+
   await page.unroute('**/api/records');
-  await button(page, 'Save $9.00').click();
-  await expect(page.getByRole('status')).toContainText('Saved $9.00');
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect(unsent).toBeHidden();
+  await expect(recent(page).getByRole('button', { name: /^Fun/ })).toHaveCount(1);
+  await expect(recent(page).getByRole('button', { name: /^Food/ })).toHaveCount(0);
   await go(page, 'Accounts');
   await expect(button(page, /^Cash/)).toContainText('$41.00');
+});
+
+test('the app opens without a connection, and a refused record waits for the user', async ({
+  page,
+  context,
+  email,
+}) => {
+  await signIn(page, email);
+  await addAccount(page, 'Cash', 'Cash', '50');
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+  await context.setOffline(true);
+  await page.goto('/home');
+  await expect(page.getByText(/^No connection\. This is how things were on/)).toBeVisible();
+  await go(page, 'Add');
+  await type(page, '7');
+  await choice(page, 'Food').click();
+  await button(page, 'Save $7.00').click();
+  await page.reload();
+  await go(page, 'Home');
+  const unsent = page.getByRole('region', { name: 'Waiting to be sent' });
+  await expect(unsent.getByRole('button', { name: /^Food/ })).toContainText('$7.00');
+
+  await page.route('**/api/records', (route) =>
+    route.fulfill({ status: 404, json: { code: 'not-found' } }),
+  );
+  await context.setOffline(false);
+  await unsent.getByRole('button', { name: /Could not be saved/ }).click();
+  await expect(page.getByRole('dialog')).toContainText('That no longer exists');
+  await page.unroute('**/api/records');
+  await button(page, 'Try again').click();
+  await expect(unsent).toBeHidden();
+  await expect(recent(page).getByRole('button', { name: /^Food/ })).toContainText('$7.00');
+  await expect(page.getByText(/^No connection/)).toBeHidden();
+
+  // Nothing of it stays once they sign out.
+  await go(page, 'Settings');
+  await button(page, 'Sign out').click();
+  await expect(page.getByLabel('Email')).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('book'))).toBeNull();
 });
 
 test('a day from the calendar', async ({ page, email }) => {

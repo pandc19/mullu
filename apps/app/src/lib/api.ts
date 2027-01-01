@@ -9,14 +9,19 @@ export class ApiError extends Error {
   }
 }
 
-async function send(method: string, path: string, body?: unknown): Promise<Response> {
+async function send(
+  method: string,
+  path: string,
+  body?: unknown,
+  patience = 15_000,
+): Promise<Response> {
   try {
     return await fetch(path, {
       method,
       credentials: 'same-origin',
       headers: { 'content-type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(15_000),
+      signal: AbortSignal.timeout(patience),
     });
   } catch {
     throw new ApiError('offline');
@@ -24,12 +29,20 @@ async function send(method: string, path: string, body?: unknown): Promise<Respo
 }
 
 /** Every change answers with the whole book, already added up by the server. */
-export async function call<T = Book>(method: string, path: string, body?: unknown): Promise<T> {
-  const response = await send(method, `/api${path}`, body);
+export async function call<T = Book>(
+  method: string,
+  path: string,
+  body?: unknown,
+  patience?: number,
+): Promise<T> {
+  const response = await send(method, `/api${path}`, body, patience);
   const data: unknown = await response.json().catch(() => undefined);
   if (response.ok && data) return data as T;
   const code = (data as { code?: string } | undefined)?.code;
-  throw new ApiError(errorCodes.find((known) => known === code) ?? 'unexpected');
+  const known = errorCodes.find((one) => one === code);
+  // Not our answer: the server is restarting, or something on the way could not reach it.
+  if (!known && response.status >= 502) throw new ApiError('offline');
+  throw new ApiError(known ?? 'unexpected');
 }
 
 export async function signIn(email: string, password: string): Promise<'ok' | 'wrong' | 'tooMany'> {

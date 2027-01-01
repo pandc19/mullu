@@ -61,6 +61,19 @@ docs/
 
 The app never connects to the database. The API sets the current workspace for each database transaction, and row-level security is a second barrier if a query forgets to filter.
 
+## Without a connection
+
+What [ADR-0004](adr/0004-online-first-with-outbox.md) decided, in the web app:
+
+- **It opens.** A service worker (`apps/app/public/sw.js`) keeps the files of the app. After each build, `scripts/list-files.mjs` writes into it which ones. It never keeps an answer of the API.
+- **It shows the last book it saw**, kept in `localStorage`, and Home says from which day. Another version of the app ignores it, and signing out erases it. Other months, search and charts need a connection.
+- **New records wait** in a list of their own (`lib/outbox.ts`, `lib/offline.ts`), shown on Home and left out of the totals. They are sent when the app opens, when the signal returns, and every 20 seconds while it is open. An iPhone does not let a web app send anything while it is closed.
+- **Sending twice is safe**, because the record has its own ID. One that is deleted before it is sent is also deleted on the server, which may have it if only the answer was lost.
+- **If the server refuses a record**, it stays with the reason until the user tries again or deletes it.
+- Unsent records outlive the session, and are sent only by the person who typed them.
+
+Everything else, such as editing, recurring payments and new categories, needs a connection and says so.
+
 ## Sign-in
 
 Better Auth keeps users and sessions in the `auth` schema. The web app signs in with an HTTP-only cookie. A change is refused unless it comes from the app's own address, because the domain is shared with other apps. Sign-in allows five attempts a minute per address. There is no sign-up and no password recovery by email yet: the owner creates accounts from the command line.

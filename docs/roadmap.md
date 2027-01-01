@@ -46,7 +46,7 @@ Phases are ordered by dependency. Each one ends with something usable and a clea
 - [x] Monthly budgets, and charts by category and by month
 - [x] Search and export
 - [x] Taxes and fees that come with an expense
-- [ ] Entry without a connection, sent later
+- [x] Entry without a connection, sent later
 - [ ] Native iOS build
 
 ## Phase 2: Insight

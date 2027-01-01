@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { Platform } from 'react-native';
 import { signOut } from '../../lib/api';
 import { useBook } from '../../lib/book';
+import { keepBook } from '../../lib/offline';
 import { useText } from '../../lib/text';
 import { Button, Chip, Heading, Page, Row, Sheet, Text, Wrap } from '../../ui/kit';
 
@@ -66,7 +67,10 @@ export default function Settings() {
         kind="second"
         onPress={() => {
           void signOut()
-            .then(() => client.resetQueries())
+            .then(() => {
+              keepBook(null);
+              return client.resetQueries();
+            })
             .catch(() => client.invalidateQueries({ queryKey: ['book'] }));
         }}
       >

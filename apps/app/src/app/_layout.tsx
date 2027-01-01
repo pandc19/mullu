@@ -10,6 +10,7 @@ import { useColorScheme, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { ApiError } from '../lib/api';
 import { BookProvider, useBookQuery } from '../lib/book';
+import { isOffline, keepApp, keptBook } from '../lib/offline';
 import { TextProvider, useText } from '../lib/text';
 import { Button, Text } from '../ui/kit';
 import { Bead } from '../ui/marks';
@@ -18,7 +19,21 @@ import { SignIn } from '../ui/sign-in';
 import { brand, useColors, WIDTH } from '../ui/theme';
 import { ToastBar } from '../ui/toast-bar';
 
-const client = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000 } } });
+const client = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 30_000,
+      // Without a connection it says so at once, instead of waiting for one.
+      networkMode: 'always',
+      refetchOnReconnect: true,
+      retry: (count) => !isOffline() && count < 3,
+    },
+  },
+});
+// What was last seen appears at once. It counts as old, so the server is always asked too.
+const kept = keptBook();
+if (kept) client.setQueryData(['book'], kept, { updatedAt: 0 });
+keepApp();
 
 export default function Layout() {
   const [ready, failed] = useFonts({

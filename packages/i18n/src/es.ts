@@ -147,6 +147,16 @@ export const es: Texts = {
   'budget.none': 'Elige cuánto gastar en cada categoría y mira cuánto te queda.',
   'budget.nonePast': 'No había presupuestos en este mes.',
 
+  // Without a connection
+  'unsent.title': 'Por enviar',
+  'unsent.hint': 'Tus totales los incluirán cuando se envíen.',
+  'unsent.waiting': 'Está guardado en este dispositivo y se enviará cuando haya conexión.',
+  'unsent.refused': 'No se pudo guardar. Toca para ver por qué',
+  'unsent.again': 'Intentar de nuevo',
+  'unsent.kept': 'Sin conexión. Guardado en este dispositivo, para enviar después',
+  'unsent.deleted': 'Eliminado. No se enviará',
+  'unsent.offline': 'Sin conexión. Así estaba todo el {0}.',
+
   // People who pay every month
   'payers.title': 'Quién me paga cada mes',
   'payers.new': 'Nueva persona',
