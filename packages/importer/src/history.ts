@@ -185,6 +185,9 @@ function answerFor(line: HistoryLine, answers: Map<string, string>): string | un
   return answers.get(key({ type, category, name: name || '(no name)' }));
 }
 
+/** Without capitals or accents, which people leave out on one side or the other. */
+const plain = (name: string) => name.normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase();
+
 type NewRow = typeof schema.account.$inferInsert & { id: string };
 type Category = Pick<NewRow, 'id' | 'name' | 'class' | 'parentId' | 'starterKey'>;
 /** Finds a category by its name in any language: "Food > Groceries" or just "Groceries". */
@@ -274,7 +277,7 @@ export async function saveHistory(
     .where(inArray(s.account.class, ['asset', 'liability']));
   const named = (name: string) =>
     [...holders, ...created.filter((a) => a.class === 'asset' || a.class === 'liability')].filter(
-      (a) => a.name.toLowerCase() === name.toLowerCase(),
+      (a) => plain(a.name) === plain(name),
     );
   /** The account of this budget. Null when the user said it has none. */
   const accountOf = (old: string): string | null => {
@@ -348,8 +351,17 @@ export async function saveHistory(
     }
     return [{ ...line, answer, accountId, otherId }];
   });
-  if (missing.size)
-    throw new Error(`Not found in this budget, or not clear:\n  ${[...missing].join('\n  ')}`);
+  if (missing.size) {
+    const used = new Set(chosen.flatMap((l) => [l.accountId, l.otherId]));
+    const free = holders.filter((a) => !used.has(a.id)).map((a) => a.name);
+    const hint =
+      free.length && [...missing].some((m) => m.startsWith('account:'))
+        ? `\nAccounts in Mullu that nothing goes to yet: ${free.join(', ')}`
+        : '';
+    throw new Error(
+      `Not found in this budget, or not clear:\n  ${[...missing].join('\n  ')}${hint}`,
+    );
+  }
 
   const items = await tx.select().from(s.importItem).where(eq(s.importItem.source, HISTORY));
   const known = new Set(items.map((item) => item.externalId));
