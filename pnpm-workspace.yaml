@@ -14,3 +14,5 @@ overrides:
   '@react-native/metro-config': 0.88.2
   # The icon library asks for a CSS parser with known flaws (GHSA-42h4-gpjh-8xhf). We don't use it.
   'react-native-svg>css-select': ^7.0.0
+  # Expo's build tool asks for a version with known flaws (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4).
+  '@expo/fingerprint>minimatch': ^11.0.8
