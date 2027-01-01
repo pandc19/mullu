@@ -14,8 +14,8 @@ import { Badge, lookOf } from '../ui/badge';
 import { ChargesSheet } from '../ui/charges';
 import { DateSheet } from '../ui/date-sheet';
 import { AddName, Button, Chip, Field, NewChip, Row, Scroller, Sheet, Text } from '../ui/kit';
-import type { Expense } from '../ui/paid-back';
-import { ExpenseSheet } from '../ui/paid-back';
+import type { PaidFor } from '../ui/paid-back';
+import { PaidForSheet } from '../ui/paid-back';
 import { RepeatSheet } from '../ui/repeat';
 import { brand, fonts, useColors, useCompact } from '../ui/theme';
 
@@ -53,7 +53,7 @@ export default function Add() {
   const [note, setNote] = useState<string | null>(given.name ?? null);
   const [fee, setFee] = useState<string | null>(null);
   const [charges, setCharges] = useState<Charge[]>([]);
-  const [pickedExpense, setExpense] = useState<Expense | null>(null);
+  const [pickedExpense, setExpense] = useState<PaidFor | null>(null);
   const [showKeys, setShowKeys] = useState(true);
   const [sheet, setSheet] = useState<
     'account' | 'to' | 'date' | 'repeat' | 'charges' | 'expense' | null
@@ -153,9 +153,9 @@ export default function Add() {
       : {
           ...base,
           type,
-          categoryId: categoryId!,
+          categoryId: expense?.categoryId ?? categoryId!,
           ...(taxed.length ? { charges: taxed } : {}),
-          ...(expense ? { paysBack: expense.id } : {}),
+          ...(expense?.id ? { paysBack: expense.id } : {}),
         };
     if (repeat) {
       const name = base.name || (transfer ? t('transfer') : nameOf(selected));
@@ -458,13 +458,15 @@ export default function Add() {
                   {dateText}
                 </Button>
               )}
-              <Button
-                kind="plain"
-                label={`${t('repeat.ask')} ${t(repeat ? `repeat.${repeat}` : 'repeat.once')}`}
-                onPress={() => setSheet('repeat')}
-              >
-                {t(repeat ? `repeat.${repeat}` : 'repeat.ask')}
-              </Button>
+              {!expense && (
+                <Button
+                  kind="plain"
+                  label={`${t('repeat.ask')} ${t(repeat ? `repeat.${repeat}` : 'repeat.once')}`}
+                  onPress={() => setSheet('repeat')}
+                >
+                  {t(repeat ? `repeat.${repeat}` : 'repeat.ask')}
+                </Button>
+              )}
               {keypad && forOne && (
                 <Button kind="plain" onPress={() => setSheet('expense')}>
                   {expenseText ? t('back.for', expenseText) : t('back.which')}
@@ -580,8 +582,8 @@ export default function Add() {
         />
       )}
       {sheet === 'expense' && (
-        <ExpenseSheet
-          value={pickedExpense?.id ?? null}
+        <PaidForSheet
+          value={pickedExpense}
           onPick={(picked) => {
             setExpense(picked);
             setSheet(null);

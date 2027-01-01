@@ -9,8 +9,8 @@ import { money, useText } from '../lib/text';
 import { ChargesRow, ChargesSheet } from './charges';
 import { DateSheet } from './date-sheet';
 import { Button, Field, Row, Sheet, Text } from './kit';
-import { ExpenseSheet, PaidBackRow, PaidBackSheet } from './paid-back';
-import type { Expense } from './paid-back';
+import { PaidBackRow, PaidBackSheet, PaidForSheet } from './paid-back';
+import type { PaidFor } from './paid-back';
 import { AccountSheet, CategorySheet } from './pickers';
 import { RepeatChips } from './repeat';
 
@@ -50,7 +50,13 @@ export function RecordSheet({
   const [toId, setTo] = useState(record.toAccountId);
   const [categoryId, setCategory] = useState(record.categoryId);
 
-  const [paysBack, setPaysBack] = useState<Expense | null>(record.paysBack);
+  // Money that came in for a whole category has no expense, and is in that spending category.
+  const spending =
+    record.type === 'income' &&
+    book.categories.find((c) => c.id === record.categoryId)?.type === 'expense';
+  const paidFor: PaidFor | null =
+    record.paysBack ?? (spending ? { id: null, name: '', categoryId: record.categoryId } : null);
+  const [paysBack, setPaysBack] = useState(paidFor);
   const [charges, setCharges] = useState(record.charges);
 
   const isTransfer = record.type === 'transfer';
@@ -79,11 +85,18 @@ export function RecordSheet({
     const before = BigInt(record.fee ?? 0);
     if (fee !== undefined && fee !== before)
       edits.push([{ fee: feeOf(fee) }, { fee: feeOf(before) }]);
-  } else if (paysBack?.id !== record.paysBack?.id) {
-    // Without an expense it is income again, and income needs a category of its own.
-    const link = (to: Expense | null, category: string | null): RecordChange =>
-      to ? { paysBack: to.id } : { paysBack: null, ...(category ? { categoryId: category } : {}) };
-    edits.push([link(paysBack, categoryId), link(record.paysBack, record.categoryId)]);
+  } else if (
+    paysBack?.id !== paidFor?.id ||
+    (paysBack && !paysBack.id && paysBack.categoryId !== paidFor?.categoryId)
+  ) {
+    // For nothing in particular it is income again, and needs an income category.
+    const link = (to: PaidFor | null, income: string | null): RecordChange => {
+      const category = to ? to.categoryId : income;
+      return to?.id
+        ? { paysBack: to.id }
+        : { paysBack: null, ...(category ? { categoryId: category } : {}) };
+    };
+    edits.push([link(paysBack, categoryId), link(paidFor, record.categoryId)]);
   } else if (categoryId && record.categoryId && categoryId !== record.categoryId) {
     edits.push([{ categoryId }, { categoryId: record.categoryId }]);
   }
@@ -169,8 +182,8 @@ export function RecordSheet({
   }
   if (step === 'expense') {
     return (
-      <ExpenseSheet
-        value={paysBack?.id ?? null}
+      <PaidForSheet
+        value={paysBack}
         onPick={(picked) => {
           setPaysBack(picked);
           if (!picked) setCategory(others?.id ?? null);
@@ -288,7 +301,7 @@ export function RecordSheet({
           />
         )}
         {/* It starts from what is saved, so changes come first. */}
-        {repeatable(record) && !edits.length && (
+        {repeatable(record) && !paidFor && !edits.length && (
           <Row
             title={t('repeat.ask')}
             end={value(t('repeat.once'))}

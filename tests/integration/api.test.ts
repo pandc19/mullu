@@ -458,12 +458,37 @@ describe('records', () => {
     };
     expect(await other.code('POST', '/records', attack)).toBe('not-found');
     expect(await me.code('PATCH', path, { paysBack: money.id })).toBe('invalid');
-    // Without an expense it needs an income category.
-    await me.book('PATCH', path, { paysBack: expense.id });
-    expect(await me.code('PATCH', path, { paysBack: null })).toBe('invalid');
     expect(await me.code('PATCH', `/records/${expense.id}`, { paysBack: expense.id })).toBe(
       'invalid',
     );
+  });
+
+  it('what others pay can be for a whole category, and does not repeat', async () => {
+    const { book, lunch, bank } = await withAccounts();
+    const [subscriptions, income] = ['subscriptions', 'paidBack'].map((k) => starter(book, k).id);
+    for (const name of ['Music', 'Films'])
+      await me.book('POST', '/records', lunch({ amount: '1000', name, categoryId: subscriptions }));
+    const part = lunch({ type: 'income', amount: '600', name: 'Alex', categoryId: subscriptions });
+    const paid = await me.book('POST', '/records', part);
+    expect(paid.month).toMatchObject({ spending: '1400', income: '0' });
+    expect(paid.month.spentIn).toMatchObject([{ id: subscriptions, spent: '1400' }]);
+    expect(paid.recent.find((r) => r.id === part.id)).toMatchObject({
+      type: 'income',
+      amount: '600',
+      paysBack: null,
+      categoryId: subscriptions,
+    });
+    const path = `/records/${part.id}`;
+    const asIncome = await me.book('PATCH', path, { paysBack: null, categoryId: income });
+    expect(asIncome.month).toMatchObject({ spending: '2000', income: '600' });
+    const again = await me.book('PATCH', path, { categoryId: subscriptions });
+    expect(again.month.spending).toBe('1400');
+
+    expect(await me.code('PATCH', path, { categoryId: bank })).toBe('invalid');
+    const repeat = { id: newId(), change: newId(), repeat: 'month:1', auto: true };
+    expect(await me.code('POST', `${path}/repeat`, { ...repeat, name: 'Alex' })).toBe('invalid');
+    const record = { ...part, id: newId() };
+    expect(await me.code('POST', '/rules', { ...repeat, record })).toBe('invalid');
   });
 
   it('a transfer changes its accounts, its amount and its fee', async () => {

@@ -798,7 +798,7 @@ test('others pay their part of an expense, from it or from Add', async ({ page, 
   await type(page, '5');
   await choice(page, 'Paid by others').click();
   await page.getByLabel('Who paid you?').fill('Sam');
-  await button(page, /^For which expense/).click();
+  await button(page, /^What is it for/).click();
   await button(page, /^Dinner out/).click();
   await button(page, 'Save $5.00').click();
   await expect(button(page, 'Amount: $0')).toBeVisible();
@@ -807,13 +807,36 @@ test('others pay their part of an expense, from it or from Add', async ({ page, 
 
   // For none after all: it is income again, and Undo links it back.
   await button(page, /^Sam/).click();
-  await button(page, /^For which expense/).click();
-  await button(page, 'For none of them').click();
+  await button(page, /^What is it for/).click();
+  await button(page, 'Nothing in particular').click();
   await button(page, 'Save changes').click();
   await expect(cards(page).getByRole('button')).toHaveText(['Food$20.00']);
   await expect(page.getByText('Money in: $5.00')).toBeVisible();
   await button(page, 'Undo').click();
   await expect(cards(page).getByRole('button')).toHaveText(['Food$15.00']);
+
+  // Or for a whole category, when it covers several things.
+  await button(page, /^Sam/).click();
+  await button(page, /^What is it for/).click();
+  await choice(page, 'A category').click();
+  await choice(page, 'Food').click();
+  await button(page, 'Done').click();
+  await button(page, 'Save changes').click();
+  await expect(button(page, /^Dinner out/)).toContainText('$20.00 is yours');
+  await expect(cards(page).getByRole('button')).toHaveText(['Food$15.00']);
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await go(page, 'Add');
+  await choice(page, 'Income').click();
+  await type(page, '2');
+  await choice(page, 'Paid by others').click();
+  await button(page, /^What is it for/).click();
+  await choice(page, 'A category').click();
+  await choice(page, 'Food').click();
+  await button(page, 'Done').click();
+  await button(page, 'Save $2.00').click();
+  await expect(button(page, 'Amount: $0')).toBeVisible();
+  await go(page, 'Home');
+  await expect(cards(page).getByRole('button')).toHaveText(['Food$13.00']);
 });
 
 test('budgets say what is left, and which category went over', async ({ page, email }) => {

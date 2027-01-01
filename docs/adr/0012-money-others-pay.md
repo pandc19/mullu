@@ -13,8 +13,9 @@ The owner pays for things others share, such as subscriptions and dinners, and g
 3. **It counts in the month when the money arrived.** A past month never changes because somebody paid late.
 4. **Several people can pay for one expense.** The expense shows how much came back and what is left as the user's.
 5. **It follows its expense** to another category, Undo included. Its own category can't be changed.
-6. **Choosing the expense is optional.** Without one it stays in the income category "Paid by others", and can be linked later. That is also how imported records are linked.
-7. **Linked money can't repeat by itself**, because each payment is for a different expense.
+6. **It can be for a whole category instead**, such as somebody's part of several subscriptions. It lowers that category and points to no expense.
+7. **Saying what it is for is optional.** Without it, the money stays in the income category "Paid by others", and can be linked later. That is also how imported records are linked.
+8. **It can't repeat by itself yet.** One for an expense is for a different one each time. One for a category could, but a series takes its kind from its category, and would become an expense.
 
 ## Alternatives
 

@@ -62,6 +62,11 @@ const isCategory = (row: Row, type: 'expense' | 'income') => {
   return row;
 };
 
+/** Money that comes in is income or, when others pay for something, less spending (ADR-0012). */
+const canReceive = (row: Row) => {
+  if (row.class !== 'income') isCategory(row, 'expense');
+};
+
 /** The two sides of a payment: an account, and a category or the account that receives. */
 export async function assertSides(
   tx: Tx,
@@ -149,7 +154,8 @@ export async function addRecord(tx: Tx, workspaceId: string, input: z.output<typ
       find = await load(tx, [accountId, categoryId, ...idsOf(charges)]);
       assertCharges(find, input.type, charges);
       holdsMoney(find(accountId));
-      isCategory(find(categoryId), paysBack ? 'expense' : input.type);
+      if (input.type === 'income') canReceive(find(categoryId));
+      else isCategory(find(categoryId), input.type);
       postings =
         input.type === 'expense'
           ? chargedExpense(accountId, categoryId, amount, charges)
@@ -258,10 +264,8 @@ export async function changeRecord(
       assertCharges(find, saved.type, charges);
       // An imported record may have no account, and keeps being one until it gets one.
       if (change.accountId) holdsMoney(find(accountId));
-      // Money for an expense stays in a spending category until it is income again.
-      const kept = paysBack === undefined && categoryId === category.accountId;
-      if (paysBack) isCategory(find(categoryId), 'expense');
-      else if (!kept) isCategory(find(categoryId), saved.type);
+      if (saved.type === 'income') canReceive(find(categoryId));
+      else if (categoryId !== category.accountId) isCategory(find(categoryId), saved.type);
       const typed = saved.type === 'expense' ? change.amount : change.amount && -change.amount;
       // Without a new amount it keeps its sign: money returned is a negative expense.
       const amount = typed ?? category.amount;

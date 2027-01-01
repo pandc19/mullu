@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useBook, useSearch } from '../lib/book';
 import { money, useText } from '../lib/text';
-import { Button, Field, Row, Sheet, Text } from './kit';
-import { AccountSheet } from './pickers';
+import { Button, Chip, Field, Row, Sheet, Text, Wrap } from './kit';
+import { AccountSheet, CategoryChips } from './pickers';
 
 /** An expense, as little as needed to choose it or pay for it. */
 export interface Expense {
@@ -13,6 +13,9 @@ export interface Expense {
   name: string;
   categoryId: string | null;
 }
+
+/** What somebody paid for: one expense or, without an ID, a whole category. */
+export type PaidFor = Omit<Expense, 'id'> & { id: string | null };
 
 /** "Paid back $8.00, $4.00 is yours". Nothing when nobody paid. */
 export function usePaidBack() {
@@ -159,19 +162,23 @@ export function PaidBackSheet({
   );
 }
 
-/** Finds the expense that somebody is paying for: a recent one, or any by searching. */
-export function ExpenseSheet({
+/** What somebody is paying for: an expense, recent or found by searching, or a category. */
+export function PaidForSheet({
   value,
   onPick,
   onClose,
 }: {
-  value: string | null;
-  /** Null: it is for none of them. */
-  onPick: (expense: Expense | null) => void;
+  value: PaidFor | null;
+  /** Null: for nothing in particular, so it is income. */
+  onPick: (picked: PaidFor | null) => void;
   onClose: () => void;
 }) {
   const { t, day, category, recordName } = useText();
   const { book } = useBook();
+  const [way, setWay] = useState<'expense' | 'category'>(
+    value && !value.id ? 'category' : 'expense',
+  );
+  const [categoryId, setCategory] = useState(value && !value.id ? value.categoryId : null);
   const [typed, setTyped] = useState('');
   const [text, setText] = useState('');
   useEffect(() => {
@@ -184,31 +191,50 @@ export function ExpenseSheet({
     .slice(0, typed.trim() ? 30 : 8);
   return (
     <Sheet title={t('back.which')} onClose={onClose}>
-      <Field
-        label={t('search.label')}
-        value={typed}
-        onChangeText={setTyped}
-        inputMode="search"
-        placeholder={t('search.placeholder')}
-        autoCorrect={false}
-      />
-      <View>
-        {list.map((r) => (
-          <Row
-            key={r.id}
-            title={recordName(r, book)}
-            detail={[
-              r.name && category(book.categories.find((c) => c.id === r.categoryId)),
-              day(r.date, book.today),
-            ]
-              .filter(Boolean)
-              .join(', ')}
-            end={<Text look="number">{money(r.total, book.workspace.currency)}</Text>}
-            onPress={() => onPick(r)}
-          />
+      <Wrap label={t('back.which')}>
+        {(['expense', 'category'] as const).map((w) => (
+          <Chip key={w} on={w === way} onPress={() => setWay(w)}>
+            {t(`back.${w}`)}
+          </Chip>
         ))}
-        {!list.length && <Text look="small">{t('search.none')}</Text>}
-      </View>
+      </Wrap>
+      {way === 'category' ? (
+        <>
+          <Text look="small">{t('back.categoryHint')}</Text>
+          <CategoryChips type="expense" value={categoryId} onPick={setCategory} />
+          <Button disabled={!categoryId} onPress={() => onPick({ id: null, name: '', categoryId })}>
+            {t('done')}
+          </Button>
+        </>
+      ) : (
+        <>
+          <Field
+            label={t('search.label')}
+            value={typed}
+            onChangeText={setTyped}
+            inputMode="search"
+            placeholder={t('search.placeholder')}
+            autoCorrect={false}
+          />
+          <View>
+            {list.map((r) => (
+              <Row
+                key={r.id}
+                title={recordName(r, book)}
+                detail={[
+                  r.name && category(book.categories.find((c) => c.id === r.categoryId)),
+                  day(r.date, book.today),
+                ]
+                  .filter(Boolean)
+                  .join(', ')}
+                end={<Text look="number">{money(r.total, book.workspace.currency)}</Text>}
+                onPress={() => onPick(r)}
+              />
+            ))}
+            {!list.length && <Text look="small">{t('search.none')}</Text>}
+          </View>
+        </>
+      )}
       {value && (
         <Button kind="second" onPress={() => onPick(null)}>
           {t('back.notOne')}

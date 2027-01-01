@@ -28,6 +28,7 @@ export const newRecord = z.discriminatedUnion('type', [
     type: z.enum(['expense', 'income']),
     ...record,
     accountId: id,
+    /** Income in a spending category is what others paid for it, and lowers that spending. */
     categoryId: id,
     /** Only in expenses. */
     charges: charges.optional(),
@@ -56,7 +57,7 @@ export const recordChange = z.object({
   categoryId: id.optional(),
   /** Only in expenses. All of them: what is not here is taken out. */
   charges: charges.optional(),
-  /** Only in income. Null makes it income again, in `categoryId`. */
+  /** Only in income. Null lets go of it: `categoryId` says where it goes. */
   paysBack: id.nullable().optional(),
 });
 
