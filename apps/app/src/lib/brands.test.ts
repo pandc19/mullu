@@ -4,6 +4,7 @@ import { brandOf, brands } from './brands';
 it('finds the service by how the name starts, in whole words', () => {
   expect(brandOf(' netflix family')?.name).toBe('Netflix');
   expect(brandOf('Disney+')?.name).toBe('Disney+');
+  expect(brandOf('apple one family')?.name).toBe('Apple One');
   expect(brandOf('Canvas shoes')).toBeUndefined();
   expect(brandOf('')).toBeUndefined();
 });
