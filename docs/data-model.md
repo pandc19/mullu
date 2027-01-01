@@ -133,6 +133,7 @@ Editing a posted transaction (not built yet) replaces its postings in one databa
 
 - **Spending:** sum of expense postings. Refunds, and what others pay for an expense or a category, reduce it in the month they arrive. Transfers, investments and card payments are excluded.
 - **Budget:** spending in a main category and its subcategories, against the latest amount set on or before that month. Hidden categories have none ([ADR-0010](adr/0010-budgets.md)).
+- **Average of a category:** its total, with its subcategories, in the full months of a year, divided by all those months. They start with the oldest record, when it is in that year, and the current month never counts. Months without spending do count, so the averages add up.
 - **Income:** sum of income postings with the sign reversed. What others pay is excluded once it is linked to an expense or is in a spending category ([ADR-0012](adr/0012-money-others-pay.md)).
 - **Savings rate:** (income - spending) / income.
 - **Net worth:** sum of asset and liability balances.

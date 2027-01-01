@@ -22,6 +22,16 @@ export const sum = (amounts: Iterable<Minor>): Minor => {
   return total;
 };
 
+/** An equal part of an amount, to the nearest cent. */
+export function average(total: Minor, parts: number): Minor {
+  const n = BigInt(parts);
+  const half = total < 0n ? -n : n;
+  return (total * 2n + half) / (n * 2n);
+}
+
+/** Up to a whole unit: 12.01 becomes 13. */
+export const roundUp = (amount: Minor): Minor => ((amount + 99n) / 100n) * 100n;
+
 /** Reads what a person types: "6.5", "1250" or "6,50". Undefined when it is not an amount. */
 export function parseMinor(text: string): Minor | undefined {
   const match = /^(\d{1,12})(?:[.,](\d{0,2}))?$/.exec(text.trim());

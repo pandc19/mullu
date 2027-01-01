@@ -1,13 +1,14 @@
-import { formatMinor, parseMinor, sum } from '@mullu/core';
+import { formatMinor, parseMinor, roundUp, sum } from '@mullu/core';
 import type { BudgetTotal, Spending } from '@mullu/schemas';
 import { useState } from 'react';
-import { View } from 'react-native';
-import { useBook } from '../lib/book';
-import { part } from '../lib/chart';
+import { Pressable, View } from 'react-native';
+import { useBook, useSpending } from '../lib/book';
+import { monthToAverage, part } from '../lib/chart';
 import { mainCategories } from '../lib/entry';
 import { money, useText } from '../lib/text';
 import { Bar } from './charts';
 import { AmountRow, Button, Sheet, Text } from './kit';
+import { useColors } from './theme';
 
 /** "$45.00 left", or "$5.00 over". */
 export function useLeft() {
@@ -39,20 +40,46 @@ export function BudgetSummary({ budget }: { budget: BudgetTotal }) {
   );
 }
 
-/** All budgets on one form, so setting them up is a single visit. */
-export function BudgetSheet({ now, onClose }: { now: Spending; onClose: () => void }) {
+const typedFrom = (cents: bigint) => formatMinor(cents).replace(/,|\.00$/g, '');
+
+/** All budgets on one form, so setting them up is a single visit. Averages help to choose. */
+export function BudgetSheet({
+  now,
+  averagesOf,
+  onClose,
+}: {
+  now: Spending;
+  /** A month of the year whose averages are shown. */
+  averagesOf?: string;
+  onClose: () => void;
+}) {
   const { t, category: nameOf } = useText();
   const { book, change, saving } = useBook();
+  const colors = useColors();
   const before = new Map(now.categories.map((c) => [c.id, c.limit]));
   const list = mainCategories(book.categories, 'expense');
   const [typed, setTyped] = useState<Record<string, string>>(() =>
     Object.fromEntries(
       list.flatMap(({ id }) => {
         const limit = before.get(id);
-        return limit ? [[id, formatMinor(BigInt(limit)).replace(/,|\.00$/g, '')]] : [];
+        return limit ? [[id, typedFrom(BigInt(limit))]] : [];
       }),
     ),
   );
+  const year = averagesOf ?? monthToAverage(book.today, now.first);
+  const averages = useSpending(year).data?.averages;
+  const usual = new Map(
+    (averages?.categories ?? []).flatMap(({ id, average }) =>
+      BigInt(average) > 0n ? [[id, BigInt(average)]] : [],
+    ),
+  );
+  const withAverage = list.filter(({ id }) => usual.has(id));
+  const empty = withAverage.filter(({ id }) => !typed[id]?.trim());
+  const fill = (some: typeof list) =>
+    setTyped({
+      ...typed,
+      ...Object.fromEntries(some.map(({ id }) => [id, typedFrom(roundUp(usual.get(id)!))])),
+    });
   // Empty or zero: no budget. Undefined: not an amount.
   const read = (id: string) => {
     const text = typed[id]?.trim();
@@ -79,6 +106,16 @@ export function BudgetSheet({ now, onClose }: { now: Spending; onClose: () => vo
 
   return (
     <Sheet title={t('spending.budgets')} detail={t('budget.hint')} onClose={onClose}>
+      {withAverage.length > 0 && (
+        <View style={{ alignItems: 'flex-start' }}>
+          <Text look="small">{t('average.hint', year.slice(0, 4))}</Text>
+          {empty.length > 0 && (
+            <Button kind="plain" onPress={() => fill(empty)}>
+              {t('average.fill')}
+            </Button>
+          )}
+        </View>
+      )}
       <View>
         {list.map((c) => (
           <AmountRow
@@ -86,6 +123,20 @@ export function BudgetSheet({ now, onClose }: { now: Spending; onClose: () => vo
             label={nameOf(c)}
             value={typed[c.id] ?? ''}
             wrong={read(c.id) === undefined}
+            hint={
+              usual.has(c.id) && (
+                <Pressable
+                  role="button"
+                  aria-label={`${t('average.use', money(usual.get(c.id)!, book.workspace.currency))}, ${nameOf(c)}`}
+                  hitSlop={8}
+                  onPress={() => fill([c])}
+                >
+                  <Text look="small" style={{ color: colors.action }}>
+                    {t('average.use', money(usual.get(c.id)!, book.workspace.currency))}
+                  </Text>
+                </Pressable>
+              )
+            }
             onChangeText={(text) => setTyped({ ...typed, [c.id]: text })}
           />
         ))}

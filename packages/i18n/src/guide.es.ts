@@ -99,6 +99,10 @@ Nada se registra hasta que lo confirmas.`,
   'guide.budget.a': `En Inicio, toca <spending.open>, luego <spending.budgets>, y escribe cuánto quieres gastar cada mes en cada categoría. Deja vacío lo que no quieras limitar.
 Se ponen una sola vez. Un cambio empieza este mes, y los meses pasados se quedan como estaban.
 Lo que sobra no pasa al mes siguiente.`,
+  'guide.average.q': '¿Cuánto presupuesto pongo en cada categoría?',
+  'guide.average.a': `En Inicio, toca <spending.open>, luego <spending.average>. Ves cuánto costó cada categoría en un mes normal de ese año. Las flechas cambian el año.
+Solo cuentan los meses completos, así que el mes actual queda fuera. Cada categoría se divide para todos esos meses, también los que no tienen gastos. Así, algo que pagas una vez al año muestra cuánto apartar cada mes.
+Para usar los promedios, toca <budget.set> o <budget.edit>. Cada categoría muestra su promedio y con un toque se llena. Puedes cambiarlo antes de guardar.`,
   'guide.categories.q': '¿Cómo cambio mis categorías?',
   'guide.categories.a': `En <nav.settings>, abre <settings.spending> o <settings.income>. Puedes agregarlas, cambiarles el nombre, moverlas u ocultarlas.
 También puedes crear una mientras registras un gasto: toca <new> al final de las categorías.

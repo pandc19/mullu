@@ -26,6 +26,7 @@ export default function CategorySpendingScreen() {
   const income = category.type === 'income';
   const list = (income ? data?.sources : data?.categories) ?? [];
   const own = list.find((c) => c.id === id);
+  const usual = data?.averages.categories.find((c) => c.id === id);
   const subs = list.flatMap((c) => {
     const sub = book.categories.find((x) => x.id === c.id);
     return sub?.parentId === id && c.spent !== '0' ? [{ name: nameOf(sub), spent: c.spent }] : [];
@@ -71,6 +72,11 @@ export default function CategorySpendingScreen() {
               onlyIncome={income}
               onPick={setMonth}
             />
+            {usual && (
+              <Text look="small">
+                {t('average.in', month.slice(0, 4), money(usual.average, currency))}
+              </Text>
+            )}
           </View>
           {rows.length > 0 && (
             <View>

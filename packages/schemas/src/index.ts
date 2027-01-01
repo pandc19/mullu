@@ -328,6 +328,24 @@ export interface CategorySpending {
   limit: string | null;
   left: string | null;
 }
+/** What a normal month costs, from the full months of one year. */
+export interface Averages {
+  /** Full months with the book in use. The current month never counts. */
+  months: number;
+  /** Each month, in the whole book. */
+  spending: string;
+  income: string;
+  /** Spending and income categories, the largest first. Empty without a full month. */
+  categories: CategoryAverage[];
+}
+export interface CategoryAverage {
+  id: string;
+  /** In those months, with all its subcategories. */
+  total: string;
+  average: string;
+  /** In how many of them something was recorded. */
+  used: number;
+}
 /** Where the money went in a month, and how its year is going. */
 export interface Spending {
   month: string;
@@ -349,6 +367,8 @@ export interface Spending {
     /** Part of the income that was kept, in percent. Null without income. */
     rate: number | null;
   };
+  /** Of the same year. */
+  averages: Averages;
 }
 
 /**

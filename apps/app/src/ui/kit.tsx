@@ -201,15 +201,17 @@ export function Field({
 export function AmountRow({
   label,
   wrong,
+  hint,
   ...rest
-}: TextInputProps & { label: string; wrong?: boolean }) {
+}: TextInputProps & { label: string; wrong?: boolean; hint?: ReactNode }) {
   const c = useColors();
   const { book } = useBook();
   return (
     <View style={[s.inline, { paddingVertical: 3 }]}>
-      <Text look="bold" style={{ flex: 1 }}>
-        {label}
-      </Text>
+      <View style={{ flex: 1 }}>
+        <Text look="bold">{label}</Text>
+        {hint}
+      </View>
       <Text look="quiet">{book.workspace.currency === 'USD' ? '$' : book.workspace.currency}</Text>
       <TextInput
         aria-label={label}

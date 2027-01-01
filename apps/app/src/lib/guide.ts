@@ -35,6 +35,7 @@ export const guide = {
   others: { paidBack: add, monthly: ['/payers', 'payers.title'] },
   plan: {
     budget: ['/spending?view=budgets', 'spending.budgets'],
+    average: ['/spending?view=average', 'spending.average'],
     categories: ['/settings/expense', 'settings.spending'],
   },
 } as const satisfies Record<string, Record<string, Place | null>>;

@@ -3,7 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useBook, useSpending } from '../../lib/book';
-import { part } from '../../lib/chart';
+import { monthToAverage, part } from '../../lib/chart';
 import { money, useText } from '../../lib/text';
 import { BudgetSheet, BudgetSummary, useLeft } from '../../ui/budgets';
 import { BarRow, MonthsChart } from '../../ui/charts';
@@ -12,13 +12,14 @@ import { Button, Chip, Heading, Page, Text, Wrap } from '../../ui/kit';
 import { LoadError, MonthBar } from '../../ui/month';
 import { Empty } from '../../ui/records';
 
-const views = ['budgets', 'categories', 'year'] as const;
+const views = ['budgets', 'categories', 'year', 'average'] as const;
 type View_ = (typeof views)[number];
 
-/** Three questions, one at a time: what is left, where it went, and how the year is going. */
+/** One question at a time: what is left, where it went, how the year is going and what is normal. */
 export default function SpendingScreen() {
   const { t } = useText();
   const { book } = useBook();
+  const router = useRouter();
   const params = useLocalSearchParams<{ view?: string; month?: string }>();
   const current = book.today.slice(0, 7);
   const [view, setView] = useState<View_>(
@@ -26,40 +27,48 @@ export default function SpendingScreen() {
   );
   const [month, setMonth] = useState(params.month ?? current);
   const { data, error, refetch } = useSpending(month);
+  // Back from a category finds the same view.
+  const show = (next: View_) => {
+    setView(next);
+    router.setParams({ view: next });
+  };
   return (
     <Page>
       <Heading title={t('spending.title')} back="/home" />
       <Wrap label={t('spending.title')}>
         {views.map((v) => (
-          <Chip key={v} on={v === view} onPress={() => setView(v)}>
+          <Chip key={v} on={v === view} onPress={() => show(v)}>
             {t(`spending.${v}`)}
           </Chip>
         ))}
       </Wrap>
       <View style={{ height: 14 }} />
-      <MonthBar
-        month={month}
-        first={data?.first}
-        byYear={view === 'year'}
-        onMove={setMonth}
-        detail={
-          view === 'categories' && (
-            <Text look="small">
-              {data
-                ? `${t('spending.spent')} ${money(data.total.spending, book.workspace.currency)}`
-                : ' '}
-            </Text>
-          )
-        }
-      />
+      {view === 'average' && data && <Average first={data.first} />}
+      {view !== 'average' && (
+        <MonthBar
+          month={month}
+          first={data?.first}
+          byYear={view === 'year'}
+          onMove={setMonth}
+          detail={
+            view === 'categories' && (
+              <Text look="small">
+                {data
+                  ? `${t('spending.spent')} ${money(data.total.spending, book.workspace.currency)}`
+                  : ' '}
+              </Text>
+            )
+          }
+        />
+      )}
       <View style={{ height: 10 }} />
       {data ? (
-        view === 'budgets' ? (
+        view === 'average' ? null : view === 'budgets' ? (
           <Budgets data={data} />
         ) : view === 'categories' ? (
           <Categories data={data} />
         ) : (
-          <Year data={data} onPick={setMonth} onOpen={() => setView('categories')} month={month} />
+          <Year data={data} onPick={setMonth} onOpen={() => show('categories')} month={month} />
         )
       ) : error ? (
         <LoadError onRetry={() => void refetch()} />
@@ -143,6 +152,71 @@ function Categories({ data }: { data: Spending }) {
       onPress={() => open(c.id)}
     />
   ));
+}
+
+/** What each category costs in a normal month of a year, to choose its budget. */
+function Average({ first }: { first: string }) {
+  const { t, category: nameOf } = useText();
+  const { book } = useBook();
+  const [month, setMonth] = useState(() => monthToAverage(book.today, first));
+  const [editing, setEditing] = useState(false);
+  const { data, error, refetch } = useSpending(month);
+  const now = useSpending(book.today.slice(0, 7)).data;
+  const open = useOpen(month);
+  const currency = book.workspace.currency;
+  const averages = data?.averages;
+  const list = (averages?.categories ?? []).flatMap((c) => {
+    const category = book.categories.find((x) => x.id === c.id);
+    return category?.type === 'expense' && !category.parentId ? [{ ...c, category }] : [];
+  });
+  return (
+    <>
+      <MonthBar
+        month={month}
+        first={first}
+        byYear
+        onMove={setMonth}
+        detail={
+          averages && averages.months > 0 ? (
+            <>
+              <Text look="small">{t('average.spent', money(averages.spending, currency))}</Text>
+              <Text look="small">{t('average.received', money(averages.income, currency))}</Text>
+            </>
+          ) : null
+        }
+      />
+      <View style={{ height: 10 }} />
+      {averages ? (
+        <>
+          {list.length ? (
+            list.map((c) => (
+              <BarRow
+                key={c.id}
+                title={nameOf(c.category)}
+                end={t('average.each', money(c.average, currency))}
+                detail={t('average.detail', money(c.total, currency), c.used, averages.months)}
+                size={part(c.average, list[0]!.average)}
+                onPress={() => open(c.id)}
+              />
+            ))
+          ) : (
+            <Empty>{t('average.none')}</Empty>
+          )}
+          {now && list.length > 0 && (
+            <Button style={{ marginTop: 14 }} onPress={() => setEditing(true)}>
+              {t(now.budget ? 'budget.edit' : 'budget.set')}
+            </Button>
+          )}
+          <Ask topic="average" />
+          {editing && now && (
+            <BudgetSheet now={now} averagesOf={month} onClose={() => setEditing(false)} />
+          )}
+        </>
+      ) : error ? (
+        <LoadError onRetry={() => void refetch()} />
+      ) : null}
+    </>
+  );
 }
 
 function Year({

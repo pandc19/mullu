@@ -185,3 +185,49 @@ describe('the year', () => {
     expect((await spending('2027-03')).total).toMatchObject({ spending: '40', income: '0' });
   });
 });
+
+describe('the average', () => {
+  const brief = async (month: string) => {
+    const { averages } = await spending(month);
+    return { ...averages, categories: averages.categories.map((c) => ({ ...c })) };
+  };
+
+  it('divides by every full month since the first record, used or not', async () => {
+    await record('expense', '3000', 'groceries', '2026-11-20');
+    await record('expense', '1001', 'food', '2026-12-31');
+    await record('expense', '2000', 'fun', '2026-12-01');
+    await record('income', '9000', 'salary', '2026-12-01');
+    await record('expense', '600', 'food', '2027-01-31');
+    await record('expense', '77777', 'food', '2027-03-01');
+    expect(await brief('2026-05')).toEqual({
+      months: 2,
+      spending: '3001',
+      income: '4500',
+      categories: [
+        { id: starter('salary'), total: '9000', average: '4500', used: 1 },
+        { id: starter('food'), total: '4001', average: '2001', used: 2 },
+        { id: starter('groceries'), total: '3000', average: '1500', used: 1 },
+        { id: starter('fun'), total: '2000', average: '1000', used: 1 },
+      ],
+    });
+    // January and February. March is not over.
+    expect(await brief('2027-03')).toMatchObject({
+      months: 2,
+      spending: '300',
+      categories: [{ id: starter('food'), total: '600', average: '300', used: 1 }],
+    });
+  });
+
+  it('is the same seen from one category, and empty without a full month', async () => {
+    const none = { months: 0, spending: '0', income: '0', categories: [] };
+    expect(await brief('2027-03')).toEqual(none);
+    await record('expense', '500', 'food');
+    expect(await brief('2027-03')).toEqual(none);
+    await record('expense', '900', 'rent', '2027-01-10');
+    await record('expense', '400', 'food', '2027-02-10');
+    const { averages } = await spending('2027-03', 'food');
+    expect(averages.months).toBe(2);
+    expect(averages.categories.find((c) => c.id === starter('food'))?.average).toBe('200');
+    expect((await spending('2026-12')).averages).toEqual(none);
+  });
+});
