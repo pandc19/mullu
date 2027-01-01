@@ -49,7 +49,7 @@ export function mainCategories(categories: Category[], type: Category['type']): 
     .map(({ c }) => c);
 }
 
-/** What to ask in the note: who it was, when somebody paid back. */
+/** What to ask in the note: who it was, when somebody paid their part. */
 export const noteText = (category: Category | undefined) =>
   category?.starterKey === 'paidBack'
     ? ({ label: 'add.who', placeholder: 'add.whoPlaceholder' } as const)

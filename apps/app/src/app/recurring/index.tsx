@@ -46,7 +46,7 @@ export default function Recurring() {
   );
   return (
     <Page>
-      <Heading title={t('rules.title')}>
+      <Heading title={t('rules.title')} back="/settings">
         <Button kind="plain" label={t('rules.new')} onPress={() => setAdding(true)}>
           + {t('add')}
         </Button>

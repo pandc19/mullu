@@ -6,7 +6,6 @@ import { useColors } from './theme';
 
 const tabs = [
   ['/home', 'nav.home'],
-  ['/recurring', 'nav.recurring'],
   ['/', 'nav.add'],
   ['/accounts', 'nav.accounts'],
   ['/settings', 'nav.settings'],
@@ -18,7 +17,8 @@ export function NavBar() {
   const at = usePathname();
   // Screens opened from a tab keep it marked.
   const path =
-    (['/settings', '/accounts', '/recurring'] as const).find((tab) => at.startsWith(tab)) ??
+    (['/settings', '/accounts'] as const).find((tab) => at.startsWith(tab)) ??
+    (at.startsWith('/recurring') ? '/settings' : null) ??
     (at === '/' ? '/' : '/home');
   const router = useRouter();
   return (
@@ -33,7 +33,7 @@ export function NavBar() {
           aria-current={path === href ? 'page' : undefined}
           onPress={() => router.navigate(href)}
           style={{
-            // Wider for a longer word, so five fit on a small phone in any language.
+            // Wider for a longer word, so they fit on a small phone in any language.
             flexGrow: 1,
             paddingHorizontal: 4,
             minHeight: 48,

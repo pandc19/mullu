@@ -227,7 +227,7 @@ export default function Add() {
             onPress={() => {
               const picked = x.id === categoryId ? x.parentId : x.id;
               setCategoryId(picked);
-              // Money paid back says little without who paid it, so that is asked at once.
+              // Somebody's part of an expense says little without who paid it, so that is asked at once.
               if (picked && x.starterKey === 'paidBack' && cents > 0n && note === null) {
                 setNote('');
                 setShowKeys(false);

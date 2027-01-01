@@ -11,7 +11,6 @@ export const en = {
 
   // Navigation
   'nav.home': 'Home',
-  'nav.recurring': 'Recurring',
   'nav.add': 'Add',
   'nav.accounts': 'Accounts',
   'nav.settings': 'Settings',
@@ -50,7 +49,7 @@ export const en = {
   'add.yesterday': 'Yesterday',
   'add.note': 'Add a note',
   'add.notePlaceholder': 'Where or what for',
-  'add.who': 'Who paid you back?',
+  'add.who': 'Who paid you?',
   'add.whoPlaceholder': 'Their name, and what for if you like',
   'add.again': 'Again',
   'add.deleteDigit': 'Delete digit',
@@ -407,6 +406,6 @@ export const en = {
   'starter.freelance': 'Freelance',
   'starter.bonus': 'Bonus',
   'starter.interest': 'Interest',
-  'starter.paidBack': 'Paid back to me',
+  'starter.paidBack': 'Shared expenses',
   'starter.otherIncome': 'Other',
 } as const;

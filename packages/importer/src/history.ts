@@ -187,12 +187,16 @@ function answerFor(line: HistoryLine, answers: Map<string, string>): string | un
 
 type NewRow = typeof schema.account.$inferInsert & { id: string };
 type Category = Pick<NewRow, 'id' | 'name' | 'class' | 'parentId' | 'starterKey'>;
+/** Names that starter categories had, so a review file filled in back then still works. */
+const former: Record<string, string[]> = { paidBack: ['Paid back to me', 'Me devolvieron'] };
+
 /** Finds a category by its name in any language: "Food > Groceries" or just "Groceries". */
 function finder(categories: Category[]) {
   const names = (c: Category) => {
     const starter = `starter.${c.starterKey}`;
     return [
       c.name,
+      ...(former[c.starterKey ?? ''] ?? []),
       ...(isTextKey(starter)
         ? (Object.keys(languageNames) as Language[]).map((l) => translate(l, starter))
         : []),

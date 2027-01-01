@@ -169,3 +169,13 @@ it('stops when an answer is missing or unknown, and warns about what was typed t
   await me.book('POST', '/records', { id: newId(), ...typed, accountId: account, categoryId });
   expect((await save()).repeated).toEqual(['2026-01-10 34.49 Pizza']);
 });
+
+it('understands the name a starter category had when the review file was filled in', async () => {
+  const shared = start.categories.find((c) => c.starterKey === 'paidBack')!.id;
+  for (const salary of ['Paid back to me', 'Me devolvieron', 'Shared expenses']) {
+    await save(answers({ salary }));
+    const { categories } = await me.book();
+    expect(categories.find((c) => c.id === shared)!.records, salary).toBeGreaterThan(0);
+    await inWorkspace(connection.db, start.workspace.id, removeHistory);
+  }
+});

@@ -10,7 +10,6 @@ export const es: Texts = {
   signOut: 'Salir',
 
   'nav.home': 'Inicio',
-  'nav.recurring': 'Recurrentes',
   'nav.add': 'Agregar',
   'nav.accounts': 'Cuentas',
   'nav.settings': 'Ajustes',
@@ -47,7 +46,7 @@ export const es: Texts = {
   'add.yesterday': 'Ayer',
   'add.note': 'Agregar nota',
   'add.notePlaceholder': 'Dónde o para qué',
-  'add.who': '¿Quién te devolvió?',
+  'add.who': '¿Quién te pagó?',
   'add.whoPlaceholder': 'Su nombre y, si quieres, de qué',
   'add.again': 'Otra vez',
   'add.deleteDigit': 'Borrar dígito',
@@ -398,6 +397,6 @@ export const es: Texts = {
   'starter.freelance': 'Trabajos extra',
   'starter.bonus': 'Bonos',
   'starter.interest': 'Intereses',
-  'starter.paidBack': 'Me devolvieron',
+  'starter.paidBack': 'Gastos compartidos',
   'starter.otherIncome': 'Otros',
 };
