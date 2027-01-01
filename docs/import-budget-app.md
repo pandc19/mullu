@@ -88,13 +88,13 @@ The staging database can't be reached from outside the droplet, so the import go
 
 **Before:** deploy the latest `main`, replace the export in `data/` with a new one, complete the review file, and run a backup of `mullu-staging` in Coolify.
 
-**1. Find the database.** This prints each database container with its private address:
+**1. Find the database.** In Coolify, open the terminal of the server (not of the app) and run this. It prints the private address of each PostgreSQL container. Use the one of `shared-postgres`; `coolify-db` is Coolify's own:
 
 ```sh
-ssh -o IdentitiesOnly=yes -i ~/.ssh/shared_apps_ed25519 root@<ip> "docker ps -q --filter ancestor=postgres:18 | xargs docker inspect -f '{{.Name}} {{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}'"
+docker inspect -f '{{.Name}} {{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' $(docker ps --format '{{.Names}} {{.Image}}' | grep postgres | cut -d' ' -f1)
 ```
 
-If it prints nothing, run `docker ps` there to find the container.
+The rest runs on the laptop, because the export and the import command are only there.
 
 **2. Open the tunnel,** with that address. It prints nothing and stays open: leave this terminal alone.
 
