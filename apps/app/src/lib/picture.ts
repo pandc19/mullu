@@ -36,17 +36,29 @@ async function shrink(file: File): Promise<string> {
   return canvas.toDataURL('image/jpeg', 0.88);
 }
 
+const ID = 'picture-input';
+
 /** Asks for a picture. Null when the user closes the picker; an error when it can't be read. */
 export function pickPicture(): Promise<string | null> {
   return new Promise((resolve, reject) => {
+    // Older iPhones don't say when the picker is closed, so one can be left from before.
+    document.getElementById(ID)?.remove();
     const input = document.createElement('input');
+    input.id = ID;
     input.type = 'file';
     input.accept = 'image/*';
-    input.oncancel = () => resolve(null);
+    input.hidden = true;
+    // Outside the page, an iPhone can discard it while the picker is open, and the choice is lost.
+    document.body.append(input);
+    input.oncancel = () => {
+      input.remove();
+      resolve(null);
+    };
     input.onchange = () => {
       const file = input.files?.[0];
-      if (file) shrink(file).then(resolve, reject);
-      else resolve(null);
+      (file ? shrink(file) : Promise.resolve(null))
+        .then(resolve, reject)
+        .finally(() => input.remove());
     };
     input.click();
   });

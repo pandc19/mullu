@@ -343,7 +343,12 @@ test('an account gets an icon, then a picture that shows on its records', async 
     await button(page, 'Change icon or picture').click();
     const picker = page.waitForEvent('filechooser');
     await button(page, 'Use my own picture').click();
-    await (await picker).setFiles(file);
+    const chooser = await picker;
+    // An iPhone loses the choice when the input is not in the page.
+    const input = page.locator('input[type=file]');
+    await expect(input).toHaveCount(1);
+    await chooser.setFiles(file);
+    await expect(input).toHaveCount(0);
   };
   await signIn(page, email);
   await addAccount(page, 'Cash', 'Cash', '50');
