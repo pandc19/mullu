@@ -231,3 +231,106 @@ describe('the average', () => {
     expect((await spending('2026-12')).averages).toEqual(none);
   });
 });
+
+describe('money set aside', () => {
+  const account = async (name: string, kind: string, balance = '0') => {
+    const id = newId();
+    await me.book('POST', '/accounts', { id, name, kind, balance });
+    return id;
+  };
+  const move = (from: string, to: string, amount: string, date = '2027-03-10') =>
+    me.book('POST', '/records', {
+      id: newId(),
+      type: 'transfer',
+      amount,
+      date,
+      name: '',
+      accountId: from,
+      toAccountId: to,
+    });
+  const plan = (categoryId: string, amount: string | null) =>
+    me.book('PUT', '/budgets', { budgets: [{ categoryId, amount }] });
+
+  it('is filled by what moves there, and is never spending', async () => {
+    const [house, loan] = [
+      await account('House', 'savings', '5000'),
+      await account('Loan', 'loan', '90000'),
+    ];
+    await plan(house, '40000');
+    const book = await plan(loan, '20000');
+    expect(book.budget).toBeNull();
+    expect(book.aside).toMatchObject({ planned: '60000', moved: '0', missing: '60000' });
+    await move(bank, house, '50000');
+    await move(house, bank, '1000');
+    // A corrected balance is not money that was moved.
+    await me.book('POST', `/accounts/${house}/balance`, {
+      id: newId(),
+      balance: '99900',
+      record: true,
+    });
+    const after = await move(bank, loan, '5000');
+    expect(after.month.spending).toBe('0');
+    expect(after.aside).toEqual({
+      planned: '60000',
+      moved: '54000',
+      missing: '15000',
+      accounts: [
+        { id: house, planned: '40000', moved: '49000', missing: '0' },
+        { id: loan, planned: '20000', moved: '5000', missing: '15000' },
+      ],
+    });
+    // From this month on, like any budget.
+    expect((await spending('2027-02')).aside).toBeNull();
+    travel('2027-04-02');
+    expect((await me.book()).aside).toMatchObject({ planned: '60000', moved: '0' });
+    expect((await plan(loan, null)).aside).toMatchObject({ planned: '40000' });
+    expect((await me.book('PATCH', `/accounts/${house}`, { hidden: true })).aside).toBeNull();
+  });
+
+  it('comes out of the income with the budgets, and the rest has no plan', async () => {
+    const house = await account('House', 'savings');
+    await record('income', '100000', 'salary');
+    await me.book('POST', '/rules', {
+      id: newId(),
+      change: newId(),
+      repeat: 'month:1',
+      auto: false,
+      record: {
+        id: newId(),
+        type: 'income',
+        amount: '30000',
+        date: '2027-03-20',
+        name: 'Rent',
+        accountId: bank,
+        categoryId: starter('salary'),
+      },
+    });
+    await set({ food: '20000', fun: '5000' });
+    await plan(house, '40000');
+    await record('expense', '6000', 'fun');
+    await record('expense', '3000', 'rent');
+    await move(bank, house, '10000');
+    const now = await spending('2027-03');
+    expect(now.plan).toEqual({
+      income: '130000',
+      pending: '30000',
+      budgets: '25000',
+      outside: '4000',
+      aside: '40000',
+      free: '61000',
+    });
+    expect(now.saved).toEqual({ total: '91000', moved: '10000', rest: '81000' });
+    expect((await spending('2027-02')).plan).toBeNull();
+  });
+
+  it('only goes to savings, investments and loans of the same budget', async () => {
+    const put = (id: string) =>
+      me.code('PUT', '/budgets', { budgets: [{ categoryId: id, amount: '100' }] });
+    expect(await put(bank)).toBe('invalid');
+    expect(await put(await account('Visa', 'card'))).toBe('invalid');
+    const house = await account('House', 'savings');
+    const other = await api.person(`Planner${++people}`);
+    const body = { budgets: [{ categoryId: house, amount: '100' }] };
+    expect(await other.code('PUT', '/budgets', body)).toBe('not-found');
+  });
+});

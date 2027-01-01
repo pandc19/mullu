@@ -105,6 +105,12 @@ Nada se registra hasta que lo confirmas.`,
   'guide.budget.a': `En Inicio, toca <spending.open>, luego <spending.budgets>, y escribe cuánto quieres gastar cada mes en cada categoría. Deja vacío lo que no quieras limitar.
 Se ponen una sola vez. Un cambio empieza este mes, y los meses pasados se quedan como estaban.
 Lo que sobra no pasa al mes siguiente.`,
+  'guide.aside.q': '¿Cómo me aseguro de ahorrar cada mes?',
+  'guide.aside.a': `1. En Inicio, toca <spending.open>, luego <spending.budgets>, y luego <budget.set> o <budget.edit>.
+2. En <aside.title>, escribe cuánto pasar cada mes a cada cuenta de ahorros o de inversión, o cuánto pagar de un préstamo. Si una meta tiene fecha, con un toque se llena lo que necesita.
+Inicio dice <aside.missing> hasta que lo pases. Tócalo, luego toca la cuenta, y la transferencia ya está llena. Para no olvidarlo, haz que esa transferencia se repita el día después de tu sueldo.
+No es un gasto, porque el dinero sigue siendo tuyo. <plan.title> lo resta de tus ingresos junto con tus presupuestos, y muestra cuánto queda.
+Cuando termina el mes, <saved.title> muestra lo que recibiste y no gastaste, y cuánto de eso pasaste.`,
   'guide.average.q': '¿Cuánto presupuesto pongo en cada categoría?',
   'guide.average.a': `En Inicio, toca <spending.open>, luego <spending.average>. Ves cuánto costó cada categoría en un mes normal de ese año. Las flechas cambian el año.
 Solo cuentan los meses completos, así que el mes actual queda fuera. Cada categoría se divide para todos esos meses, también los que no tienen gastos. Así, algo que pagas una vez al año muestra cuánto apartar cada mes.

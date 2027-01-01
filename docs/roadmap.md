@@ -53,6 +53,7 @@ Phases are ordered by dependency. Each one ends with something usable and a clea
 - [x] Limit and dates of credit cards
 - [x] Monthly average of each category, to choose budgets
 - [x] Splitting an expense, and who still owes their part
+- [x] Money to set aside each month, and what was really saved
 - [ ] Native iOS build
 
 ## Phase 2: Insight

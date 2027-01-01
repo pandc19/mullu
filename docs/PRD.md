@@ -99,6 +99,7 @@ Priority: **P0** needed to switch from the current app, **P1** the reason to pre
 | ID | Requirement | Priority |
 |---|---|---|
 | B1 | Monthly budget per main category, set on one form. A change starts this month, and past months keep theirs | P0 |
+| B9 | Plan how much to set aside each month in savings, investments or loans, on the form of the budgets. Home says what is still to be moved, and two taps move it. The month shows its income, less budgets and what is set aside, and at the end what was really saved and where it is | P0 |
 | B6 | Carry over what was left of a budget to the next month | P2 |
 | B7 | See spending by category, by month and against the budget, and open a category to its subcategories and records | P0 |
 | B8 | See what each category costs in a normal month of a year, from its full months, and fill the budgets from it with a tap | P0 |

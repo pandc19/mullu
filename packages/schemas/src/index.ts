@@ -45,6 +45,14 @@ export const groupOf = (kind: AccountKind) =>
 export const goalKinds = ['savings', 'investment'] as const satisfies readonly AccountKind[];
 export const holdsGoals = (kind: AccountKind) =>
   (goalKinds as readonly AccountKind[]).includes(kind);
+/** Where money can be set aside each month: it is still the user's, or it lowers a debt. */
+export const asideKinds = [
+  'savings',
+  'investment',
+  'loan',
+] as const satisfies readonly AccountKind[];
+export const canSetAside = (kind: AccountKind) =>
+  (asideKinds as readonly AccountKind[]).includes(kind);
 /** What an account can look like. The app draws each icon. */
 export const accountIcons = [
   'bank',
@@ -306,6 +314,8 @@ export interface Book {
   };
   /** This month's budgets together. Null when there are none. */
   budget: BudgetTotal | null;
+  /** What to set aside this month. Null when nothing is planned. */
+  aside: Aside | null;
   accounts: Account[];
   categories: Category[];
   /** Recurring payments, the next one to happen first. Stopped ones go last. */
@@ -367,6 +377,35 @@ export interface CategoryAverage {
   /** In how many of them something was recorded. */
   used: number;
 }
+/** What the user wants to move each month to savings, investments or loans, and what was moved. */
+export interface Aside {
+  planned: string;
+  moved: string;
+  /** What is still to be moved, the accounts that have more than planned apart. */
+  missing: string;
+  /** Only accounts with a plan. */
+  accounts: { id: string; planned: string; moved: string; missing: string }[];
+}
+/** What was received and not spent, and where it is. */
+export interface Saved {
+  total: string;
+  /** In savings, investments and loans. Below zero when more was taken out. */
+  moved: string;
+  /** In everyday accounts, less what was bought with the cards. */
+  rest: string;
+}
+/** What this month's income is for. */
+export interface MonthPlan {
+  /** Received, and recurring income still to come this month. */
+  income: string;
+  pending: string;
+  budgets: string;
+  /** Spent over a budget, or where there is none. */
+  outside: string;
+  aside: string;
+  /** Below zero when more is planned than received. */
+  free: string;
+}
 /** Where the money went in a month, and how its year is going. */
 export interface Spending {
   month: string;
@@ -380,6 +419,11 @@ export interface Spending {
   budget: BudgetTotal | null;
   /** Spent in this month where there is no budget. */
   unbudgeted: string;
+  /** Null when nothing is planned. */
+  aside: Aside | null;
+  saved: Saved;
+  /** Only in the current month. */
+  plan: MonthPlan | null;
   year: {
     months: MonthTotal[];
     spending: string;

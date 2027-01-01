@@ -1,5 +1,6 @@
 import { formatMinor, parseMinor, roundUp, sum } from '@mullu/core';
 import type { BudgetTotal, Spending } from '@mullu/schemas';
+import { canSetAside } from '@mullu/schemas';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useBook, useSpending } from '../lib/book';
@@ -56,16 +57,25 @@ export function BudgetSheet({
   const { t, category: nameOf } = useText();
   const { book, change, saving } = useBook();
   const colors = useColors();
-  const before = new Map(now.categories.map((c) => [c.id, c.limit]));
+  const before = new Map([
+    ...now.categories.map((c) => [c.id, c.limit] as const),
+    ...(now.aside?.accounts ?? []).map((a) => [a.id, a.planned] as const),
+  ]);
   const list = mainCategories(book.categories, 'expense');
+  const places = book.accounts.filter((a) => !a.hidden && canSetAside(a.kind));
+  // What the goals of an account with a date ask for.
+  const forGoals = (accountId: string) =>
+    sum(book.goals.filter((g) => g.accountId === accountId).map((g) => BigInt(g.monthly ?? 0)));
   const [typed, setTyped] = useState<Record<string, string>>(() =>
     Object.fromEntries(
-      list.flatMap(({ id }) => {
+      [...places, ...list].flatMap(({ id }) => {
         const limit = before.get(id);
         return limit ? [[id, typedFrom(BigInt(limit))]] : [];
       }),
     ),
   );
+  const totalOf = (some: { id: string }[]) =>
+    sum(some.map(({ id }) => values.find((v) => v.id === id)?.cents ?? 0n));
   const year = averagesOf ?? monthToAverage(book.today, now.first);
   const averages = useSpending(year).data?.averages;
   const usual = new Map(
@@ -87,7 +97,7 @@ export function BudgetSheet({
     const cents = parseMinor(text);
     return cents === 0n ? null : cents;
   };
-  const values = list.map(({ id }) => ({ id, cents: read(id) }));
+  const values = [...places, ...list].map(({ id }) => ({ id, cents: read(id) }));
   const wrong = values.some(({ cents }) => cents === undefined);
   const changed = values.filter(
     ({ id, cents }) => String(cents) !== String(before.get(id) ?? null),
@@ -106,6 +116,38 @@ export function BudgetSheet({
 
   return (
     <Sheet title={t('spending.budgets')} detail={t('budget.hint')} onClose={onClose}>
+      <View>
+        <Text look="heading">{t('aside.title')}</Text>
+        <Text look="small">{t(places.length ? 'aside.hint' : 'aside.needsAccount')}</Text>
+        {places.map((a) => {
+          const goals = forGoals(a.id);
+          const words = t('aside.goals', money(goals, a.currency));
+          return (
+            <AmountRow
+              key={a.id}
+              label={a.name}
+              value={typed[a.id] ?? ''}
+              wrong={read(a.id) === undefined}
+              hint={
+                goals > 0n && (
+                  <Pressable
+                    role="button"
+                    aria-label={`${words}, ${a.name}`}
+                    hitSlop={8}
+                    onPress={() => setTyped({ ...typed, [a.id]: typedFrom(roundUp(goals)) })}
+                  >
+                    <Text look="small" style={{ color: colors.action }}>
+                      {words}
+                    </Text>
+                  </Pressable>
+                )
+              }
+              onChangeText={(text) => setTyped({ ...typed, [a.id]: text })}
+            />
+          );
+        })}
+      </View>
+      <Text look="heading">{t('budget.spend')}</Text>
       {withAverage.length > 0 && (
         <View style={{ alignItems: 'flex-start' }}>
           <Text look="small">{t('average.hint', year.slice(0, 4))}</Text>
@@ -141,12 +183,22 @@ export function BudgetSheet({
           />
         ))}
       </View>
-      <Text look="bold">
-        {t(
-          'budget.total',
-          money(sum(values.map(({ cents }) => cents ?? 0n)), book.workspace.currency),
-        )}
-      </Text>
+      <Text look="bold">{t('budget.total', money(totalOf(list), book.workspace.currency))}</Text>
+      {totalOf(places) > 0n && (
+        <Text look="bold">{t('aside.total', money(totalOf(places), book.workspace.currency))}</Text>
+      )}
+      {now.plan && now.plan.income !== '0' && (
+        <Text look="bold">
+          {t(
+            'plan.leaves',
+            money(now.plan.income, book.workspace.currency),
+            money(
+              BigInt(now.plan.income) - totalOf(list) - totalOf(places),
+              book.workspace.currency,
+            ),
+          )}
+        </Text>
+      )}
       <Button onPress={() => void save()} disabled={saving || wrong || !changed.length}>
         {t('save')}
       </Button>

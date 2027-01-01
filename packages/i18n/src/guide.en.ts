@@ -108,6 +108,12 @@ Nothing is recorded until you confirm it.`,
   'guide.budget.a': `On Home, tap <spending.open>, then <spending.budgets>, and type how much you want to spend on each category every month. Leave empty what you don’t want to limit.
 You set them once. A change starts this month, and past months keep what they had.
 What is left does not pass to the next month.`,
+  'guide.aside.q': 'How do I make sure that I save each month?',
+  'guide.aside.a': `1. On Home, tap <spending.open>, then <spending.budgets>, then <budget.set> or <budget.edit>.
+2. In <aside.title>, type how much to move each month to each savings or investment account, or to pay on a loan. If a goal has a date, one tap fills in what it needs.
+Home says <aside.missing> until you move it. Tap it, then the account, and the transfer is filled in. To not forget, make it a transfer that repeats, for the day after your salary.
+It is not spending, because the money is still yours. <plan.title> takes it off your income with your budgets, and shows what is left.
+When the month ends, <saved.title> shows what you received and did not spend, and how much of it you moved.`,
   'guide.average.q': 'How much should I budget for each category?',
   'guide.average.a': `On Home, tap <spending.open>, then <spending.average>. You see what each category cost in a normal month of that year. The arrows change the year.
 Only full months count, so the current month is left out. Every category is divided by all those months, also the ones without spending. So something you pay once a year shows how much to put aside each month.

@@ -1252,6 +1252,70 @@ test('budgets say what is left, and which category went over', async ({ page, em
   await expect(button(page, /^Dinner/)).toBeVisible();
 });
 
+test('money is set aside each month, and the rest of the income is without a plan', async ({
+  page,
+  email,
+}) => {
+  await signIn(page, email);
+  await addAccount(page, 'Bank', 'Bank', '100');
+  await addAccount(page, 'House', 'Savings', '0');
+  await go(page, 'Add');
+  await choice(page, 'Income').click();
+  await type(page, '2000');
+  await choice(page, 'Salary').click();
+  await button(page, 'Save $2,000.00').click();
+  await expect(button(page, 'Amount: $0')).toBeVisible();
+  // A goal with a date says what its account needs each month.
+  await page.evaluate(async () => {
+    const book = (await (await fetch('/api/book')).json()) as {
+      today: string;
+      accounts: { id: string; name: string }[];
+    };
+    await fetch('/api/goals', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        id: crypto.randomUUID(),
+        name: 'Down payment',
+        target: '35050',
+        accountId: book.accounts.find((a) => a.name === 'House')!.id,
+        by: book.today.slice(0, 7),
+      }),
+    });
+  });
+  await page.goto('/spending?view=budgets');
+  await button(page, 'Set budgets').click();
+  const house = page.getByRole('textbox', { name: 'House' });
+  await button(page, 'Your goals need: $350.50, House').click();
+  await expect(house).toHaveValue('351');
+  await house.fill('400');
+  await page.getByLabel('Food').fill('500');
+  await expect(
+    page.getByText('Of $2,000.00 of income, $1,100.00 is left without a plan'),
+  ).toBeVisible();
+  await exact(page, 'Save').click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  const plan = page.getByRole('region', { name: 'Plan of this month' });
+  await expect(plan).toContainText('$1,100.00');
+
+  await go(page, 'Home');
+  await expect(button(page, /^Still to set aside/)).toContainText('$400.00');
+  await button(page, /^Still to set aside/).click();
+  await button(page, /^House/).click();
+  await button(page, 'Save $400.00').click();
+  await expect(button(page, 'Amount: $0')).toBeVisible();
+  await go(page, 'Home');
+  await expect(button(page, /^Still to set aside/)).toBeHidden();
+  await button(page, 'See spending').click();
+  await choice(page, 'Budgets').click();
+  await expect(button(page, /^House/)).toContainText('Done');
+  await expect(plan).toContainText('$1,100.00');
+  await choice(page, 'Year').click();
+  const saved = page.getByRole('region', { name: 'What you really saved' });
+  await expect(saved).toContainText('$400.00');
+  await expect(saved).toContainText('$1,600.00');
+});
+
 test('the year shows each month, and one can be opened', async ({ page, email }) => {
   await signIn(page, email);
   await addAccount(page, 'Bank', 'Bank', '1000');

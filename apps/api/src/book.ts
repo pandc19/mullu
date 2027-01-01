@@ -249,6 +249,7 @@ export async function readBook(tx: Tx, user: Book['user']): Promise<Book> {
       receivedFrom: spending.sources.filter(isMain),
     },
     budget: spending.budget,
+    aside: spending.aside,
     accounts,
     categories,
     ...rules,
