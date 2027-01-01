@@ -82,7 +82,47 @@ How it behaves:
 - `--remove --commit` with the email, and no file, takes it all out again, with the accounts and categories it created unless they are in use.
 - An imported record is like any other: deleting it in the app changes that account's balance.
 
-For staging, see [Deployment](deployment.md#running-a-command-on-staging-data).
+### On staging
+
+The staging database can't be reached from outside the droplet, so the import goes through an SSH tunnel. Without these steps, the same command uses the local database. `<ip>` is the droplet's address.
+
+**Before:** deploy the latest `main`, replace the export in `data/` with a new one, complete the review file, and run a backup of `mullu-staging` in Coolify.
+
+**1. Find the database.** This prints each database container with its private address:
+
+```sh
+ssh -o IdentitiesOnly=yes -i ~/.ssh/shared_apps_ed25519 root@<ip> "docker ps -q --filter ancestor=postgres:18 | xargs docker inspect -f '{{.Name}} {{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}'"
+```
+
+If it prints nothing, run `docker ps` there to find the container.
+
+**2. Open the tunnel,** with that address. It prints nothing and stays open: leave this terminal alone.
+
+```sh
+ssh -N -L 5433:<private address>:5432 -o IdentitiesOnly=yes -i ~/.ssh/shared_apps_ed25519 root@<ip>
+```
+
+**3. In a second terminal, in this repository,** type the password of `mullu_app`. It is in `DATABASE_URL` in Coolify, between `mullu_app:` and `@`. Nothing shows while typing:
+
+```sh
+read -s PGPASSWORD && export PGPASSWORD
+```
+
+**4. Point this terminal at staging:**
+
+```sh
+export DATABASE_URL='postgresql://mullu_app@localhost:5433/mullu-staging'
+```
+
+**5. Try it.** The first line must say `Database: mullu-staging`. Nothing is saved:
+
+```sh
+pnpm import:history data/<export>.xlsx --year 2026 --email <who signs in>
+```
+
+**6. Save it,** if the totals look right: the same command with `--commit` at the end.
+
+**7. Close both terminals.** The password and the connection go with them.
 
 ## Checks
 
