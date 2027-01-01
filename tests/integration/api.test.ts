@@ -383,6 +383,89 @@ describe('records', () => {
     expect((await me.book()).recent).toEqual([]);
   });
 
+  it('what others pay for an expense lowers the spending, and is not income', async () => {
+    const { book, lunch, card, bank } = await withAccounts();
+    const dinner = lunch({ amount: '3000', accountId: card, name: 'Dinner' });
+    await me.book('POST', '/records', dinner);
+    const pay = (amount: string, name: string, changes: object = {}) => ({
+      ...lunch({ amount, name, accountId: bank }),
+      type: 'income',
+      paysBack: dinner.id,
+      ...changes,
+    });
+    const alex = pay('1000', 'Alex');
+    await me.book('POST', '/records', alex);
+    await me.book('POST', '/records', alex); // The answer to the first try was lost.
+    const paid = await me.book('POST', '/records', pay('500', 'Sam'));
+    expect(paid.month).toMatchObject({ spending: '1500', income: '0' });
+    expect(paid.month.spentIn).toMatchObject([{ id: dinner.categoryId, spent: '1500' }]);
+    expect(balances(paid)).toEqual({ Bank: '11500', Card: '-5000' });
+    const named = (b: Book, name: string) => b.recent.find((r) => r.name === name)!;
+    expect(named(paid, 'Dinner').paidBack).toEqual({
+      total: '1500',
+      from: [
+        { name: 'Alex', amount: '1000' },
+        { name: 'Sam', amount: '500' },
+      ],
+    });
+    expect(named(paid, 'Alex')).toMatchObject({
+      type: 'income',
+      amount: '1000',
+      paysBack: { id: dinner.id, name: 'Dinner' },
+      categoryId: dinner.categoryId,
+    });
+
+    // It goes where the expense goes, and can change its amount.
+    const fun = starter(book, 'fun').id;
+    const moved = await me.book('PATCH', `/records/${dinner.id}`, { categoryId: fun });
+    expect(moved.month.spentIn).toMatchObject([{ id: fun, spent: '1500' }]);
+    const more = await me.book('PATCH', `/records/${alex.id}`, { amount: '1200' });
+    expect(more.month.spending).toBe('1300');
+    const gone = await me.book('POST', `/records/${alex.id}/delete`);
+    expect(named(gone, 'Dinner').paidBack!.total).toBe('500');
+
+    const repeat = { id: newId(), change: newId(), repeat: 'month:1', auto: true };
+    const sam = named(gone, 'Sam').id;
+    const again = { ...repeat, name: 'Sam' };
+    expect(await me.code('POST', `/records/${sam}/repeat`, again)).toBe('invalid');
+    expect(await me.code('POST', '/rules', { ...repeat, record: pay('1', 'Kim') })).toBe('invalid');
+    expect(await me.code('PATCH', `/records/${sam}`, { categoryId: fun })).toBe('invalid');
+  });
+
+  it('income can be for an expense afterwards, and income again', async () => {
+    const { book, lunch } = await withAccounts();
+    const income = starter(book, 'paidBack').id;
+    const expense = lunch({ amount: '3000' });
+    const money = { ...lunch({ amount: '1000', categoryId: income }), type: 'income' };
+    await me.book('POST', '/records', expense);
+    await me.book('POST', '/records', money);
+    const path = `/records/${money.id}`;
+    const linked = await me.book('PATCH', path, { paysBack: expense.id });
+    expect(linked.month).toMatchObject({ spending: '2000', income: '0' });
+    const back = await me.book('PATCH', path, { paysBack: null, categoryId: income });
+    expect(back.month).toMatchObject({ spending: '3000', income: '1000' });
+    expect(balances(back)['Bank']).toBe(balances(linked)['Bank']);
+
+    const other = await api.person(`Person${++people}`);
+    await other.book('POST', '/accounts', { id: newId(), name: 'B', kind: 'bank', balance: '0' });
+    const theirs = await other.book();
+    const attack = {
+      ...money,
+      id: newId(),
+      accountId: theirs.accounts[0]!.id,
+      categoryId: starter(theirs, 'paidBack').id,
+      paysBack: expense.id,
+    };
+    expect(await other.code('POST', '/records', attack)).toBe('not-found');
+    expect(await me.code('PATCH', path, { paysBack: money.id })).toBe('invalid');
+    // Without an expense it needs an income category.
+    await me.book('PATCH', path, { paysBack: expense.id });
+    expect(await me.code('PATCH', path, { paysBack: null })).toBe('invalid');
+    expect(await me.code('PATCH', `/records/${expense.id}`, { paysBack: expense.id })).toBe(
+      'invalid',
+    );
+  });
+
   it('a transfer changes its accounts, its amount and its fee', async () => {
     const { book, bank, card } = await withAccounts();
     const id = newId();

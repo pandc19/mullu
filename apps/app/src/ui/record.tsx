@@ -3,12 +3,14 @@ import type { LedgerRecord, RecordChange, Repeat } from '@mullu/schemas';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useBook } from '../lib/book';
-import { feeCategoryOf, noteText } from '../lib/entry';
+import { feeCategoryOf, noteText, paidByOthers } from '../lib/entry';
 import { useRuleChange } from '../lib/rules';
 import { money, useText } from '../lib/text';
 import { ChargesRow, ChargesSheet } from './charges';
 import { DateSheet } from './date-sheet';
 import { Button, Field, Row, Sheet, Text } from './kit';
+import { ExpenseSheet, PaidBackRow, PaidBackSheet } from './paid-back';
+import type { Expense } from './paid-back';
 import { AccountSheet, CategorySheet } from './pickers';
 import { RepeatChips } from './repeat';
 
@@ -16,6 +18,7 @@ import { RepeatChips } from './repeat';
 const repeatable = (r: LedgerRecord) =>
   r.type !== 'adjustment' &&
   r.accountId !== null &&
+  r.paysBack === null &&
   BigInt(r.amount) > 0n &&
   !(r.type === 'transfer' && r.categoryId);
 
@@ -35,7 +38,7 @@ export function RecordSheet({
   const { book, change, saving } = useBook();
   const send = useRuleChange();
   const [step, setStep] = useState<
-    'main' | 'date' | 'account' | 'to' | 'category' | 'charges' | 'repeat'
+    'main' | 'date' | 'account' | 'to' | 'category' | 'charges' | 'paid' | 'expense' | 'repeat'
   >('main');
   // Money returned has a negative amount, which can't be typed.
   const fixed = BigInt(record.amount) <= 0n;
@@ -47,12 +50,14 @@ export function RecordSheet({
   const [toId, setTo] = useState(record.toAccountId);
   const [categoryId, setCategory] = useState(record.categoryId);
 
+  const [paysBack, setPaysBack] = useState<Expense | null>(record.paysBack);
   const [charges, setCharges] = useState(record.charges);
 
   const isTransfer = record.type === 'transfer';
   const title = `${recordName(record, book)}, ${money(record.total, book.workspace.currency)}`;
   const account = (id: string | null) => book.accounts.find((a) => a.id === id)?.name;
   const back = () => setStep('main');
+  const others = paidByOthers(book.categories);
 
   const typed = fixed ? BigInt(record.amount) : parseMinor(text);
   const fee = feeText.trim() ? parseMinor(feeText) : 0n;
@@ -74,6 +79,11 @@ export function RecordSheet({
     const before = BigInt(record.fee ?? 0);
     if (fee !== undefined && fee !== before)
       edits.push([{ fee: feeOf(fee) }, { fee: feeOf(before) }]);
+  } else if (paysBack?.id !== record.paysBack?.id) {
+    // Without an expense it is income again, and income needs a category of its own.
+    const link = (to: Expense | null, category: string | null): RecordChange =>
+      to ? { paysBack: to.id } : { paysBack: null, ...(category ? { categoryId: category } : {}) };
+    edits.push([link(paysBack, categoryId), link(record.paysBack, record.categoryId)]);
   } else if (categoryId && record.categoryId && categoryId !== record.categoryId) {
     edits.push([{ categoryId }, { categoryId: record.categoryId }]);
   }
@@ -145,6 +155,31 @@ export function RecordSheet({
       />
     );
   }
+  if (step === 'paid' && record.categoryId) {
+    return (
+      <PaidBackSheet
+        expense={{ id: record.id, name: record.name, categoryId: record.categoryId }}
+        total={record.total}
+        paid={record.paidBack}
+        accountId={record.accountId}
+        onClose={back}
+        onDone={onClose}
+      />
+    );
+  }
+  if (step === 'expense') {
+    return (
+      <ExpenseSheet
+        value={paysBack?.id ?? null}
+        onPick={(picked) => {
+          setPaysBack(picked);
+          if (!picked) setCategory(others?.id ?? null);
+          back();
+        }}
+        onClose={back}
+      />
+    );
+  }
   if (step === 'repeat') {
     return (
       <Sheet title={t('repeat.ask')} detail={title} onClose={back}>
@@ -176,6 +211,7 @@ export function RecordSheet({
   }
   const category = book.categories.find((c) => c.id === categoryId);
   const ask = noteText(category);
+  const forOne = record.type === 'income' && (paysBack || category?.id === others?.id);
   return (
     <Sheet title={title} onClose={onClose}>
       <View style={{ flexDirection: 'row', gap: 12 }}>
@@ -202,10 +238,10 @@ export function RecordSheet({
         ) : null}
       </View>
       <Field
-        label={t(ask.label === 'add.who' ? ask.label : 'record.note')}
+        label={t(ask.label === 'add.who' || paysBack ? 'add.who' : 'record.note')}
         value={name}
         onChangeText={setName}
-        placeholder={t(ask.placeholder)}
+        placeholder={t(paysBack ? 'add.whoPlaceholder' : ask.placeholder)}
         onSubmitEditing={() => void save()}
       />
       <View>
@@ -223,7 +259,7 @@ export function RecordSheet({
         )}
         {isTransfer ? (
           <Row title={t('add.to')} end={value(account(toId))} onPress={() => setStep('to')} />
-        ) : (
+        ) : paysBack ? null : (
           <Row
             title={t('payment.category')}
             end={value(nameOf(category))}
@@ -232,6 +268,24 @@ export function RecordSheet({
         )}
         {record.type === 'expense' && !fixed && (
           <ChargesRow amount={typed ?? 0n} charges={charges} onPress={() => setStep('charges')} />
+        )}
+        {forOne && (
+          <Row
+            title={t('back.which')}
+            end={value(
+              paysBack
+                ? paysBack.name || nameOf(book.categories.find((c) => c.id === paysBack.categoryId))
+                : t('back.choose'),
+            )}
+            onPress={() => setStep('expense')}
+          />
+        )}
+        {record.type === 'expense' && !fixed && record.categoryId && !edits.length && (
+          <PaidBackRow
+            total={record.total}
+            paid={record.paidBack}
+            onPress={() => setStep('paid')}
+          />
         )}
         {/* It starts from what is saved, so changes come first. */}
         {repeatable(record) && !edits.length && (

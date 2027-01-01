@@ -23,6 +23,7 @@ import { isDebt } from '@mullu/schemas';
 import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import { AppError } from './errors.ts';
+import { categoryOfExpense, followCategory } from './paybacks.ts';
 
 /*
  * Every change to the ledger. Each function runs inside one workspace and one database
@@ -142,11 +143,13 @@ export async function addRecord(tx: Tx, workspaceId: string, input: z.output<typ
       if (fee) isCategory(find(fee.categoryId), 'expense');
       postings = transfer(accountId, toAccountId, input.amount, fee);
     } else {
-      const { accountId, categoryId, amount, charges } = input;
+      const { accountId, amount, charges, paysBack } = input;
+      if (paysBack && input.type !== 'income') throw new AppError('invalid');
+      const categoryId = paysBack ? await categoryOfExpense(tx, paysBack) : input.categoryId;
       find = await load(tx, [accountId, categoryId, ...idsOf(charges)]);
       assertCharges(find, input.type, charges);
       holdsMoney(find(accountId));
-      isCategory(find(categoryId), input.type);
+      isCategory(find(categoryId), paysBack ? 'expense' : input.type);
       postings =
         input.type === 'expense'
           ? chargedExpense(accountId, categoryId, amount, charges)
@@ -162,6 +165,7 @@ export async function addRecord(tx: Tx, workspaceId: string, input: z.output<typ
     localDate: input.date,
     occurredAt: new Date(),
     description: input.name,
+    paysBack: input.type === 'transfer' ? null : (input.paysBack ?? null),
   };
   if (!(await save(tx, workspaceId, row, postings, find))) {
     await assertSame(tx, input.id, postings, input.date);
@@ -194,7 +198,14 @@ export async function changeRecord(
   if (saved.type === 'adjustment') throw new AppError('invalid');
   if (change.date && change.date > (await today(tx))) throw new AppError('future-date');
 
+  const { paysBack } = change;
+  if (paysBack !== undefined && saved.type !== 'income') throw new AppError('invalid');
+  // Its category is the one of the expense.
+  if (change.categoryId && (paysBack ?? (paysBack === undefined && saved.paysBack)))
+    throw new AppError('invalid');
+
   const moves =
+    paysBack !== undefined ||
     change.amount !== undefined ||
     change.accountId !== undefined ||
     change.toAccountId !== undefined ||
@@ -240,12 +251,17 @@ export async function changeRecord(
         throw new AppError('invalid');
       }
       const accountId = change.accountId ?? money.accountId;
-      const categoryId = change.categoryId ?? category.accountId;
+      const categoryId = paysBack
+        ? await categoryOfExpense(tx, paysBack)
+        : (change.categoryId ?? category.accountId);
       find = await load(tx, [accountId, categoryId, ...idsOf(charges)]);
       assertCharges(find, saved.type, charges);
       // An imported record may have no account, and keeps being one until it gets one.
       if (change.accountId) holdsMoney(find(accountId));
-      isCategory(find(categoryId), saved.type);
+      // Money for an expense stays in a spending category until it is income again.
+      const kept = paysBack === undefined && categoryId === category.accountId;
+      if (paysBack) isCategory(find(categoryId), 'expense');
+      else if (!kept) isCategory(find(categoryId), saved.type);
       const typed = saved.type === 'expense' ? change.amount : change.amount && -change.amount;
       // Without a new amount it keeps its sign: money returned is a negative expense.
       const amount = typed ?? category.amount;
@@ -275,9 +291,11 @@ export async function changeRecord(
     .set({
       localDate: change.date ?? saved.localDate,
       description: change.name ?? saved.description,
+      paysBack: paysBack === undefined ? saved.paysBack : paysBack,
       updatedAt: new Date(),
     })
     .where(eq(transaction.id, id));
+  if (change.categoryId && saved.type === 'expense') await followCategory(tx, id);
 }
 
 /** Moves a record to the trash, or brings it back. Nothing is erased. */

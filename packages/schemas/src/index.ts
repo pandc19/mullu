@@ -101,6 +101,19 @@ export interface Category {
   records: number;
 }
 
+/** What others paid the user for an expense. */
+export interface PaidBack {
+  total: string;
+  from: { name: string; amount: string }[];
+}
+/** The expense that somebody paid the user for. */
+export interface PaysBack {
+  id: string;
+  name: string;
+  date: string;
+  categoryId: string | null;
+}
+
 export interface LedgerRecord {
   id: string;
   type: 'expense' | 'income' | 'transfer' | 'adjustment';
@@ -119,6 +132,10 @@ export interface LedgerRecord {
   categoryId: string | null;
   /** Cents a transfer cost, on top of its amount. Its category is `categoryId`. */
   fee: string | null;
+  /** Only in expenses that others paid for. */
+  paidBack: PaidBack | null;
+  /** Only in money that came in for an expense. Its category is the one of that expense. */
+  paysBack: PaysBack | null;
   /** The recurring payment it belongs to. */
   ruleId: string | null;
   /** Only in the list of one account: cents that entered it, negative when they left. */
@@ -146,6 +163,9 @@ export interface Payment {
   toAccountId: string | null;
   categoryId: string | null;
   status: 'pending' | 'posted' | 'skipped';
+  /** Its record, once there is one. */
+  recordId: string | null;
+  paidBack: PaidBack | null;
   skipReason: string | null;
 }
 

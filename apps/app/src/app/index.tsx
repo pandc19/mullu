@@ -13,7 +13,9 @@ import { money, useText } from '../lib/text';
 import { Badge, lookOf } from '../ui/badge';
 import { ChargesSheet } from '../ui/charges';
 import { DateSheet } from '../ui/date-sheet';
-import { AddName, Button, Chip, Field, NewChip, Scroller, Sheet, Text } from '../ui/kit';
+import { AddName, Button, Chip, Field, NewChip, Row, Scroller, Sheet, Text } from '../ui/kit';
+import type { Expense } from '../ui/paid-back';
+import { ExpenseSheet } from '../ui/paid-back';
 import { RepeatSheet } from '../ui/repeat';
 import { brand, fonts, useColors, useCompact } from '../ui/theme';
 
@@ -51,8 +53,11 @@ export default function Add() {
   const [note, setNote] = useState<string | null>(given.name ?? null);
   const [fee, setFee] = useState<string | null>(null);
   const [charges, setCharges] = useState<Charge[]>([]);
+  const [pickedExpense, setExpense] = useState<Expense | null>(null);
   const [showKeys, setShowKeys] = useState(true);
-  const [sheet, setSheet] = useState<'account' | 'to' | 'date' | 'repeat' | 'charges' | null>(null);
+  const [sheet, setSheet] = useState<
+    'account' | 'to' | 'date' | 'repeat' | 'charges' | 'expense' | null
+  >(null);
   const [adding, setAdding] = useState<{ parentId: string | null; name: string } | null>(null);
   const started = useRef<number | null>(null);
   // Kept until the record is saved, so trying again after a lost answer can't save it twice.
@@ -74,6 +79,10 @@ export default function Add() {
   const subs = book.categories.filter((x) => mainId && x.parentId === mainId && !x.hidden);
   const feeCategory = feeCategoryOf(book.categories);
   const ask = noteText(selected);
+  const forOne = type === 'income' && selected?.starterKey === 'paidBack' && !repeat;
+  const expense = forOne ? pickedExpense : null;
+  const expenseText =
+    expense && (expense.name || nameOf(book.categories.find((x) => x.id === expense.categoryId)));
   const ready =
     cents > 0n &&
     accountId !== undefined &&
@@ -116,6 +125,7 @@ export default function Add() {
     setNote(null);
     setFee(null);
     setCharges([]);
+    setExpense(null);
     setRepeat(null);
     setAuto(true);
     setShowKeys(true);
@@ -145,6 +155,7 @@ export default function Add() {
           type,
           categoryId: categoryId!,
           ...(taxed.length ? { charges: taxed } : {}),
+          ...(expense ? { paysBack: expense.id } : {}),
         };
     if (repeat) {
       const name = base.name || (transfer ? t('transfer') : nameOf(selected));
@@ -391,6 +402,13 @@ export default function Add() {
               onSubmitEditing={() => void save()}
             />
           )}
+          {!keypad && forOne && (
+            <Row
+              title={t('back.which')}
+              end={<Text look="quiet">{expenseText ?? t('back.choose')}</Text>}
+              onPress={() => setSheet('expense')}
+            />
+          )}
           {!keypad && transfer && !repeat && fee !== null && (
             <Field
               label={t('add.feeAmount')}
@@ -447,6 +465,11 @@ export default function Add() {
               >
                 {t(repeat ? `repeat.${repeat}` : 'repeat.ask')}
               </Button>
+              {keypad && forOne && (
+                <Button kind="plain" onPress={() => setSheet('expense')}>
+                  {expenseText ? t('back.for', expenseText) : t('back.which')}
+                </Button>
+              )}
               {type === 'expense' && cents > 0n && (
                 <Button kind="plain" onPress={() => setSheet('charges')}>
                   {taxed.length
@@ -551,6 +574,16 @@ export default function Add() {
           anyDay={repeat !== null}
           onPick={(picked) => {
             setDate(picked);
+            setSheet(null);
+          }}
+          onClose={() => setSheet(null)}
+        />
+      )}
+      {sheet === 'expense' && (
+        <ExpenseSheet
+          value={pickedExpense?.id ?? null}
+          onPick={(picked) => {
+            setExpense(picked);
             setSheet(null);
           }}
           onClose={() => setSheet(null)}

@@ -31,6 +31,8 @@ export const newRecord = z.discriminatedUnion('type', [
     categoryId: id,
     /** Only in expenses. */
     charges: charges.optional(),
+    /** Only in income: the expense it pays for. Its category is used instead of `categoryId`. */
+    paysBack: id.optional(),
   }),
   z.object({
     type: z.literal('transfer'),
@@ -54,6 +56,8 @@ export const recordChange = z.object({
   categoryId: id.optional(),
   /** Only in expenses. All of them: what is not here is taken out. */
   charges: charges.optional(),
+  /** Only in income. Null makes it income again, in `categoryId`. */
+  paysBack: id.nullable().optional(),
 });
 
 /*

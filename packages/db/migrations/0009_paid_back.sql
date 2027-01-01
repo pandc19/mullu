@@ -1,0 +1,4 @@
+ALTER TABLE "transaction" ADD COLUMN "pays_back" uuid;--> statement-breakpoint
+ALTER TABLE "transaction" ADD CONSTRAINT "transaction_pays_back_workspace_id_transaction_id_workspace_id_fk" FOREIGN KEY ("pays_back","workspace_id") REFERENCES "public"."transaction"("id","workspace_id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "transaction_pays_back" ON "transaction" USING btree ("pays_back") WHERE "transaction"."pays_back" is not null;--> statement-breakpoint
+ALTER TABLE "transaction" ADD CONSTRAINT "transaction_pays_back_type" CHECK ("transaction"."pays_back" is null or "transaction"."type" = 'income');

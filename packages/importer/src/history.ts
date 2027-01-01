@@ -568,6 +568,11 @@ export async function removeHistory(tx: Tx): Promise<{ removed: number; changed:
   await tx.delete(s.importBatch).where(eq(s.importBatch.source, HISTORY));
   for (let i = 0; i < ids.length; i += 1000) {
     const some = ids.slice(i, i + 1000);
+    // What was paid for one of them stays, as less spending in the same category.
+    await tx
+      .update(s.transaction)
+      .set({ paysBack: null })
+      .where(inArray(s.transaction.paysBack, some));
     await tx.delete(s.posting).where(inArray(s.posting.transactionId, some));
     await tx.delete(s.transaction).where(inArray(s.transaction.id, some));
   }

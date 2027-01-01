@@ -82,6 +82,11 @@ describe('the downloaded file', () => {
       record: { ...record('Music'), amount: '1000', charges: [{ categoryId: tax, rate: 1500 }] },
     });
 
+    const dinner = { ...record('Dinner'), amount: '2000' };
+    await me.book('POST', '/records', dinner);
+    const part = { ...record('Alex'), type: 'income', amount: '700', paysBack: dinner.id };
+    await me.book('POST', '/records', part);
+
     const response = await me.call('GET', '/export?language=es');
     expect(response.status).toBe(200);
     const file = new Uint8Array(await response.arrayBuffer());

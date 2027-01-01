@@ -1,4 +1,4 @@
-import type { LedgerRecord } from '@mullu/schemas';
+import type { LedgerRecord, PaysBack } from '@mullu/schemas';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useColorScheme, View } from 'react-native';
@@ -7,6 +7,7 @@ import { money, useText } from '../lib/text';
 import { Row, Text } from './kit';
 import { RecordBadge } from './badge';
 import { Bead } from './marks';
+import { usePaidBack } from './paid-back';
 import { RecordSheet } from './record';
 import { brand, useColors } from './theme';
 
@@ -14,6 +15,9 @@ import { brand, useColors } from './theme';
 export function useDetail() {
   const { t, category, day } = useText();
   const { book } = useBook();
+  const paidBack = usePaidBack();
+  const nameOf = (e: PaysBack) =>
+    e.name || category(book.categories.find((c) => c.id === e.categoryId));
   const account = (id: string | null) => book.accounts.find((a) => a.id === id)?.name;
   return (r: LedgerRecord, withDay = true) =>
     [
@@ -25,8 +29,10 @@ export function useDetail() {
         : // In the list of one account, its name is already the title.
           r.change === undefined && account(r.accountId),
       withDay ? day(r.date, book.today) : '',
+      r.paysBack && t('back.for', nameOf(r.paysBack)),
       r.total !== r.amount &&
         t('charge.includes', money(BigInt(r.total) - BigInt(r.amount), book.workspace.currency)),
+      paidBack(r.total, r.paidBack),
     ]
       .filter(Boolean)
       .join(', ');

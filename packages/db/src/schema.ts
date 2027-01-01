@@ -179,12 +179,19 @@ export const transaction = pgTable(
     description: text('description').notNull(),
     note: text('note'),
     source: text('source').notNull().default('manual'),
+    /** The expense that somebody is paying the user for (ADR-0012). */
+    paysBack: uuid('pays_back'),
     createdAt: createdAt(),
     updatedAt: at('updated_at').notNull().defaultNow(),
   },
   (t) => [
     unique('transaction_id_workspace').on(t.id, t.workspaceId),
     index('transaction_by_date').on(t.workspaceId, t.localDate),
+    index('transaction_pays_back')
+      .on(t.paysBack)
+      .where(sql`${t.paysBack} is not null`),
+    foreignKey({ columns: [t.paysBack, t.workspaceId], foreignColumns: [t.id, t.workspaceId] }),
+    check('transaction_pays_back_type', sql`${t.paysBack} is null or ${t.type} = 'income'`),
   ],
 );
 

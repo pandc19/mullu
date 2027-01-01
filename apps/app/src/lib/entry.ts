@@ -54,3 +54,8 @@ export const noteText = (category: Category | undefined) =>
   category?.starterKey === 'paidBack'
     ? ({ label: 'add.who', placeholder: 'add.whoPlaceholder' } as const)
     : ({ label: 'add.note', placeholder: 'add.notePlaceholder' } as const);
+
+/** Where money from others goes until it is for one expense. */
+export const paidByOthers = (categories: Category[]) =>
+  categories.find((c) => c.starterKey === 'paidBack') ??
+  categories.find((c) => c.type === 'income' && !c.parentId && !c.hidden);

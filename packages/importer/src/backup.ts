@@ -183,10 +183,9 @@ export async function restoreBackup(tx: Tx, { tables }: Backup): Promise<void> {
   const existing = await tx.select({ id: s.workspace.id }).from(s.workspace);
   if (existing.length) throw new Error('That budget already exists here. Nothing was saved');
   for (const [name, table] of Object.entries(backupTables)) {
-    // Categories before their subcategories.
-    const rows = tables[name]!.toSorted(
-      (a, b) => Number(!!a['parentId']) - Number(!!b['parentId']),
-    );
+    // Categories before their subcategories, and expenses before what was paid for them.
+    const later = (row: Row) => Number(!!(row['parentId'] ?? row['paysBack']));
+    const rows = tables[name]!.toSorted((a, b) => later(a) - later(b));
     for (let i = 0; i < rows.length; i += 1000)
       await tx.insert(table as AnyPgTable).values(rows.slice(i, i + 1000));
   }

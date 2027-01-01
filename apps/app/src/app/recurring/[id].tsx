@@ -8,6 +8,7 @@ import { useRule, useRuleChange } from '../../lib/rules';
 import { useText } from '../../lib/text';
 import { DateSheet } from '../../ui/date-sheet';
 import { Button, Field, Heading, Page, Row, Sheet, Text } from '../../ui/kit';
+import { usePaidBack } from '../../ui/paid-back';
 import { PaymentAmount, PaymentSheet } from '../../ui/payment';
 import { AutoChips, RepeatChips } from '../../ui/repeat';
 
@@ -21,6 +22,7 @@ export default function RecurringPayment() {
   const { book, saving } = useBook();
   const { data: rule, error, refetch } = useRule(id);
   const send = useRuleChange();
+  const paidBack = usePaidBack();
   const [open, setOpen] = useState<Payment | null>(null);
   const [editing, setEditing] = useState(false);
   const [older, setOlder] = useState(false);
@@ -50,7 +52,11 @@ export default function RecurringPayment() {
       p.status === 'skipped'
         ? [t('payment.skipped'), p.skipReason].filter(Boolean).join(': ')
         : p.status === 'posted'
-          ? [category(book.categories.find((c) => c.id === p.categoryId)), account]
+          ? [
+              category(book.categories.find((c) => c.id === p.categoryId)),
+              account,
+              paidBack(p.total, p.paidBack),
+            ]
               .filter(Boolean)
               .join(', ')
           : t(p.date <= book.today ? 'payment.due' : 'payment.upcoming');

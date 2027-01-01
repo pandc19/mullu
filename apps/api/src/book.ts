@@ -18,6 +18,7 @@ import type { SQL } from 'drizzle-orm';
 import { and, between, desc, eq, exists, inArray, isNull, lt, ne, sql } from 'drizzle-orm';
 import { AppError } from './errors.ts';
 import { moneyAccount, today } from './ledger.ts';
+import { expensesNamed, paidBackFor } from './paybacks.ts';
 import { readRules } from './rules.ts';
 import { familyOf, readSpending } from './spending.ts';
 
@@ -51,6 +52,7 @@ export async function records(
       date: transaction.localDate,
       name: transaction.description,
       ruleId: occurrence.ruleId,
+      paysBack: transaction.paysBack,
     })
     .from(transaction)
     .leftJoin(occurrence, eq(occurrence.transactionId, transaction.id))
@@ -89,6 +91,14 @@ export async function records(
       ),
     );
 
+  const paidBack = await paidBackFor(
+    tx,
+    rows.filter((row) => row.type === 'expense').map((row) => row.id),
+  );
+  const expenses = await expensesNamed(
+    tx,
+    rows.flatMap((row) => row.paysBack ?? []),
+  );
   const sign = ('sign' in only && only.sign) || 1n;
   return rows.map((row) => {
     const own = lines.filter((line) => line.transactionId === row.id);
@@ -108,6 +118,8 @@ export async function records(
     return {
       ...row,
       type,
+      paidBack: paidBack.get(row.id) ?? null,
+      paysBack: expenses.get(row.paysBack ?? '') ?? null,
       amount: String(to ? to.amount : type === 'expense' ? -total - charged : total),
       total: String(to ? to.amount : type === 'expense' ? -total : total),
       charges: chargesIn(own),
