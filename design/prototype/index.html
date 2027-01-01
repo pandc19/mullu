@@ -83,6 +83,7 @@ var MulluCore = (() => {
     adjustment: () => adjustment,
     balanced: () => balanced,
     balances: () => balances,
+    cardDates: () => cardDates,
     chargeOf: () => chargeOf,
     chargedExpense: () => chargedExpense,
     chargedIncome: () => chargedIncome,
@@ -117,6 +118,65 @@ var MulluCore = (() => {
     totalOf: () => totalOf,
     transfer: () => transfer
   });
+
+  // packages/core/src/dates.ts
+  var pad = (n) => String(n).padStart(2, "0");
+  function parts(date) {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+    if (!match) throw new Error(`Not a date: ${date}`);
+    const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
+    if (month < 1 || month > 12 || day < 1 || day > daysInMonth(year, month)) {
+      throw new Error(`Not a date: ${date}`);
+    }
+    return { year, month, day };
+  }
+  function daysInMonth(year, month) {
+    return new Date(Date.UTC(year, month, 0)).getUTCDate();
+  }
+  function addDays(date, days) {
+    const { year, month, day } = parts(date);
+    return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
+  }
+  function addMonths(date, months, day = parts(date).day) {
+    const from = parts(date);
+    const index = from.year * 12 + (from.month - 1) + months;
+    const year = Math.floor(index / 12);
+    const month = index % 12 + 1;
+    return `${year}-${pad(month)}-${pad(Math.min(day, daysInMonth(year, month)))}`;
+  }
+  function daysBetween(from, to) {
+    const utc = (d) => {
+      const { year, month, day } = parts(d);
+      return Date.UTC(year, month - 1, day);
+    };
+    return Math.round((utc(to) - utc(from)) / 864e5);
+  }
+  function monthsBetween(from, to) {
+    const [a, b] = [parts(from), parts(to)];
+    return (b.year - a.year) * 12 + (b.month - a.month);
+  }
+  function localDate(instant, timeZone) {
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit"
+    }).format(instant);
+  }
+
+  // packages/core/src/cards.ts
+  function cardDates(today, statementDay, dueDay) {
+    const month = `${today.slice(0, 7)}-01`;
+    const cutIn = (months) => addMonths(month, months, statementDay);
+    const last = cutIn(0) < today ? 0 : -1;
+    const cut = cutIn(last);
+    const sameMonth = addMonths(month, last, dueDay);
+    return {
+      cut,
+      due: sameMonth > cut ? sameMonth : addMonths(month, last + 1, dueDay),
+      next: cutIn(last + 1)
+    };
+  }
 
   // packages/core/src/money.ts
   function minorFromNumber(value) {
@@ -236,51 +296,6 @@ var MulluCore = (() => {
   ).map(
     (p) => typeof p.rate === "number" ? { categoryId: p.accountId, rate: p.rate } : { categoryId: p.accountId, cents: String(p.amount) }
   );
-
-  // packages/core/src/dates.ts
-  var pad = (n) => String(n).padStart(2, "0");
-  function parts(date) {
-    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
-    if (!match) throw new Error(`Not a date: ${date}`);
-    const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
-    if (month < 1 || month > 12 || day < 1 || day > daysInMonth(year, month)) {
-      throw new Error(`Not a date: ${date}`);
-    }
-    return { year, month, day };
-  }
-  function daysInMonth(year, month) {
-    return new Date(Date.UTC(year, month, 0)).getUTCDate();
-  }
-  function addDays(date, days) {
-    const { year, month, day } = parts(date);
-    return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
-  }
-  function addMonths(date, months, day = parts(date).day) {
-    const from = parts(date);
-    const index = from.year * 12 + (from.month - 1) + months;
-    const year = Math.floor(index / 12);
-    const month = index % 12 + 1;
-    return `${year}-${pad(month)}-${pad(Math.min(day, daysInMonth(year, month)))}`;
-  }
-  function daysBetween(from, to) {
-    const utc = (d) => {
-      const { year, month, day } = parts(d);
-      return Date.UTC(year, month - 1, day);
-    };
-    return Math.round((utc(to) - utc(from)) / 864e5);
-  }
-  function monthsBetween(from, to) {
-    const [a, b] = [parts(from), parts(to)];
-    return (b.year - a.year) * 12 + (b.month - a.month);
-  }
-  function localDate(instant, timeZone) {
-    return new Intl.DateTimeFormat("en-CA", {
-      timeZone,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit"
-    }).format(instant);
-  }
 
   // packages/core/src/goals.ts
   function fillGoals(balance, targets) {

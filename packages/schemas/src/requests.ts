@@ -166,6 +166,12 @@ export const accountChange = z.object({
   inTotal: z.boolean().optional(),
 });
 
+const dayOfMonth = z.int().min(1).max(31).nullable();
+/** The two days go together. */
+export const cardTerms = z
+  .object({ limit: positiveCents.nullable(), statementDay: dayOfMonth, dueDay: dayOfMonth })
+  .refine((card) => (card.statementDay === null) === (card.dueDay === null));
+
 /**
  * What the account really holds or, for a card or loan, what is really owed. With `record`, the
  * difference is a line dated today. Without it, the starting balance changes and no line appears.
@@ -198,6 +204,7 @@ export type NewGoal = z.input<typeof newGoal>;
 export type PayerChange = z.input<typeof payerChange>;
 export type GoalChange = z.input<typeof goalChange>;
 export type NewCategory = z.input<typeof newCategory>;
+export type CardTerms = z.input<typeof cardTerms>;
 export type CategoryChange = z.input<typeof categoryChange>;
 export type RecordChange = z.input<typeof recordChange>;
 export type NewAccount = z.input<typeof newAccount>;

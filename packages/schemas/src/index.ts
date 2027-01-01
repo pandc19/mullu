@@ -8,6 +8,7 @@ import type { Charge } from '@mullu/core';
 export type {
   AccountChange,
   BalanceChange,
+  CardTerms,
   CategoryChange,
   GoalChange,
   NewAccount,
@@ -77,6 +78,24 @@ export const isDebt = (kind: AccountKind) => kind === 'card' || kind === 'loan';
 /** Until the user decides: money invested is not at hand, so it stays out of the total. */
 export const countsByKind = (kind: AccountKind) => kind !== 'investment';
 
+/** The limit and the dates of a credit card. Amounts are cents. */
+export interface Card {
+  limit: string | null;
+  /** What can still be used. Below zero when more was spent. */
+  available: string | null;
+  statementDay: number | null;
+  dueDay: number | null;
+  /** The last one that closed. Null without the two days. */
+  statement: {
+    cut: string;
+    due: string;
+    /** When the next one closes. */
+    next: string;
+    /** What is left to pay of it. */
+    toPay: string;
+  } | null;
+}
+
 export interface Account {
   id: string;
   name: string;
@@ -99,6 +118,8 @@ export interface Account {
   isDefault: boolean;
   /** Whether `total` adds it. */
   inTotal: boolean;
+  /** Only in credit cards, once the user says its limit or its dates. */
+  card: Card | null;
 }
 
 export interface Category {

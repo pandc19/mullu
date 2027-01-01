@@ -155,7 +155,8 @@ export const cardTerms = pgTable(
   {
     accountId: uuid('account_id').primaryKey(),
     workspaceId: workspaceId(),
-    creditLimit: minor('credit_limit').notNull(),
+    creditLimit: minor('credit_limit'),
+    /** The day of the month when the statement closes, and the last one to pay it. */
     statementDay: integer('statement_day'),
     dueDay: integer('due_day'),
   },

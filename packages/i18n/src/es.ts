@@ -163,6 +163,24 @@ export const es: Texts = {
   'unsent.offline': 'Sin conexión. Así estaba todo el {0}.',
 
   // People who pay every month
+  'card.title': 'Cupo y fechas',
+  'card.add': 'Agregar su cupo y sus fechas',
+  'card.change': 'Cambiar su cupo y sus fechas',
+  'card.limit': 'Cupo',
+  'card.cutDay': 'Día de corte',
+  'card.dueDay': 'Último día de pago',
+  'card.daysHint': 'Solo el día del mes, como en tu estado de cuenta.',
+  'card.example': 'Lo que compraste hasta el {0} se paga hasta el {1}.',
+  'card.available': '{0} disponibles',
+  'card.over': '{0} sobre el cupo',
+  'card.ofLimit': 'Cupo: {0}',
+  'card.pay': 'Pagar {0}',
+  'card.payBy': 'Paga hasta el {0}',
+  'card.late': 'Vencía el {0}',
+  'card.nothing': 'Nada por pagar del último corte',
+  'card.dates': 'Último corte: {0}. Próximo: {1}',
+  'card.record': 'Registrar el pago',
+
   'goals.title': 'Metas de ahorro',
   'goals.new': 'Nueva meta',
   'goals.none':

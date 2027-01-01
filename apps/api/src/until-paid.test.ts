@@ -17,6 +17,7 @@ const account = (id: string, kind: AccountKind, balance: string, other = {}): Ac
   deleted: false,
   isDefault: false,
   inTotal: kind !== 'investment',
+  card: null,
   ...other,
 });
 const accounts = [

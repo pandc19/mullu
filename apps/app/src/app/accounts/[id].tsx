@@ -7,6 +7,7 @@ import { useBook } from '../../lib/book';
 import { money, useText } from '../../lib/text';
 import { CorrectBalanceSheet, EditAccountSheet } from '../../ui/accounts';
 import { Badge, lookOf } from '../../ui/badge';
+import { CardSummary } from '../../ui/cards';
 import { Goals } from '../../ui/goals';
 import { Button, Heading, Page, Text } from '../../ui/kit';
 import { Months } from '../../ui/month';
@@ -68,6 +69,7 @@ export default function AccountScreen() {
           {t('accounts.correct')}
         </Button>
       </View>
+      {account.kind === 'card' && <CardSummary account={account} />}
       {goals.length > 0 && (
         <View role="region" aria-label={t('goals.title')} style={{ marginBottom: 20 }}>
           <Text look="heading">{t('goals.title')}</Text>

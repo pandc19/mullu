@@ -4,6 +4,7 @@ import { ApiError } from '../lib/api';
 import { useBook, useBookQuery } from '../lib/book';
 import { money, useText } from '../lib/text';
 import { BudgetSummary } from '../ui/budgets';
+import { CardsToPay } from '../ui/cards';
 import { CategoryCards } from '../ui/category-cards';
 import { Button, Page, Row, SearchButton, Text } from '../ui/kit';
 import { Upcoming } from '../ui/payment';
@@ -76,6 +77,7 @@ export default function Home() {
         <Text look="small">{t(book.rules.length ? 'rules.nothingSoon' : 'rules.none')}</Text>
       )}
 
+      <CardsToPay />
       {book.untilPaid && <UntilPaidRow until={book.untilPaid} waiting={expected} />}
 
       {waiting.length > 0 && (

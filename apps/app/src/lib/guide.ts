@@ -28,6 +28,7 @@ export const guide = {
     total: accounts,
     invest: accounts,
     goals: ['/goals', 'goals.title'],
+    cardDates: accounts,
     hide: accounts,
   },
   repeat: { recurring, oneMonth: recurring, untilPaid: home, tax: add, incomeFee: add },

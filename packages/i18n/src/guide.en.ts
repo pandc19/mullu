@@ -54,6 +54,11 @@ When its value changes, open the account, tap <accounts.correct> and type what i
 You don’t record anything for a goal. Move money to your savings account with a <transfer>, and the goal fills by itself.
 With several goals in one account, the first one fills, then the next. To change which goes first, open a goal and tap <goals.first>.
 Once you use the money, record the expense and tap <goals.remove>.`,
+  'guide.cardDates.q': 'How do I know how much to pay on my card, and when?',
+  'guide.cardDates.a': `Open the card and tap <card.add>. Type its limit, its cut-off day and the last day to pay, as in your statement.
+Home then shows what to pay and by when. It is what you owed on the cut-off day, less what you paid since. What you buy later is for the next statement.
+To pay it, open the card and tap <card.record>.
+If you bought something in installments, your bank asks for less. Pay what the statement says.`,
   'guide.hide.q': 'Should I hide or delete an account?',
   'guide.hide.a': `Open the account and tap <edit> to find both.
 <hide> is for an account that you still have and don’t use. Its money still counts in your total.

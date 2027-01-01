@@ -16,6 +16,7 @@ import type {
 import { accountGroups, countsByKind, groupOf } from '@mullu/schemas';
 import type { SQL } from 'drizzle-orm';
 import { and, between, desc, eq, exists, inArray, isNull, lt, ne, sql } from 'drizzle-orm';
+import { readCards } from './cards.ts';
 import { AppError } from './errors.ts';
 import { readGoals } from './goals.ts';
 import { moneyAccount, today } from './ledger.ts';
@@ -157,6 +158,7 @@ export async function readBook(tx: Tx, user: Book['user']): Promise<Book> {
   const rows = await tx.select().from(account).orderBy(account.createdAt, account.id);
   const balances = new Map((await accountBalances(tx)).map((row) => [row.id, row.balance]));
   const gains = await investmentGains(tx);
+  const cards = await readCards(tx, date, balances);
   const uses = new Map(
     (
       await tx
@@ -191,6 +193,7 @@ export async function readBook(tx: Tx, user: Book['user']): Promise<Book> {
             deleted: row.deletedAt !== null,
             isDefault: row.isDefault,
             inTotal: row.inTotal ?? countsByKind(row.kind as AccountKind),
+            card: cards.get(row.id) ?? null,
           },
         ]
       : [],

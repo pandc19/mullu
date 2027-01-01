@@ -5,6 +5,7 @@ import {
   accountChange,
   balanceChange,
   budgetChange,
+  cardTerms,
   categoryChange,
   newAccount,
   newCategory,
@@ -39,6 +40,7 @@ import { z } from 'zod';
 import type { Auth } from './auth.ts';
 import { languageFrom } from '@mullu/i18n';
 import { firstMonth, readBook, readHistory, readMonth } from './book.ts';
+import { setTerms } from './cards.ts';
 import { AppError } from './errors.ts';
 import { exportBudget } from './export.ts';
 import * as goals from './goals.ts';
@@ -307,6 +309,10 @@ export function createApp({ db, auth, appUrl, webDir, log = console.error }: App
   app.post('/api/accounts/:id/balance', async (c) => {
     const input = await body(c, balanceChange);
     return change(c, (tx, ws) => ledger.correctBalance(tx, ws, paramId(c), input));
+  });
+  app.put('/api/accounts/:id/card', async (c) => {
+    const input = await body(c, cardTerms);
+    return change(c, (tx) => setTerms(tx, paramId(c), input));
   });
   app.all('/api/*', () => {
     throw new AppError('not-found');
