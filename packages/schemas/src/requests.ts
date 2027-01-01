@@ -22,15 +22,22 @@ const charges = z
   )
   .max(4);
 
+const month = z.string().regex(/^[1-9]\d{3}-(0[1-9]|1[0-2])$/);
+
 const record = { id, amount: positiveCents, date: day, name: z.string().trim().max(80) };
 export const newRecord = z.discriminatedUnion('type', [
   z.object({
     type: z.enum(['expense', 'income']),
     ...record,
     accountId: id,
+    /** Income in a spending category is what others paid for it, and lowers that spending. */
     categoryId: id,
     /** Only in expenses. */
     charges: charges.optional(),
+    /** Only in income: the expense it pays for. Its category is used instead of `categoryId`. */
+    paysBack: id.optional(),
+    /** Only in income: who pays their part every month, and the month it is for. */
+    payer: z.object({ id, month }).optional(),
   }),
   z.object({
     type: z.literal('transfer'),
@@ -54,6 +61,8 @@ export const recordChange = z.object({
   categoryId: id.optional(),
   /** Only in expenses. All of them: what is not here is taken out. */
   charges: charges.optional(),
+  /** Only in income. Null lets go of it: `categoryId` says where it goes. */
+  paysBack: id.nullable().optional(),
 });
 
 /*
@@ -91,6 +100,28 @@ export const paymentChange = z.object(paymentFields);
 export const editPayment = z.object({ change, scope: z.enum(scopes), ...paymentFields });
 export const recordPayment = z.object({ change, record: id, ...paymentFields });
 
+/** Somebody who pays every month. `paid` records the first month at once. */
+export const newPayer = z.object({
+  id,
+  name,
+  amount: positiveCents,
+  accountId: id,
+  categoryId: id,
+  since: month,
+  paid: z.object({ record: id, date: day }).optional(),
+});
+export const payerChange = z.object({
+  name: name.optional(),
+  amount: positiveCents.optional(),
+  accountId: id.optional(),
+  categoryId: id.optional(),
+  /** A month they don't pay, and one to ask for again. */
+  skip: month.optional(),
+  ask: month.optional(),
+  /** Nothing more is expected. What they paid stays. */
+  removed: z.boolean().optional(),
+});
+
 export const newCategory = z.object({
   id,
   type: z.enum(['expense', 'income']),
@@ -123,7 +154,6 @@ export const accountChange = z.object({
  */
 export const balanceChange = z.object({ id, balance: cents, record: z.boolean() });
 
-const month = z.string().regex(/^[1-9]\d{3}-(0[1-9]|1[0-2])$/);
 export const recordsQuery = z.object({
   month,
   account: id.optional(),
@@ -145,6 +175,8 @@ export type NewRecord = z.input<typeof newRecord>;
 export type NewRule = z.input<typeof newRule>;
 export type RuleChange = z.input<typeof ruleChange>;
 export type PaymentChange = z.input<typeof paymentChange>;
+export type NewPayer = z.input<typeof newPayer>;
+export type PayerChange = z.input<typeof payerChange>;
 export type NewCategory = z.input<typeof newCategory>;
 export type CategoryChange = z.input<typeof categoryChange>;
 export type RecordChange = z.input<typeof recordChange>;

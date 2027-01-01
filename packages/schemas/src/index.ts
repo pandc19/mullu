@@ -11,8 +11,10 @@ export type {
   CategoryChange,
   NewAccount,
   NewCategory,
+  NewPayer,
   NewRecord,
   NewRule,
+  PayerChange,
   PaymentChange,
   RecordChange,
   RuleChange,
@@ -101,6 +103,19 @@ export interface Category {
   records: number;
 }
 
+/** What others paid the user for an expense. */
+export interface PaidBack {
+  total: string;
+  from: { name: string; amount: string }[];
+}
+/** The expense that somebody paid the user for. */
+export interface PaysBack {
+  id: string;
+  name: string;
+  date: string;
+  categoryId: string | null;
+}
+
 export interface LedgerRecord {
   id: string;
   type: 'expense' | 'income' | 'transfer' | 'adjustment';
@@ -119,6 +134,10 @@ export interface LedgerRecord {
   categoryId: string | null;
   /** Cents a transfer cost, on top of its amount. Its category is `categoryId`. */
   fee: string | null;
+  /** Only in expenses that others paid for. */
+  paidBack: PaidBack | null;
+  /** Only in money that came in for an expense. Its category is the one of that expense. */
+  paysBack: PaysBack | null;
   /** The recurring payment it belongs to. */
   ruleId: string | null;
   /** Only in the list of one account: cents that entered it, negative when they left. */
@@ -146,6 +165,9 @@ export interface Payment {
   toAccountId: string | null;
   categoryId: string | null;
   status: 'pending' | 'posted' | 'skipped';
+  /** Its record, once there is one. */
+  recordId: string | null;
+  paidBack: PaidBack | null;
   skipReason: string | null;
 }
 
@@ -167,6 +189,24 @@ export const scopes = ['one', 'future', 'all'] as const;
 export type PaymentScope = (typeof scopes)[number];
 /** For each scope, how many past records would change, or why it is not possible. */
 export type ChangePreview = Record<PaymentScope, { past: number } | { error: ErrorCode }>;
+
+/** Somebody who pays the user their part every month. Months are YYYY-MM. */
+export interface Payer {
+  id: string;
+  name: string;
+  /** What is expected each month. */
+  amount: string;
+  accountId: string;
+  categoryId: string;
+  /** Months up to this one without a payment, the oldest first. */
+  waiting: string[];
+  /** Next month, unless it is already paid. */
+  next: string | null;
+  /** Months they don't pay. */
+  skipped: string[];
+  /** The day of their last payment. */
+  lastPaid: string | null;
+}
 
 /** Everything the main screens need, in one request. */
 export interface Book {
@@ -197,6 +237,7 @@ export interface Book {
   upcoming: Payment[];
   /** Cents to pay in `upcoming`: spending only. */
   upcomingTotal: string;
+  payers: Payer[];
   recent: LedgerRecord[];
   trash: LedgerRecord[];
 }

@@ -38,6 +38,13 @@ When the friend pays, $5 moves from "Owed by friend" to the bank. It never count
 | Expense: Bank fees | +0.40 |
 | Asset: Checking | -100.40 |
 
+**A friend pays $10 for their part of a $30 dinner** ([ADR-0012](adr/0012-money-others-pay.md)). A record of its own, linked to the dinner:
+
+| Posting | Amount |
+|---|---|
+| Asset: Bank | +10.00 |
+| Expense: Dining | -10.00 |
+
 **Subscription of $10 with 15% VAT and an operating cost of $0.35** ([ADR-0011](adr/0011-charges-inside-the-expense.md))
 
 | Posting | Amount |
@@ -78,7 +85,8 @@ erDiagram
 | `account` | class, kind, name, starter key, parent, currency, icon, colour, used first, counts in the total, archived |
 | `account_image` | account, small JPEG (40 KB at most) |
 | `card_terms` | credit limit, statement day, due day |
-| `transaction` | description, local date, timestamp, status (draft, posted, void), merchant, note, source |
+| `transaction` | description, local date, timestamp, status (draft, posted, void), merchant, note, source, `pays_back` (the expense it pays for; empty when it is for a whole category), `payer_id` and `payer_month` (who pays every month, and for which month) |
+| `payer` | name, usual amount, account, spending category, `since` (first month), `skipped` (months they don't pay), archived ([ADR-0013](adr/0013-people-who-pay-every-month.md)) |
 | `posting` | transaction, account, amount in minor units, currency, `charge` (comes with the expense), `rate` (its percentage, in hundredths), reconciled |
 | `merchant` | name, aliases, default category |
 | `tag`, `transaction_tag` | labels from an import. The app does not show them |
@@ -113,9 +121,9 @@ Editing a posted transaction (not built yet) replaces its postings in one databa
 
 ## Definitions used in every report
 
-- **Spending:** sum of expense postings. Refunds reduce it. Transfers, investments and card payments are excluded.
+- **Spending:** sum of expense postings. Refunds, and what others pay for an expense or a category, reduce it in the month they arrive. Transfers, investments and card payments are excluded.
 - **Budget:** spending in a main category and its subcategories, against the latest amount set on or before that month. Hidden categories have none ([ADR-0010](adr/0010-budgets.md)).
-- **Income:** sum of income postings with the sign reversed. Repayments are excluded.
+- **Income:** sum of income postings with the sign reversed. What others pay is excluded once it is linked to an expense or is in a spending category ([ADR-0012](adr/0012-money-others-pay.md)).
 - **Savings rate:** (income - spending) / income.
 - **Net worth:** sum of asset and liability balances.
 - **Corrected balance:** the difference is posted against equity, as an `adjustment` dated today or as another `opening` on the day the account started. Neither is income or spending. An `opening` is not listed as a record. In an investment, whatever is not an `opening` or a `transfer` is its profit or loss.

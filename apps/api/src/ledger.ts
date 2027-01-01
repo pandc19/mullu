@@ -1,5 +1,6 @@
 import type { Charge, Posting } from '@mullu/core';
 import {
+  addMonths,
   adjustment,
   chargedExpense,
   chargesIn,
@@ -23,13 +24,14 @@ import { isDebt } from '@mullu/schemas';
 import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import { AppError } from './errors.ts';
+import { categoryOfExpense, followCategory } from './paybacks.ts';
 
 /*
  * Every change to the ledger. Each function runs inside one workspace and one database
  * transaction, so it is saved whole or not at all.
  */
 
-const { account, accountImage, occurrence, posting, transaction, workspace } = schema;
+const { account, accountImage, occurrence, payer, posting, transaction, workspace } = schema;
 export type Row = typeof account.$inferSelect;
 
 export async function today(tx: Tx): Promise<string> {
@@ -59,6 +61,11 @@ const holdsMoney = (row: Row) => {
 const isCategory = (row: Row, type: 'expense' | 'income') => {
   if (row.class !== type) throw new AppError('invalid');
   return row;
+};
+
+/** Money that comes in is income or, when others pay for something, less spending (ADR-0012). */
+const canReceive = (row: Row) => {
+  if (row.class !== 'income') isCategory(row, 'expense');
 };
 
 /** The two sides of a payment: an account, and a category or the account that receives. */
@@ -129,6 +136,32 @@ async function assertSame(tx: Tx, id: string, postings: Posting[], date: string)
   }
 }
 
+/** A month can be paid late, early or together with another, but only once. */
+async function assertExpected(
+  tx: Tx,
+  recordId: string,
+  { id, month }: { id: string; month: string },
+) {
+  const [who] = await tx.select().from(payer).where(eq(payer.id, id)).for('update');
+  if (!who || who.archivedAt) throw new AppError('not-found');
+  const last = addMonths(`${(await today(tx)).slice(0, 7)}-01`, 1);
+  const first = `${month}-01`;
+  if (first < who.since || first > last || who.skipped.includes(month))
+    throw new AppError('invalid');
+  const [paid] = await tx
+    .select({ id: transaction.id })
+    .from(transaction)
+    .where(
+      and(
+        eq(transaction.payerId, id),
+        eq(transaction.payerMonth, first),
+        eq(transaction.status, 'posted'),
+        ne(transaction.id, recordId),
+      ),
+    );
+  if (paid) throw new AppError('already-recorded');
+}
+
 export async function addRecord(tx: Tx, workspaceId: string, input: z.output<typeof newRecord>) {
   if (input.date > (await today(tx))) throw new AppError('future-date');
   let postings: Posting[];
@@ -142,11 +175,15 @@ export async function addRecord(tx: Tx, workspaceId: string, input: z.output<typ
       if (fee) isCategory(find(fee.categoryId), 'expense');
       postings = transfer(accountId, toAccountId, input.amount, fee);
     } else {
-      const { accountId, categoryId, amount, charges } = input;
+      const { accountId, amount, charges, paysBack } = input;
+      if ((paysBack || input.payer) && input.type !== 'income') throw new AppError('invalid');
+      if (input.payer) await assertExpected(tx, input.id, input.payer);
+      const categoryId = paysBack ? await categoryOfExpense(tx, paysBack) : input.categoryId;
       find = await load(tx, [accountId, categoryId, ...idsOf(charges)]);
       assertCharges(find, input.type, charges);
       holdsMoney(find(accountId));
-      isCategory(find(categoryId), input.type);
+      if (input.type === 'income') canReceive(find(categoryId));
+      else isCategory(find(categoryId), input.type);
       postings =
         input.type === 'expense'
           ? chargedExpense(accountId, categoryId, amount, charges)
@@ -162,6 +199,10 @@ export async function addRecord(tx: Tx, workspaceId: string, input: z.output<typ
     localDate: input.date,
     occurredAt: new Date(),
     description: input.name,
+    paysBack: input.type === 'transfer' ? null : (input.paysBack ?? null),
+    ...(input.type !== 'transfer' && input.payer
+      ? { payerId: input.payer.id, payerMonth: `${input.payer.month}-01` }
+      : {}),
   };
   if (!(await save(tx, workspaceId, row, postings, find))) {
     await assertSame(tx, input.id, postings, input.date);
@@ -194,7 +235,14 @@ export async function changeRecord(
   if (saved.type === 'adjustment') throw new AppError('invalid');
   if (change.date && change.date > (await today(tx))) throw new AppError('future-date');
 
+  const { paysBack } = change;
+  if (paysBack !== undefined && saved.type !== 'income') throw new AppError('invalid');
+  // Its category is the one of the expense.
+  if (change.categoryId && (paysBack ?? (paysBack === undefined && saved.paysBack)))
+    throw new AppError('invalid');
+
   const moves =
+    paysBack !== undefined ||
     change.amount !== undefined ||
     change.accountId !== undefined ||
     change.toAccountId !== undefined ||
@@ -240,12 +288,15 @@ export async function changeRecord(
         throw new AppError('invalid');
       }
       const accountId = change.accountId ?? money.accountId;
-      const categoryId = change.categoryId ?? category.accountId;
+      const categoryId = paysBack
+        ? await categoryOfExpense(tx, paysBack)
+        : (change.categoryId ?? category.accountId);
       find = await load(tx, [accountId, categoryId, ...idsOf(charges)]);
       assertCharges(find, saved.type, charges);
       // An imported record may have no account, and keeps being one until it gets one.
       if (change.accountId) holdsMoney(find(accountId));
-      isCategory(find(categoryId), saved.type);
+      if (saved.type === 'income') canReceive(find(categoryId));
+      else if (categoryId !== category.accountId) isCategory(find(categoryId), saved.type);
       const typed = saved.type === 'expense' ? change.amount : change.amount && -change.amount;
       // Without a new amount it keeps its sign: money returned is a negative expense.
       const amount = typed ?? category.amount;
@@ -275,9 +326,11 @@ export async function changeRecord(
     .set({
       localDate: change.date ?? saved.localDate,
       description: change.name ?? saved.description,
+      paysBack: paysBack === undefined ? saved.paysBack : paysBack,
       updatedAt: new Date(),
     })
     .where(eq(transaction.id, id));
+  if (change.categoryId && saved.type === 'expense') await followCategory(tx, id);
 }
 
 /** Moves a record to the trash, or brings it back. Nothing is erased. */

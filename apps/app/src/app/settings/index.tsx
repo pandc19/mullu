@@ -27,6 +27,16 @@ export default function Settings() {
     <Page>
       <Heading title={t('nav.settings')} />
       <Row
+        title={t('rules.title')}
+        end={<Text look="quiet">{book.rules.filter((r) => !r.stopped).length}</Text>}
+        onPress={() => router.navigate('/recurring')}
+      />
+      <Row
+        title={t('payers.title')}
+        end={<Text look="quiet">{book.payers.length}</Text>}
+        onPress={() => router.navigate('/payers')}
+      />
+      <Row
         title={t('settings.language')}
         end={
           <Text look="quiet">{choice ? languageNames[choice] : t('settings.phoneLanguage')}</Text>

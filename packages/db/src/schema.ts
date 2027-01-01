@@ -166,6 +166,39 @@ export const cardTerms = pgTable(
   ],
 );
 
+/** Somebody who pays the user their part every month (ADR-0013). */
+export const payer = pgTable(
+  'payer',
+  {
+    id: id(),
+    workspaceId: workspaceId(),
+    name: text('name').notNull(),
+    /** What is expected each month. The user can record another amount. */
+    amount: minor('amount').notNull(),
+    accountId: uuid('account_id').notNull(),
+    /** The spending that it lowers. */
+    categoryId: uuid('category_id').notNull(),
+    /** The first day of the first month to ask for. */
+    since: date('since', { mode: 'string' }).notNull(),
+    /** Months they don't pay, as YYYY-MM. */
+    skipped: jsonb('skipped').$type<string[]>().notNull().default([]),
+    archivedAt: at('archived_at'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique('payer_id_workspace').on(t.id, t.workspaceId),
+    foreignKey({
+      columns: [t.accountId, t.workspaceId],
+      foreignColumns: [account.id, account.workspaceId],
+    }),
+    foreignKey({
+      columns: [t.categoryId, t.workspaceId],
+      foreignColumns: [account.id, account.workspaceId],
+    }),
+    check('payer_values', sql`${t.amount} > 0 and extract(day from ${t.since}) = 1`),
+  ],
+);
+
 export const transaction = pgTable(
   'transaction',
   {
@@ -179,12 +212,33 @@ export const transaction = pgTable(
     description: text('description').notNull(),
     note: text('note'),
     source: text('source').notNull().default('manual'),
+    /** The expense that somebody is paying the user for (ADR-0012). */
+    paysBack: uuid('pays_back'),
+    /** Who paid their part, and the first day of the month it is for (ADR-0013). */
+    payerId: uuid('payer_id'),
+    payerMonth: date('payer_month', { mode: 'string' }),
     createdAt: createdAt(),
     updatedAt: at('updated_at').notNull().defaultNow(),
   },
   (t) => [
     unique('transaction_id_workspace').on(t.id, t.workspaceId),
     index('transaction_by_date').on(t.workspaceId, t.localDate),
+    index('transaction_pays_back')
+      .on(t.paysBack)
+      .where(sql`${t.paysBack} is not null`),
+    foreignKey({ columns: [t.paysBack, t.workspaceId], foreignColumns: [t.id, t.workspaceId] }),
+    foreignKey({
+      columns: [t.payerId, t.workspaceId],
+      foreignColumns: [payer.id, payer.workspaceId],
+    }),
+    uniqueIndex('transaction_payer_month')
+      .on(t.payerId, t.payerMonth)
+      .where(sql`${t.payerId} is not null and ${t.status} = 'posted'`),
+    check(
+      'transaction_payer_values',
+      sql`(${t.payerId} is null) = (${t.payerMonth} is null) and (${t.payerId} is null or (${t.type} = 'income' and extract(day from ${t.payerMonth}) = 1))`,
+    ),
+    check('transaction_pays_back_type', sql`${t.paysBack} is null or ${t.type} = 'income'`),
   ],
 );
 

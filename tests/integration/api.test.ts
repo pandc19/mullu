@@ -1,5 +1,5 @@
 import { testApi, testPassword } from '@mullu/api/testing';
-import { newId } from '@mullu/core';
+import { addMonths, newId } from '@mullu/core';
 import { inWorkspace, schema } from '@mullu/db';
 import { freshTestDatabase } from '@mullu/db/testing';
 import type { Book, History, MonthRecords, SearchResult } from '@mullu/schemas';
@@ -381,6 +381,218 @@ describe('records', () => {
     expect(await send({ charges: [{ ...tax, rate: 0 }] })).toBe('invalid');
     expect(await send({ charges: [{ ...tax, cents: '5' }] })).toBe('invalid');
     expect((await me.book()).recent).toEqual([]);
+  });
+
+  it('what others pay for an expense lowers the spending, and is not income', async () => {
+    const { book, lunch, card, bank } = await withAccounts();
+    const dinner = lunch({ amount: '3000', accountId: card, name: 'Dinner' });
+    await me.book('POST', '/records', dinner);
+    const pay = (amount: string, name: string, changes: object = {}) => ({
+      ...lunch({ amount, name, accountId: bank }),
+      type: 'income',
+      paysBack: dinner.id,
+      ...changes,
+    });
+    const alex = pay('1000', 'Alex');
+    await me.book('POST', '/records', alex);
+    await me.book('POST', '/records', alex); // The answer to the first try was lost.
+    const paid = await me.book('POST', '/records', pay('500', 'Sam'));
+    expect(paid.month).toMatchObject({ spending: '1500', income: '0' });
+    expect(paid.month.spentIn).toMatchObject([{ id: dinner.categoryId, spent: '1500' }]);
+    expect(balances(paid)).toEqual({ Bank: '11500', Card: '-5000' });
+    const named = (b: Book, name: string) => b.recent.find((r) => r.name === name)!;
+    expect(named(paid, 'Dinner').paidBack).toEqual({
+      total: '1500',
+      from: [
+        { name: 'Alex', amount: '1000' },
+        { name: 'Sam', amount: '500' },
+      ],
+    });
+    expect(named(paid, 'Alex')).toMatchObject({
+      type: 'income',
+      amount: '1000',
+      paysBack: { id: dinner.id, name: 'Dinner' },
+      categoryId: dinner.categoryId,
+    });
+
+    // It goes where the expense goes, and can change its amount.
+    const fun = starter(book, 'fun').id;
+    const moved = await me.book('PATCH', `/records/${dinner.id}`, { categoryId: fun });
+    expect(moved.month.spentIn).toMatchObject([{ id: fun, spent: '1500' }]);
+    const more = await me.book('PATCH', `/records/${alex.id}`, { amount: '1200' });
+    expect(more.month.spending).toBe('1300');
+    const gone = await me.book('POST', `/records/${alex.id}/delete`);
+    expect(named(gone, 'Dinner').paidBack!.total).toBe('500');
+
+    const repeat = { id: newId(), change: newId(), repeat: 'month:1', auto: true };
+    const sam = named(gone, 'Sam').id;
+    const again = { ...repeat, name: 'Sam' };
+    expect(await me.code('POST', `/records/${sam}/repeat`, again)).toBe('invalid');
+    expect(await me.code('POST', '/rules', { ...repeat, record: pay('1', 'Kim') })).toBe('invalid');
+    expect(await me.code('PATCH', `/records/${sam}`, { categoryId: fun })).toBe('invalid');
+  });
+
+  it('income can be for an expense afterwards, and income again', async () => {
+    const { book, lunch } = await withAccounts();
+    const income = starter(book, 'paidBack').id;
+    const expense = lunch({ amount: '3000' });
+    const money = { ...lunch({ amount: '1000', categoryId: income }), type: 'income' };
+    await me.book('POST', '/records', expense);
+    await me.book('POST', '/records', money);
+    const path = `/records/${money.id}`;
+    const linked = await me.book('PATCH', path, { paysBack: expense.id });
+    expect(linked.month).toMatchObject({ spending: '2000', income: '0' });
+    const back = await me.book('PATCH', path, { paysBack: null, categoryId: income });
+    expect(back.month).toMatchObject({ spending: '3000', income: '1000' });
+    expect(balances(back)['Bank']).toBe(balances(linked)['Bank']);
+
+    const other = await api.person(`Person${++people}`);
+    await other.book('POST', '/accounts', { id: newId(), name: 'B', kind: 'bank', balance: '0' });
+    const theirs = await other.book();
+    const attack = {
+      ...money,
+      id: newId(),
+      accountId: theirs.accounts[0]!.id,
+      categoryId: starter(theirs, 'paidBack').id,
+      paysBack: expense.id,
+    };
+    expect(await other.code('POST', '/records', attack)).toBe('not-found');
+    expect(await me.code('PATCH', path, { paysBack: money.id })).toBe('invalid');
+    expect(await me.code('PATCH', `/records/${expense.id}`, { paysBack: expense.id })).toBe(
+      'invalid',
+    );
+  });
+
+  it('what others pay can be for a whole category, and does not repeat', async () => {
+    const { book, lunch, bank } = await withAccounts();
+    const [subscriptions, income] = ['subscriptions', 'paidBack'].map((k) => starter(book, k).id);
+    for (const name of ['Music', 'Films'])
+      await me.book('POST', '/records', lunch({ amount: '1000', name, categoryId: subscriptions }));
+    const part = lunch({ type: 'income', amount: '600', name: 'Alex', categoryId: subscriptions });
+    const paid = await me.book('POST', '/records', part);
+    expect(paid.month).toMatchObject({ spending: '1400', income: '0' });
+    expect(paid.month.spentIn).toMatchObject([{ id: subscriptions, spent: '1400' }]);
+    expect(paid.recent.find((r) => r.id === part.id)).toMatchObject({
+      type: 'income',
+      amount: '600',
+      paysBack: null,
+      categoryId: subscriptions,
+    });
+    const path = `/records/${part.id}`;
+    const asIncome = await me.book('PATCH', path, { paysBack: null, categoryId: income });
+    expect(asIncome.month).toMatchObject({ spending: '2000', income: '600' });
+    const again = await me.book('PATCH', path, { categoryId: subscriptions });
+    expect(again.month.spending).toBe('1400');
+
+    expect(await me.code('PATCH', path, { categoryId: bank })).toBe('invalid');
+    const repeat = { id: newId(), change: newId(), repeat: 'month:1', auto: true };
+    expect(await me.code('POST', `${path}/repeat`, { ...repeat, name: 'Alex' })).toBe('invalid');
+    const record = { ...part, id: newId() };
+    expect(await me.code('POST', '/rules', { ...repeat, record })).toBe('invalid');
+  });
+
+  it('knows who pays every month, and a month is paid once it has a record', async () => {
+    const { book, bank, lunch } = await withAccounts();
+    const subscriptions = starter(book, 'subscriptions').id;
+    const now = book.today.slice(0, 7);
+    const [before, last, next] = [-2, -1, 1].map((n) => addMonths(`${now}-01`, n).slice(0, 7)) as [
+      string,
+      string,
+      string,
+    ];
+    const alex = {
+      id: newId(),
+      name: 'Alex',
+      amount: '600',
+      accountId: bank,
+      categoryId: subscriptions,
+      since: before,
+    };
+    const added = await me.book('POST', '/payers', alex);
+    expect(added.payers).toMatchObject([
+      { name: 'Alex', waiting: [before, last, now], next, lastPaid: null },
+    ]);
+    // Nothing is recorded until the user says so.
+    expect(added.recent).toEqual([]);
+    expect((await me.book('POST', '/payers', alex)).payers).toHaveLength(1);
+
+    // Two months on the same day, in any order, and another amount.
+    const pays = (month: string, changes: object = {}) =>
+      lunch({
+        type: 'income',
+        name: 'Alex',
+        amount: '600',
+        categoryId: subscriptions,
+        payer: { id: alex.id, month },
+        ...changes,
+      });
+    const first = pays(now);
+    await me.book('POST', '/records', first);
+    await me.book('POST', '/records', first);
+    const two = await me.book('POST', '/records', pays(before, { amount: '500' }));
+    expect(two.payers).toMatchObject([{ waiting: [last], lastPaid: book.today }]);
+    // Both count this month, when the money came in.
+    expect(two.month).toMatchObject({ spending: '-1100', income: '0' });
+    expect(await me.code('POST', '/records', pays(now))).toBe('already-recorded');
+
+    // A deleted payment is expected again, and can't come back once there is another.
+    const gone = await me.book('POST', `/records/${first.id}/delete`);
+    expect(gone.payers[0]!.waiting).toEqual([last, now]);
+    await me.book('POST', '/records', pays(now));
+    expect(await me.code('POST', `/records/${first.id}/restore`)).toBe('already-recorded');
+
+    const early = await me.book('POST', '/records', pays(next));
+    expect(early.payers[0]!.next).toBeNull();
+    const tooEarly = addMonths(`${now}-01`, 2).slice(0, 7);
+    expect(await me.code('POST', '/records', pays(tooEarly))).toBe('invalid');
+    expect(await me.code('POST', '/records', pays(last, { type: 'expense' }))).toBe('invalid');
+
+    const path = `/payers/${alex.id}`;
+    const skipped = await me.book('PATCH', path, { skip: last, amount: '700' });
+    expect(skipped.payers).toMatchObject([{ amount: '700', waiting: [], skipped: [last] }]);
+    expect(await me.code('POST', '/records', pays(last))).toBe('invalid');
+    expect((await me.book('PATCH', path, { ask: last })).payers[0]!.waiting).toEqual([last]);
+
+    const removed = await me.book('PATCH', path, { removed: true });
+    expect(removed.payers).toEqual([]);
+    expect(removed.recent).toHaveLength(3);
+    expect(await me.code('POST', '/records', pays(last))).toBe('not-found');
+    expect((await me.book('PATCH', path, { removed: false })).payers[0]!.waiting).toEqual([last]);
+
+    const income = starter(book, 'paidBack').id;
+    expect(await me.code('PATCH', path, { categoryId: income })).toBe('invalid');
+    expect(await me.code('POST', '/payers', { ...alex, id: newId(), since: tooEarly })).toBe(
+      'invalid',
+    );
+  });
+
+  it('keeps the people who pay in their own budget', async () => {
+    const { book, bank, lunch } = await withAccounts();
+    const since = book.today.slice(0, 7);
+    const categoryId = starter(book, 'subscriptions').id;
+    const alex = { id: newId(), name: 'Alex', amount: '600', accountId: bank, categoryId, since };
+    const record = newId();
+    const paid = { record, date: book.today };
+    const added = await me.book('POST', '/payers', { ...alex, paid });
+    expect(added.payers).toMatchObject([{ waiting: [], lastPaid: book.today }]);
+    expect(added.recent).toMatchObject([{ id: record, type: 'income', name: 'Alex' }]);
+
+    const other = await api.person(`Other${++people}`);
+    const theirs = await other.book('POST', '/accounts', {
+      id: newId(),
+      name: 'Bank',
+      kind: 'bank',
+      balance: '0',
+    });
+    expect(theirs.payers).toEqual([]);
+    expect(await other.code('PATCH', `/payers/${alex.id}`, { removed: true })).toBe('not-found');
+    const own = {
+      accountId: accountNamed(theirs, 'Bank').id,
+      categoryId: starter(theirs, 'subscriptions').id,
+    };
+    const part = lunch({ type: 'income', ...own, payer: { id: alex.id, month: since } });
+    expect(await other.code('POST', '/records', part)).toBe('not-found');
+    expect(await other.code('POST', '/payers', { ...alex, id: newId() })).toBe('not-found');
   });
 
   it('a transfer changes its accounts, its amount and its fee', async () => {

@@ -67,7 +67,8 @@ Priority: **P0** needed to switch from the current app, **P1** the reason to pre
 | A25 | An investment shows what is invested and what it gained or lost. Taking money out lowers the balance, not the gain. Correcting its balance to the real value updates it | P1 |
 | A20 | Long lists stay behind a tap: Home shows what is left of the budgets, a card for each of the six categories with the most spending (or income), the next three payments and the latest four records. Settings opens one topic at a time | P0 |
 | A21 | Opening an account shows its balance and records, one month at a time or all of them by month and day. Editing it is one tap away | P0 |
-| A27 | Choosing "Paid back to me" asks who it was, in the note. It can be left empty | P1 |
+| A27 | What others pay for an expense is recorded from that expense, or as income "Paid by others" choosing what it is for: one expense, or a category when it covers several. It lowers the spending there. Without either it is income, and can be linked later. It asks who paid | P0 |
+| A28 | People who pay their part every month are in a list: who, how much and for which category. Home says who has not paid. The user confirms each payment, in one tap or changing its amount, date, account or month. There is no due date, and nothing records itself | P0 |
 | A22 | An account has an icon and colour from a set, or a picture the user adds, shown wherever the account appears. No bank logos ship with the app, because they are trademarks | P1 |
 | A23 | One account can be marked to be used first when adding a record. Without it, the last one used is chosen | P0 |
 | A24 | Each account says whether it counts in the total. Investments start out of it, and what is not counted is shown apart | P0 |
@@ -84,7 +85,7 @@ Priority: **P0** needed to switch from the current app, **P1** the reason to pre
 | R8 | Skip a month or change only that month, with a reason such as "covered by credit" | P0 |
 | R9 | See each rule's full timeline: past, skipped and upcoming | P0 |
 | R11 | Set up a recurring payment while adding a record, by changing "Once", or in two taps from a saved record. No separate form | P0 |
-| R14 | The list of recurring payments has its own tab. Each one opens to its payments and its changes | P0 |
+| R14 | The list of recurring payments opens from Settings, and from "Coming up" on Home. Each one opens to its payments and its changes | P0 |
 | R10 | Records that come from a recurring payment carry an icon, and tapping one opens that payment | P0 |
 | R13 | Delete a recurring payment for good. Its records stay as ordinary ones, with their name, category and service tile | P0 |
 | R12 | Common services are offered by name, with their initial on their colour. No logos, because they are trademarks | P1 |

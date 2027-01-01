@@ -12,6 +12,7 @@ import { RecordBadge } from './badge';
 import { ChargesRow, ChargesSheet } from './charges';
 import { DateSheet } from './date-sheet';
 import { Button, Field, Row, Sheet, Text } from './kit';
+import { PaidBackRow, PaidBackSheet } from './paid-back';
 import { AccountSheet, CategorySheet } from './pickers';
 import { useColors } from './theme';
 
@@ -60,7 +61,7 @@ export function Upcoming({ payments }: { payments: Payment[] }) {
   );
 }
 
-type Step = 'main' | 'date' | 'account' | 'to' | 'category' | 'charges' | 'scope';
+type Step = 'main' | 'date' | 'account' | 'to' | 'category' | 'charges' | 'paid' | 'scope';
 
 /** One payment of a series: record it, change it, skip it or bring it back. */
 export function PaymentSheet({
@@ -176,6 +177,18 @@ export function PaymentSheet({
           back();
         }}
         onClose={back}
+      />
+    );
+  }
+  if (step === 'paid' && payment.recordId && payment.categoryId) {
+    return (
+      <PaidBackSheet
+        expense={{ id: payment.recordId, name: payment.name, categoryId: payment.categoryId }}
+        total={payment.total}
+        paid={payment.paidBack}
+        accountId={payment.accountId}
+        onClose={back}
+        onDone={onClose}
       />
     );
   }
@@ -310,6 +323,13 @@ export function PaymentSheet({
         )}
         {payment.type === 'expense' && (
           <ChargesRow amount={cents ?? 0n} charges={charges} onPress={() => setStep('charges')} />
+        )}
+        {payment.type === 'expense' && payment.recordId && !changed && (
+          <PaidBackRow
+            total={payment.total}
+            paid={payment.paidBack}
+            onPress={() => setStep('paid')}
+          />
         )}
       </View>
       {problem ? <Text role="alert">{problem}</Text> : null}

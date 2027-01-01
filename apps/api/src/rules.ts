@@ -26,6 +26,7 @@ import { schema } from '@mullu/db';
 import type {
   ChangePreview,
   ErrorCode,
+  PaidBack,
   Payment,
   Repeat,
   RuleDetail,
@@ -45,6 +46,7 @@ import { and, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 import type { z } from 'zod';
 import { AppError } from './errors.ts';
 import type { Row } from './ledger.ts';
+import { followCategory, paidBackFor } from './paybacks.ts';
 import { addRecord, assertCharges, assertSides, idsOf, load, save, today } from './ledger.ts';
 
 /*
@@ -278,6 +280,7 @@ class Ledger {
       .update(transaction)
       .set({ localDate: entry.date, updatedAt: new Date() })
       .where(eq(transaction.id, id));
+    await followCategory(this.tx, id);
   }
 }
 
@@ -423,6 +426,7 @@ export async function undoChange(tx: Tx, workspaceId: string, id: string, change
       .update(transaction)
       .set({ status, localDate, updatedAt: new Date() })
       .where(eq(transaction.id, transactionId));
+    await followCategory(tx, transactionId);
   }
 }
 
@@ -437,6 +441,9 @@ export async function addRule(tx: Tx, workspaceId: string, input: z.output<typeo
   if (await isKnown(tx, input.id)) return;
   const date = await today(tx);
   if (!record.name || (record.type === 'transfer' && record.fee)) throw new AppError('invalid');
+  // Each payment is for one expense, so it can't repeat by itself.
+  if (record.type !== 'transfer' && (record.paysBack || record.payer))
+    throw new AppError('invalid');
   if (record.date > addMonths(date, 24)) throw new AppError('invalid');
   const other = record.type === 'transfer' ? record.toAccountId : record.categoryId;
   await assertSides(tx, record.type, record.accountId, other);
@@ -501,7 +508,7 @@ export async function repeatRecord(
   if (own.length !== 2 || !money || !other || !holds(money)) throw new AppError('invalid');
   if (row.type === 'expense' ? money.amount > 0n : row.type === 'income' && money.amount < 0n)
     throw new AppError('invalid');
-  if (!['expense', 'income', 'transfer'].includes(row.type)) throw new AppError('invalid');
+  if (row.type !== typeOf(other)) throw new AppError('invalid');
   const rule = createRule({
     id: input.id,
     name: row.description || input.name,
@@ -752,7 +759,7 @@ function summarize({ rule, rows }: Stored, date: string, payment: (e: TimelineEn
 }
 
 const toPayment =
-  (ruleId: string, find: (id: string) => Row) =>
+  (ruleId: string, find: (id: string) => Row, paidBack?: Map<string, PaidBack>) =>
   (e: TimelineEntry): Payment => {
     const type = typeOf(find(e.categoryId));
     return {
@@ -768,6 +775,8 @@ const toPayment =
       toAccountId: type === 'transfer' ? e.categoryId : null,
       categoryId: type === 'transfer' ? null : e.categoryId,
       status: e.status,
+      recordId: (e.status === 'posted' && e.transactionId) || null,
+      paidBack: paidBack?.get(e.transactionId ?? '') ?? null,
       skipReason: e.skipReason ?? null,
     };
   };
@@ -814,6 +823,7 @@ export async function readRule(tx: Tx, id: string): Promise<RuleDetail> {
   const find = await load(tx, [
     ...new Set([...rule.versions, ...entries].map((entry) => entry.categoryId)),
   ]);
-  const payment = toPayment(id, find);
+  const ids = entries.flatMap((e) => e.transactionId ?? []);
+  const payment = toPayment(id, find, await paidBackFor(tx, ids));
   return { ...summarize(stored, date, payment), payments: entries.map(payment) };
 }

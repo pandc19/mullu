@@ -629,7 +629,8 @@ test('a month is deleted and comes back, and a new price leaves the past alone',
   await expect(button(page, /Upcoming/)).toHaveCount(0);
   await expect(paid).toContainText('$20.00');
   await go(page, 'Home');
-  await go(page, 'Recurring');
+  await go(page, 'Settings');
+  await button(page, /^Recurring payments/).click();
   await button(page, 'Stopped payments (1)').click();
   await button(page, /^Gym/).click();
   await button(page, 'Start again').click();
@@ -703,7 +704,10 @@ test('all the records of an account, by month', async ({ page, email }) => {
   await expect(page.getByText('Out $4.00, in $0.00')).toBeVisible();
 });
 
-test('Home has a card for each category, and money paid back asks who', async ({ page, email }) => {
+test('Home has a card for each category, and money from others asks who', async ({
+  page,
+  email,
+}) => {
   await signIn(page, email);
   await addAccount(page, 'Bank', 'Bank', '100');
   await go(page, 'Add');
@@ -714,8 +718,8 @@ test('Home has a card for each category, and money paid back asks who', async ({
   await expect(button(page, 'Amount: $0')).toBeVisible();
   await choice(page, 'Income').click();
   await type(page, '12');
-  await choice(page, 'Paid back to me').click();
-  await page.getByLabel('Who paid you back?').fill('Alex, pizza');
+  await choice(page, 'Paid by others').click();
+  await page.getByLabel('Who paid you?').fill('Alex, pizza');
   await button(page, 'Save $12.00').click();
 
   await go(page, 'Home');
@@ -723,7 +727,7 @@ test('Home has a card for each category, and money paid back asks who', async ({
   await expect(cards(page).getByRole('button')).toHaveText(['Food$30.00']);
   await choice(page, 'Income').click();
   await cards(page)
-    .getByRole('button', { name: /^Paid back/ })
+    .getByRole('button', { name: /^Paid by/ })
     .click();
   await expect(page.getByText('Received $12.00')).toBeVisible();
   await expect(button(page, /^Alex, pizza/)).toBeVisible();
@@ -732,7 +736,8 @@ test('Home has a card for each category, and money paid back asks who', async ({
 test('a subscription with its tax and what the bank takes', async ({ page, email }) => {
   await signIn(page, email);
   await addAccount(page, 'Bank', 'Bank', '100');
-  await go(page, 'Recurring');
+  await go(page, 'Settings');
+  await button(page, /^Recurring payments/).click();
   await button(page, 'New recurring payment').click();
   await button(page, 'Netflix').click();
   await type(page, '10');
@@ -745,7 +750,8 @@ test('a subscription with its tax and what the bank takes', async ({ page, email
   await expect(button(page, 'Amount: $0')).toBeVisible();
   await go(page, 'Accounts');
   await expect(button(page, /^Bank/)).toContainText('$88.15');
-  await go(page, 'Recurring');
+  await go(page, 'Settings');
+  await button(page, /^Recurring payments/).click();
   await expect(button(page, /^Netflix/)).toContainText('$11.85');
 
   // This month the bank took something else.
@@ -765,6 +771,128 @@ test('a subscription with its tax and what the bank takes', async ({ page, email
     'Subscriptions$10.00',
     'Bank and taxes$1.50',
   ]);
+});
+
+test('others pay their part of an expense, from it or from Add', async ({ page, email }) => {
+  await signIn(page, email);
+  await addAccount(page, 'Bank', 'Bank', '100');
+  await go(page, 'Add');
+  await type(page, '30');
+  await choice(page, 'Food').click();
+  await button(page, 'Add a note').click();
+  await page.getByLabel('Add a note').fill('Dinner out');
+  await button(page, 'Save $30.00').click();
+
+  await go(page, 'Home');
+  await button(page, /^Dinner out/).click();
+  await button(page, /^Someone paid me for this/).click();
+  await page.getByLabel('How much did they pay you?').fill('10');
+  await page.getByLabel('Who paid you?').fill('Alex');
+  await button(page, 'Save $10.00').click();
+  await expect(button(page, /^Dinner out/)).toContainText('Paid back $10.00, $20.00 is yours');
+  await expect(button(page, /^Alex/)).toContainText('for Dinner out');
+  await expect(cards(page).getByRole('button')).toHaveText(['Food$20.00']);
+
+  await go(page, 'Add');
+  await choice(page, 'Income').click();
+  await type(page, '5');
+  await choice(page, 'Paid by others').click();
+  await page.getByLabel('Who paid you?').fill('Sam');
+  await button(page, /^What is it for/).click();
+  await button(page, /^Dinner out/).click();
+  await button(page, 'Save $5.00').click();
+  await expect(button(page, 'Amount: $0')).toBeVisible();
+  await go(page, 'Home');
+  await expect(cards(page).getByRole('button')).toHaveText(['Food$15.00']);
+
+  // For none after all: it is income again, and Undo links it back.
+  await button(page, /^Sam/).click();
+  await button(page, /^What is it for/).click();
+  await button(page, 'Nothing in particular').click();
+  await button(page, 'Save changes').click();
+  await expect(cards(page).getByRole('button')).toHaveText(['Food$20.00']);
+  await expect(page.getByText('Money in: $5.00')).toBeVisible();
+  await button(page, 'Undo').click();
+  await expect(cards(page).getByRole('button')).toHaveText(['Food$15.00']);
+
+  // Or for a whole category, when it covers several things.
+  await button(page, /^Sam/).click();
+  await button(page, /^What is it for/).click();
+  await choice(page, 'A category').click();
+  await choice(page, 'Food').click();
+  await button(page, 'Done').click();
+  await button(page, 'Save changes').click();
+  await expect(button(page, /^Dinner out/)).toContainText('$20.00 is yours');
+  await expect(cards(page).getByRole('button')).toHaveText(['Food$15.00']);
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await go(page, 'Add');
+  await choice(page, 'Income').click();
+  await type(page, '2');
+  await choice(page, 'Paid by others').click();
+  await button(page, /^What is it for/).click();
+  await choice(page, 'A category').click();
+  await choice(page, 'Food').click();
+  await button(page, 'Done').click();
+  await button(page, 'Save $2.00').click();
+  await expect(button(page, 'Amount: $0')).toBeVisible();
+  await go(page, 'Home');
+  await expect(cards(page).getByRole('button')).toHaveText(['Food$13.00']);
+});
+
+test('people who pay every month wait until the user confirms', async ({ page, email }) => {
+  await signIn(page, email);
+  await addAccount(page, 'Bank', 'Bank', '100');
+  await go(page, 'Settings');
+  await button(page, /^Who pays me every month/).click();
+  await button(page, 'New person').click();
+  await page.getByLabel('Who pays you?').fill('Alex');
+  await page.getByLabel('How much every month?').fill('6');
+  await exact(page, 'Save').click();
+  const waiting = page.getByRole('region', { name: 'Haven’t paid you yet' });
+  await expect(waiting.getByRole('button', { name: /^Alex/ }).first()).toContainText('$6.00');
+  await go(page, 'Home');
+  await expect(button(page, /^Haven’t paid you yet/)).toContainText('Alex');
+  await button(page, /^Haven’t paid you yet/).click();
+
+  // One tap, and Undo.
+  await waiting.getByRole('button', { name: /^Alex paid/ }).click();
+  await expect(waiting).toBeHidden();
+  await button(page, 'Undo').click();
+  await expect(waiting).toBeVisible();
+
+  // Another amount, or a month without paying.
+  await waiting.getByRole('button', { name: /^Alex.*6\.00/ }).click();
+  await button(page, /^They don’t pay/).click();
+  await expect(waiting).toBeHidden();
+  await button(page, 'Undo').click();
+  await waiting.getByRole('button', { name: /^Alex.*6\.00/ }).click();
+  await page.getByLabel('How much did they pay you?').fill('5');
+  await button(page, 'They paid $5.00').click();
+  await expect(waiting).toBeHidden();
+  await go(page, 'Accounts');
+  await expect(button(page, /^Bank/)).toContainText('$105.00');
+
+  // From Add, where the first payment is recorded too.
+  await go(page, 'Add');
+  await choice(page, 'Income').click();
+  await type(page, '4');
+  await choice(page, 'Paid by others').click();
+  await page.getByLabel('Who paid you?').fill('Sam');
+  await button(page, /^What is it for/).click();
+  await choice(page, 'A category').click();
+  await choice(page, 'Subscriptions').click();
+  await button(page, 'Done').click();
+  await page.getByRole('checkbox', { name: 'They pay me every month' }).click();
+  await button(page, 'Save $4.00').click();
+  await expect(button(page, 'Amount: $0')).toBeVisible();
+  await go(page, 'Settings');
+  await button(page, /^Who pays me every month/).click();
+  const everyone = page.getByRole('region', { name: 'Everyone' });
+  await expect(everyone.getByRole('button')).toHaveCount(2);
+  await expect(waiting).toBeHidden();
+  await everyone.getByRole('button', { name: /^Sam/ }).click();
+  await button(page, 'They no longer pay me').click();
+  await expect(everyone.getByRole('button')).toHaveCount(1);
 });
 
 test('budgets say what is left, and which category went over', async ({ page, email }) => {
@@ -851,7 +979,7 @@ test.describe('on a Spanish phone', () => {
     await button(page, 'Entrar').click();
     // The longest words, on the narrowest phone.
     await page.setViewportSize({ width: 320, height: 568 });
-    for (const name of ['Inicio', 'Recurrentes', 'Agregar', 'Cuentas', 'Ajustes'])
+    for (const name of ['Inicio', 'Agregar', 'Cuentas', 'Ajustes'])
       await expect(page.getByRole('navigation').getByRole('link', { name })).toBeInViewport({
         ratio: 1,
       });
@@ -896,7 +1024,7 @@ for (const [width, height] of [
     await choice(page, 'Every 6 months').click();
     await exact(page, 'Done').click();
     await expect(button(page, 'Save $9.00, every 6 months')).toBeInViewport({ ratio: 1 });
-    for (const screen of ['Home', 'Recurring', 'Add', 'Accounts', 'Settings']) {
+    for (const screen of ['Home', 'Add', 'Accounts', 'Settings']) {
       await go(page, screen);
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),

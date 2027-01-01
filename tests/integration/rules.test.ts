@@ -201,6 +201,33 @@ describe('charges that come with each payment', () => {
   });
 });
 
+describe('a payment that others paid a part of', () => {
+  it('says so, and its category takes them along, with Undo too', async () => {
+    const { id, record } = await internet();
+    const book = await me.book('POST', '/records', {
+      ...record,
+      id: newId(),
+      type: 'income',
+      amount: '1000',
+      name: 'Alex',
+      accountId: bank,
+      paysBack: record.id,
+    });
+    expect(book.month.spending).toBe('2000');
+    expect((await detail(id)).payments[0]).toMatchObject({
+      recordId: record.id,
+      paidBack: { total: '1000' },
+    });
+    const spent = (b: Book) => b.month.spentIn.map((c) => [c.id, c.spent]);
+    const change = newId();
+    const edit = { scope: 'one', categoryId: starter('fun') };
+    expect(spent(await act(id, 'payments/0/edit', edit, change))).toEqual([
+      [starter('fun'), '2000'],
+    ]);
+    expect(spent(await act(id, 'undo', {}, change))).toEqual([[starter('home'), '2000']]);
+  });
+});
+
 describe('deleting and restoring one month', () => {
   it('takes the money back, keeps the month in sight, and restores all of it', async () => {
     const { id } = await internet({ ago: 3 });

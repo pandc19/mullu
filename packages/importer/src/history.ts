@@ -187,12 +187,16 @@ function answerFor(line: HistoryLine, answers: Map<string, string>): string | un
 
 type NewRow = typeof schema.account.$inferInsert & { id: string };
 type Category = Pick<NewRow, 'id' | 'name' | 'class' | 'parentId' | 'starterKey'>;
+/** Names that starter categories had, so a review file filled in back then still works. */
+const former: Record<string, string[]> = { paidBack: ['Paid back to me', 'Me devolvieron'] };
+
 /** Finds a category by its name in any language: "Food > Groceries" or just "Groceries". */
 function finder(categories: Category[]) {
   const names = (c: Category) => {
     const starter = `starter.${c.starterKey}`;
     return [
       c.name,
+      ...(former[c.starterKey ?? ''] ?? []),
       ...(isTextKey(starter)
         ? (Object.keys(languageNames) as Language[]).map((l) => translate(l, starter))
         : []),
@@ -564,6 +568,11 @@ export async function removeHistory(tx: Tx): Promise<{ removed: number; changed:
   await tx.delete(s.importBatch).where(eq(s.importBatch.source, HISTORY));
   for (let i = 0; i < ids.length; i += 1000) {
     const some = ids.slice(i, i + 1000);
+    // What was paid for one of them stays, as less spending in the same category.
+    await tx
+      .update(s.transaction)
+      .set({ paysBack: null })
+      .where(inArray(s.transaction.paysBack, some));
     await tx.delete(s.posting).where(inArray(s.posting.transactionId, some));
     await tx.delete(s.transaction).where(inArray(s.transaction.id, some));
   }

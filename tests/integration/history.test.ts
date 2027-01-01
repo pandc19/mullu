@@ -12,7 +12,7 @@ import {
   saveHistory,
 } from '@mullu/importer';
 import { sampleExport } from '@mullu/importer/testing';
-import type { Book, MonthRecords } from '@mullu/schemas';
+import type { Book, MonthRecords, SearchResult } from '@mullu/schemas';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 
 let connection: Awaited<ReturnType<typeof freshTestDatabase>>;
@@ -51,6 +51,7 @@ const answers = (more: Record<string, string> = {}) => {
   };
   return fill(fill(new Map()));
 };
+const starterOf = (key: string) => start.categories.find((c) => c.starterKey === key)!.id;
 const save = (given = answers()) =>
   inWorkspace(connection.db, start.workspace.id, (tx) =>
     saveHistory(tx, start.workspace.id, plan, lines, given),
@@ -168,4 +169,35 @@ it('stops when an answer is missing or unknown, and warns about what was typed t
   const typed = { type: 'expense', amount: '3449', date: '2026-01-10', name: 'Pizza' };
   await me.book('POST', '/records', { id: newId(), ...typed, accountId: account, categoryId });
   expect((await save()).repeated).toEqual(['2026-01-10 34.49 Pizza']);
+});
+
+it('understands the name a starter category had when the review file was filled in', async () => {
+  const shared = start.categories.find((c) => c.starterKey === 'paidBack')!.id;
+  for (const salary of ['Paid back to me', 'Me devolvieron', 'Paid by others']) {
+    await save(answers({ salary }));
+    const { categories } = await me.book();
+    expect(categories.find((c) => c.id === shared)!.records, salary).toBeGreaterThan(0);
+    await inWorkspace(connection.db, start.workspace.id, removeHistory);
+  }
+});
+
+it('is taken out even when somebody paid for one of its expenses', async () => {
+  await save();
+  const book = await me.book();
+  const accountId = book.accounts[0]!.id;
+  const other = starterOf('other');
+  const record = { type: 'expense', amount: '500', date: '2026-01-20', accountId };
+  await me.book('POST', '/records', { ...record, id: newId(), name: 'Mine', categoryId: other });
+  const imported = (await (await me.call('GET', '/search?text=2026')).json()) as SearchResult;
+  const expense = imported.records.find((r) => r.type === 'expense' && r.name !== 'Mine')!;
+  const part = { ...record, id: newId(), type: 'income', name: 'Alex', categoryId: other };
+  await me.book('POST', '/records', { ...part, paysBack: expense.id });
+  await inWorkspace(connection.db, start.workspace.id, removeHistory);
+  const { recent } = await me.book();
+  expect(recent.map((r) => [r.name, r.paysBack])).toEqual(
+    expect.arrayContaining([
+      ['Alex', null],
+      ['Mine', null],
+    ]),
+  );
 });

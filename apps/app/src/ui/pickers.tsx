@@ -40,25 +40,21 @@ export function AccountSheet({
   );
 }
 
-/** Another category or subcategory. It stays open, because a subcategory is a second tap. */
-export function CategorySheet({
-  type,
-  value,
-  onPick,
-  onClose,
-}: {
+interface CategoryProps {
   type: 'expense' | 'income';
   value: string | null;
   onPick: (id: string) => void;
-  onClose: () => void;
-}) {
+}
+
+/** Main categories and, once one is chosen, its subcategories. */
+export function CategoryChips({ type, value, onPick }: CategoryProps) {
   const { t, category: nameOf } = useText();
   const { book } = useBook();
   const chosen = book.categories.find((c) => c.id === value);
   const mainId = chosen?.parentId ?? chosen?.id;
-  const subs = book.categories.filter((c) => c.parentId === mainId && !c.hidden);
+  const subs = book.categories.filter((c) => mainId && c.parentId === mainId && !c.hidden);
   return (
-    <Sheet title={t('payment.category')} onClose={onClose}>
+    <>
       <Wrap label={t('payment.category')}>
         {mainCategories(book.categories, type).map((c) => (
           <Chip key={c.id} on={c.id === mainId} onPress={() => onPick(c.id)}>
@@ -78,6 +74,16 @@ export function CategorySheet({
           </Wrap>
         </>
       )}
+    </>
+  );
+}
+
+/** Another category or subcategory. It stays open, because a subcategory is a second tap. */
+export function CategorySheet({ onClose, ...chips }: CategoryProps & { onClose: () => void }) {
+  const { t } = useText();
+  return (
+    <Sheet title={t('payment.category')} onClose={onClose}>
+      <CategoryChips {...chips} />
       <Button onPress={onClose}>{t('done')}</Button>
     </Sheet>
   );

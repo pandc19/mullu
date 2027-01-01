@@ -64,6 +64,20 @@
       "when": 1798767744266,
       "tag": "0008_charges",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798773191494,
+      "tag": "0009_paid_back",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798774071253,
+      "tag": "0010_payers",
+      "breakpoints": true
     }
   ]
 }
