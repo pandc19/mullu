@@ -6,12 +6,12 @@ import { useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { ApiError, call } from '../lib/api';
 import { useBook } from '../lib/book';
-import { mainCategories } from '../lib/entry';
 import { useRuleChange } from '../lib/rules';
 import { money, useText } from '../lib/text';
-import { Badge, lookOf, RecordBadge } from './badge';
+import { RecordBadge } from './badge';
 import { DateSheet } from './date-sheet';
-import { Button, Chip, Field, Row, Sheet, Text, Wrap } from './kit';
+import { Button, Field, Row, Sheet, Text } from './kit';
+import { AccountSheet, CategorySheet } from './pickers';
 import { useColors } from './theme';
 
 /** The amount of a payment, marked when it is money that comes in. */
@@ -146,56 +146,21 @@ export function PaymentSheet({
     );
   }
   if (step === 'account' || step === 'to') {
-    const now = step === 'to' ? toId : accountId;
-    const other = step === 'to' ? accountId : toId;
     return (
-      <Sheet title={t('payment.account')} onClose={back}>
-        <View role="radiogroup" style={{ gap: 8 }}>
-          {book.accounts
-            .filter((a) => (!a.hidden || a.id === now) && a.id !== other)
-            .map((a) => (
-              <Chip
-                key={a.id}
-                start={<Badge look={lookOf(a)} size={28} />}
-                on={a.id === now}
-                onPress={() => {
-                  (step === 'to' ? setTo : setAccount)(a.id);
-                  back();
-                }}
-              >
-                {a.name}
-              </Chip>
-            ))}
-        </View>
-      </Sheet>
+      <AccountSheet
+        value={step === 'to' ? toId : accountId}
+        not={step === 'to' ? accountId : toId}
+        onPick={(picked) => {
+          (step === 'to' ? setTo : setAccount)(picked);
+          back();
+        }}
+        onClose={back}
+      />
     );
   }
   if (step === 'category' && payment.type !== 'transfer') {
-    const mainId = category?.parentId ?? category?.id;
-    const subs = book.categories.filter((c) => c.parentId === mainId && !c.hidden);
     return (
-      <Sheet title={t('payment.category')} onClose={back}>
-        <Wrap label={t('payment.category')}>
-          {mainCategories(book.categories, payment.type).map((c) => (
-            <Chip key={c.id} on={c.id === mainId} onPress={() => setCategory(c.id)}>
-              {nameOf(c)}
-            </Chip>
-          ))}
-        </Wrap>
-        {subs.length > 0 && (
-          <>
-            <Text look="small">{t('category.sub')}</Text>
-            <Wrap label={t('category.sub')}>
-              {subs.map((c) => (
-                <Chip key={c.id} on={c.id === categoryId} onPress={() => setCategory(c.id)}>
-                  {nameOf(c)}
-                </Chip>
-              ))}
-            </Wrap>
-          </>
-        )}
-        <Button onPress={back}>{t('done')}</Button>
-      </Sheet>
+      <CategorySheet type={payment.type} value={categoryId} onPick={setCategory} onClose={back} />
     );
   }
   if (step === 'scope' && preview) {

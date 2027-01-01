@@ -1,7 +1,7 @@
 import { testApi, testPassword } from '@mullu/api/testing';
 import { newId } from '@mullu/core';
 import { freshTestDatabase } from '@mullu/db/testing';
-import type { Book, MonthRecords } from '@mullu/schemas';
+import type { Book, MonthRecords, SearchResult } from '@mullu/schemas';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -251,6 +251,101 @@ describe('records', () => {
     expect(restored.trash).toEqual([]);
   });
 
+  it('can be changed and changed back, and every figure follows', async () => {
+    const { lunch, book, card } = await withAccounts();
+    const record = lunch({ name: 'Bakery' });
+    await me.book('POST', '/records', record);
+    const path = `/records/${record.id}`;
+    const salary = starter(book, 'salary').id;
+    const change = { amount: '900', accountId: card, categoryId: starter(book, 'dinner').id };
+    const changed = await me.book('PATCH', path, { ...change, name: 'Supper' });
+    expect(balances(changed)).toEqual({ Bank: '10000', Card: '-2900' });
+    expect(changed.month.spending).toBe('900');
+    expect(changed.recent).toMatchObject([{ id: record.id, ...change, name: 'Supper' }]);
+    // What is not sent stays.
+    const before = { amount: '650', accountId: record.accountId, categoryId: record.categoryId };
+    const back = await me.book('PATCH', path, before);
+    expect(back.recent).toMatchObject([{ ...before, name: 'Supper', date: book.today }]);
+    expect(balances(back)).toEqual({ Bank: '9350', Card: '-2000' });
+
+    expect(await me.code('PATCH', path, { amount: '0' })).toBe('invalid');
+    expect(await me.code('PATCH', path, { date: '2999-01-01' })).toBe('future-date');
+    expect(await me.code('PATCH', path, { categoryId: salary })).toBe('invalid');
+    expect(await me.code('PATCH', path, { accountId: salary })).toBe('invalid');
+    expect(await me.code('PATCH', path, { toAccountId: card })).toBe('invalid');
+    await me.book('POST', `${path}/delete`);
+    expect(await me.code('PATCH', path, { amount: '1' })).toBe('not-found');
+  });
+
+  it('a transfer changes its accounts, its amount and its fee', async () => {
+    const { book, bank, card } = await withAccounts();
+    const id = newId();
+    const fees = starter(book, 'fees').id;
+    const sent = { id, type: 'transfer', amount: '2000', date: book.today, name: '' };
+    await me.book('POST', '/records', { ...sent, accountId: bank, toAccountId: card });
+    const change = (body: object) => me.book('PATCH', `/records/${id}`, body);
+    const withFee = await change({ amount: '1000', fee: { amount: '40', categoryId: fees } });
+    expect(balances(withFee)).toEqual({ Bank: '8960', Card: '-1000' });
+    expect(withFee.recent[0]).toMatchObject({ amount: '1000', fee: '40', categoryId: fees });
+    // The fee stays when only the amount changes.
+    expect(balances(await change({ amount: '500' }))).toEqual({ Bank: '9460', Card: '-1500' });
+    const turned = await change({ accountId: card, toAccountId: bank, fee: null });
+    expect(balances(turned)).toEqual({ Bank: '10500', Card: '-2500' });
+    expect(turned.recent[0]).toMatchObject({ fee: null, categoryId: null });
+    const refused = (body: object) => me.code('PATCH', `/records/${id}`, body);
+    expect(await refused({ accountId: bank })).toBe('invalid');
+    expect(await refused({ categoryId: fees })).toBe('invalid');
+  });
+
+  it('a correction of a balance is not changed, and neither is a payment of a series', async () => {
+    const { lunch, card } = await withAccounts();
+    const body = { id: newId(), balance: '2500', record: true };
+    await me.book('POST', `/accounts/${card}/balance`, body);
+    expect(await me.code('PATCH', `/records/${body.id}`, { amount: '1' })).toBe('invalid');
+    const record = lunch({ name: 'Gym' });
+    await me.book('POST', '/records', record);
+    const repeat = { id: newId(), change: newId(), repeat: 'month:1', auto: true, name: 'Gym' };
+    await me.book('POST', `/records/${record.id}/repeat`, repeat);
+    expect(await me.code('PATCH', `/records/${record.id}`, { amount: '1' })).toBe('is-recurring');
+  });
+
+  it('are found by name, category, account, amount, month or year, without accents', async () => {
+    const { lunch, book, bank, card } = await withAccounts();
+    const add = (changes: object) => me.book('POST', '/records', lunch(changes));
+    const dinner = starter(book, 'dinner').id;
+    await add({ name: 'Café Ñandú', date: '2026-03-05', categoryId: dinner });
+    await add({ name: 'Carl’s', date: '2025-03-09', amount: '1250', accountId: card });
+    await add({ type: 'income', amount: '5000', categoryId: starter(book, 'salary').id });
+    const moved = { type: 'transfer', accountId: bank, toAccountId: card, categoryId: undefined };
+    await add({ ...moved, date: '2026-04-01' });
+    const gone = lunch({ name: 'Cafeteria' });
+    await me.book('POST', '/records', gone);
+    await me.book('POST', `/records/${gone.id}/delete`);
+
+    const find = async (text: string) => {
+      const response = await me.call('GET', `/search?${new URLSearchParams({ text }).toString()}`);
+      return (await response.json()) as SearchResult;
+    };
+    const names = async (text: string) => (await find(text)).records.map((r) => r.name || r.type);
+    expect(await names('cafe')).toEqual(['Café Ñandú']);
+    expect(await names('NANDU')).toEqual(['Café Ñandú']);
+    expect(await names("carl's")).toEqual(['Carl’s']);
+    // A main category finds its subcategories, in any language.
+    expect(await names('comida')).toEqual(['Café Ñandú', 'Carl’s']);
+    expect(await names('cena')).toEqual(['Café Ñandú']);
+    expect(await names('12.50')).toEqual(['Carl’s']);
+    expect(await names('card food')).toEqual(['Carl’s']);
+    expect(await names('marzo')).toEqual(['Café Ñandú', 'Carl’s']);
+    expect(await names('march 2025')).toEqual(['Carl’s']);
+    expect(await names('transferencia')).toEqual(['transfer']);
+    expect(await find('food')).toMatchObject({ count: 2, spending: '1900', income: '0' });
+    expect(await find('100%')).toMatchObject({ count: 0, records: [] });
+    expect((await me.call('GET', '/search?text=')).status).toBe(400);
+    const other = await api.person(`Searcher${people}`);
+    const theirs = await other.call('GET', '/search?text=cafe');
+    expect(await theirs.json()).toMatchObject({ count: 0, records: [] });
+  });
+
   it('refuses what makes no sense', async () => {
     const { lunch, book, bank } = await withAccounts();
     const salary = starter(book, 'salary').id;
@@ -404,6 +499,7 @@ describe('two people', () => {
     expect((await other.book()).accounts).toEqual([]);
     expect((await other.book()).recent).toEqual([]);
     expect(await other.code('POST', `/records/${record.id}/delete`)).toBe('not-found');
+    expect(await other.code('PATCH', `/records/${record.id}`, { name: 'x' })).toBe('not-found');
     expect(await other.code('PATCH', `/accounts/${bank}`, { name: 'Mine' })).toBe('not-found');
     expect(await other.code('PATCH', `/categories/${food}`, { hidden: true })).toBe('not-found');
     expect(await other.code('POST', '/records', lunch())).toBe('not-found');

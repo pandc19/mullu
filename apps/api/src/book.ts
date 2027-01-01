@@ -12,6 +12,7 @@ import type {
   MonthRecords,
 } from '@mullu/schemas';
 import { accountGroups, countsByKind, groupOf } from '@mullu/schemas';
+import type { SQL } from 'drizzle-orm';
 import { and, desc, eq, exists, inArray, isNull, ne, sql } from 'drizzle-orm';
 import { AppError } from './errors.ts';
 import { moneyAccount, today } from './ledger.ts';
@@ -20,7 +21,7 @@ import { familyOf, readSpending } from './spending.ts';
 
 const { account, accountImage, occurrence, posting, transaction, workspace } = schema;
 
-const has = (tx: Tx, accountIds: string[]) =>
+export const has = (tx: Tx, accountIds: string[]) =>
   exists(
     tx
       .select({ one: sql`1` })
@@ -31,11 +32,11 @@ const has = (tx: Tx, accountIds: string[]) =>
   );
 
 /** Records as people see them: one line with an amount, instead of postings. */
-async function records(
+export async function records(
   tx: Tx,
   status: 'posted' | 'void',
   only:
-    | { limit: number; single?: boolean }
+    | { limit: number; single?: boolean; where?: SQL | undefined }
     | { month: string; within?: string[] | undefined; sign?: bigint },
 ): Promise<LedgerRecord[]> {
   const query = tx
@@ -56,6 +57,7 @@ async function records(
           ? sql`to_char(${transaction.localDate}, 'YYYY-MM') = ${only.month}`
           : undefined,
         'single' in only ? isNull(occurrence.id) : undefined,
+        'where' in only ? only.where : undefined,
         'month' in only && only.within ? has(tx, only.within) : undefined,
       ),
     )
@@ -102,6 +104,7 @@ async function records(
       accountId: from?.accountId ?? null,
       toAccountId: to?.accountId ?? null,
       categoryId: category?.accountId ?? null,
+      fee: type === 'transfer' && category ? String(category.amount) : null,
       ...('month' in only && only.within
         ? {
             // What a category receives is what the person spends.

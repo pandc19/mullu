@@ -71,6 +71,13 @@ export const es: Texts = {
   'records.spent': 'Salió {0}',
   'records.in': 'entró {0}',
   'records.none': 'Nada en este mes.',
+  'search.label': 'Buscar',
+  'search.placeholder': 'Nombre, categoría, cuenta, monto o mes',
+  'search.found1': '1 registro',
+  'search.found': '{0} registros',
+  'search.none': 'No se encontró nada. Prueba con menos palabras.',
+  'search.more':
+    'Estos son los {0} más recientes. Agrega una palabra, como un mes o un año, para ver otros.',
   'trash.empty': 'La papelera está vacía.',
   'home.empty': 'Todavía no hay nada. Tu primer registro aparecerá aquí.',
   'home.trash': 'Papelera',
@@ -157,6 +164,8 @@ export const es: Texts = {
   'rules.repeatClears': 'Los pagos omitidos que aún no llegan volverán a aparecer.',
   'rules.undone': 'Deshecho',
 
+  'record.note': 'Nota',
+  'record.undone': 'Como estaba antes',
   'payment.due': 'Pendiente',
   'payment.upcoming': 'Próximo',
   'payment.recorded': 'Registrado',

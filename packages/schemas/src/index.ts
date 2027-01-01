@@ -12,6 +12,7 @@ export type {
   NewRecord,
   NewRule,
   PaymentChange,
+  RecordChange,
   RuleChange,
 } from './requests.ts';
 
@@ -110,6 +111,8 @@ export interface LedgerRecord {
   accountId: string | null;
   toAccountId: string | null;
   categoryId: string | null;
+  /** Cents a transfer cost, on top of its amount. Its category is `categoryId`. */
+  fee: string | null;
   /** The recurring payment it belongs to. */
   ruleId: string | null;
   /** Only in the list of one account: cents that entered it, negative when they left. */
@@ -233,6 +236,15 @@ export interface MonthRecords {
   month: string;
   /** The oldest month with records. */
   first: string;
+  spending: string;
+  income: string;
+  records: LedgerRecord[];
+}
+
+/** Records of any date that match what was typed. */
+export interface SearchResult {
+  /** All that match. `records` has only the newest. */
+  count: number;
   spending: string;
   income: string;
   records: LedgerRecord[];

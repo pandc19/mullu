@@ -31,42 +31,52 @@ How it behaves:
 
 ## On staging
 
-The staging database can't be reached from outside the droplet, so the import goes through an SSH tunnel. Without these steps, the same command uses the local database. `<ip>` is the droplet's address.
+The command runs on the laptop, because the export and the review file are only there. It reaches the staging database through DBeaver's tunnel. The connection is the one described in `new-app-database.md` in `shared-infra`, section "GUI client".
 
-**Before:** deploy the latest `main`, replace the export in `data/` with a new one, complete the review file, and run a backup of `mullu-staging` in Coolify.
+**Before:** deploy the latest `main`, put the last export in `data/`, complete the review file, and run a backup of `mullu-staging` in Coolify.
 
-**1. Find the database.** In Coolify, open the terminal of the server (not of the app) and run this. It prints the private address of each PostgreSQL container. Use the one of `shared-postgres`; `coolify-db` is Coolify's own:
+**1. Open the tunnel in DBeaver.** Edit the `mullu-staging` connection: in the **SSH** tab, under **Advanced settings**, set **Local port** to `5433`. This is needed once; without it DBeaver picks a different port each time. Then connect, and leave DBeaver open.
 
-```sh
-docker inspect -f '{{.Name}} {{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' $(docker ps --format '{{.Names}} {{.Image}}' | grep postgres | cut -d' ' -f1)
-```
-
-The rest runs on the laptop, because the export and the import command are only there.
-
-**2. Open the tunnel,** with that address. It prints nothing and stays open: leave this terminal alone.
-
-```sh
-ssh -N -L 5433:<private address>:5432 -o IdentitiesOnly=yes -i ~/.ssh/shared_apps_ed25519 root@<ip>
-```
-
-**3. In a second terminal, in this repository,** type the password of `mullu_app`. It is in `DATABASE_URL` in Coolify, between `mullu_app:` and `@`. Nothing shows while typing:
+**2. In a terminal, in this repository,** type the password of `mullu_app` (the one saved in DBeaver) and press Enter. Nothing shows while typing:
 
 ```sh
 read -s PGPASSWORD && export PGPASSWORD
 ```
 
-**4. Point this terminal at staging:**
+**3. In the same terminal,** choose staging. Without this, the import uses the local database:
 
 ```sh
 export DATABASE_URL='postgresql://mullu_app@localhost:5433/mullu-staging'
 ```
 
-**5. Try it.** The first line must say `Database: mullu-staging`. Nothing is saved:
+**4. Try it.** It must say `Database: mullu-staging`. Nothing is saved:
 
 ```sh
 pnpm import:history data/<export>.xlsx --year 2026 --email <who signs in>
 ```
 
-**6. Save it,** if the totals look right: the same command with `--commit` at the end.
+**5. Save it,** if the totals look right: the same command with `--commit` at the end.
 
-**7. Close both terminals.** The password and the connection go with them.
+**6. Close the terminal.** The password and the connection go with it.
+
+### If it does not connect
+
+| Message | Fix |
+|---|---|
+| `ECONNREFUSED` | The tunnel is closed: connect in DBeaver, and check that the local port is `5433` |
+| DBeaver does not connect either | The container's address changed. Get it again, as in step A of that section, and update **Host** in the **Main** tab |
+| `password authentication failed` | Repeat step 2 |
+| `Nobody signs in with that email here` | Use the email that signs in to the app |
+
+### Looking at the result with a query
+
+As `mullu_app` every table looks empty, because each budget is protected ([ADR-0006](../adr/0006-workspaces-from-day-one.md)). Choose the budget first, in the same script:
+
+```sql
+BEGIN;
+SELECT set_config('app.workspace_id', '<budget id>', true);
+SELECT type, count(*) FROM "transaction" WHERE source = 'budget-app-history' GROUP BY type;
+COMMIT;
+```
+
+The budget's ID comes from a connection as `postgres` to the same database: `SELECT id, name FROM workspace;`. Use queries only to read. To take the import out, use `--remove`.

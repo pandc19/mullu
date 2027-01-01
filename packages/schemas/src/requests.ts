@@ -24,6 +24,19 @@ export const newRecord = z.discriminatedUnion('type', [
   }),
 ]);
 
+/** What is left out stays as it is. Its type can't change. */
+export const recordChange = z.object({
+  amount: positiveCents.optional(),
+  date: day.optional(),
+  name: record.name.optional(),
+  accountId: id.optional(),
+  /** Only in transfers. */
+  toAccountId: id.optional(),
+  fee: z.object({ amount: positiveCents, categoryId: id }).nullable().optional(),
+  /** Not in transfers. */
+  categoryId: id.optional(),
+});
+
 /*
  * Changes to a recurring payment. `change` is a new ID each time: sending the same one twice does
  * nothing, and Undo names the change it takes back.
@@ -96,6 +109,7 @@ export const recordsQuery = z.object({
   account: id.optional(),
   category: id.optional(),
 });
+export const searchQuery = z.object({ text: z.string().trim().min(1).max(80) });
 export const spendingQuery = z.object({ month, category: id.optional() });
 /** From this month on. Categories that are not named stay as they are. */
 export const budgetChange = z.object({
@@ -111,6 +125,7 @@ export type RuleChange = z.input<typeof ruleChange>;
 export type PaymentChange = z.input<typeof paymentChange>;
 export type NewCategory = z.input<typeof newCategory>;
 export type CategoryChange = z.input<typeof categoryChange>;
+export type RecordChange = z.input<typeof recordChange>;
 export type NewAccount = z.input<typeof newAccount>;
 export type BalanceChange = z.input<typeof balanceChange>;
 export type AccountChange = z.input<typeof accountChange>;

@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { formatMinor, sum } from '@mullu/core';
+import { formatMinor, plain, sum } from '@mullu/core';
 import type { Tx } from '@mullu/db';
 import { accountBalances, schema } from '@mullu/db';
 import { languageNames, isTextKey, translate } from '@mullu/i18n';
@@ -274,7 +274,7 @@ export async function saveHistory(
     .where(inArray(s.account.class, ['asset', 'liability']));
   const named = (name: string) =>
     [...holders, ...created.filter((a) => a.class === 'asset' || a.class === 'liability')].filter(
-      (a) => a.name.toLowerCase() === name.toLowerCase(),
+      (a) => plain(a.name) === plain(name),
     );
   /** The account of this budget. Null when the user said it has none. */
   const accountOf = (old: string): string | null => {
@@ -348,8 +348,17 @@ export async function saveHistory(
     }
     return [{ ...line, answer, accountId, otherId }];
   });
-  if (missing.size)
-    throw new Error(`Not found in this budget, or not clear:\n  ${[...missing].join('\n  ')}`);
+  if (missing.size) {
+    const used = new Set(chosen.flatMap((l) => [l.accountId, l.otherId]));
+    const free = holders.filter((a) => !used.has(a.id)).map((a) => a.name);
+    const hint =
+      free.length && [...missing].some((m) => m.startsWith('account:'))
+        ? `\nAccounts in Mullu that nothing goes to yet: ${free.join(', ')}`
+        : '';
+    throw new Error(
+      `Not found in this budget, or not clear:\n  ${[...missing].join('\n  ')}${hint}`,
+    );
+  }
 
   const items = await tx.select().from(s.importItem).where(eq(s.importItem.source, HISTORY));
   const known = new Set(items.map((item) => item.externalId));

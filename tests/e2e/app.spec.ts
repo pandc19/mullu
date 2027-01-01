@@ -158,6 +158,85 @@ test('trash, restore and repeat', async ({ page, email }) => {
   await expect(button(page, /^Bakery/)).toHaveCount(2);
 });
 
+test('a record is changed, and Undo changes it back', async ({ page, email }) => {
+  await signIn(page, email);
+  await addAccount(page, 'Bank', 'Bank', '100');
+  await go(page, 'Accounts');
+  await addAccount(page, 'Visa', 'Credit card', '0');
+  await go(page, 'Add');
+  await type(page, '3');
+  await choice(page, 'Food').click();
+  await button(page, 'Save $3.00').click();
+  await go(page, 'Home');
+  await button(page, /^Food/).click();
+  await expect(button(page, 'Save changes')).toBeDisabled();
+  await page.getByLabel('Amount').fill('4.50');
+  await expect(button(page, /^Does it repeat/)).toBeHidden();
+  await page.getByLabel('Note').fill('Bakery');
+  await button(page, /^Account/).click();
+  await choice(page, 'Visa').click();
+  await button(page, /^Category/).click();
+  await choice(page, 'Breakfast').click();
+  await button(page, 'Done').click();
+  await button(page, 'Save changes').click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(button(page, /^Bakery/)).toContainText('Breakfast, Visa');
+  await expect(button(page, /^Bakery/)).toContainText('$4.50');
+  await button(page, 'Undo').click();
+  await expect(button(page, /^Food/)).toContainText('$3.00');
+  await expect(button(page, /^Food/)).toContainText('Bank');
+});
+
+test('a record is found and changed from the search', async ({ page, email }) => {
+  await signIn(page, email);
+  await addAccount(page, 'Bank', 'Bank', '100');
+  await go(page, 'Add');
+  for (const [amount, name] of [
+    ['3', 'Panadería'],
+    ['8', 'Cinema'],
+  ] as const) {
+    await type(page, amount);
+    await choice(page, 'Food').click();
+    await button(page, 'Add a note').click();
+    await page.getByLabel('Add a note').fill(name);
+    await button(page, `Save $${amount}.00`).click();
+    await expect(button(page, 'Amount: $0')).toBeVisible();
+  }
+  await go(page, 'Home');
+  await button(page, 'See all').click();
+  await page.getByLabel('Search').fill('panaderia');
+  await expect(page.getByText('1 record', { exact: true })).toBeVisible();
+  await expect(button(page, /^Cinema/)).toBeHidden();
+  await button(page, /^Panadería/).click();
+  await page.getByLabel('Amount').fill('5');
+  await button(page, 'Save changes').click();
+  await expect(button(page, /^Panadería/)).toContainText('$5.00');
+  await page.getByLabel('Search').fill('food');
+  await expect(page.getByText('2 records')).toBeVisible();
+  await page.getByLabel('Search').fill('zzz');
+  await expect(page.getByText('Nothing found')).toBeVisible();
+  await page.getByLabel('Search').fill('');
+  await expect(button(page, /^Cinema/)).toBeVisible();
+});
+
+test('a transfer gets a fee afterwards', async ({ page, email }) => {
+  await signIn(page, email);
+  await addAccount(page, 'Bank', 'Bank', '100');
+  await go(page, 'Accounts');
+  await addAccount(page, 'Savings', 'Savings', '0');
+  await go(page, 'Add');
+  await choice(page, 'Transfer').click();
+  await type(page, '20');
+  await button(page, 'Save $20.00').click();
+  await go(page, 'Home');
+  await button(page, /^Transfer/).click();
+  await page.getByLabel('Fee').fill('0.40');
+  await button(page, 'Save changes').click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await go(page, 'Accounts');
+  await expect(button(page, /^Bank/)).toContainText('$79.60');
+});
+
 test('paying the card is not spending', async ({ page, email }) => {
   await signIn(page, email);
   await addAccount(page, 'Bank', 'Bank', '100');
@@ -502,9 +581,10 @@ test('a month is deleted and comes back, and a new price leaves the past alone',
   await page.getByLabel('Add a note').fill('Gym');
   await button(page, 'Save $20.00').click();
 
-  // An ordinary record starts to repeat with one tap.
+  // An ordinary record can start to repeat.
   await go(page, 'Home');
   await button(page, /^Gym/).click();
+  await button(page, 'Does it repeat? Once').click();
   await choice(page, 'Every month').click();
   await expect(page.getByText('Coming up: $20.00')).toBeVisible();
   await button(page, /^Gym/).last().click();

@@ -157,7 +157,12 @@ it('creates closed accounts, investments and categories when told to, and takes 
 it('stops when an answer is missing or unknown, and warns about what was typed twice', async () => {
   await expect(save(answers({ food: 'Fod' }))).rejects.toThrow('expense: Food -> Fod');
   await expect(save(new Map())).rejects.toThrow('has no answer');
-  await expect(save(answers({ savings: 'Safe' }))).rejects.toThrow('account: Savings -> Safe');
+  await expect(save(answers({ savings: 'Safe' }))).rejects.toThrow(
+    /account: Savings -> Safe[^]*nothing goes to yet: Savings$/,
+  );
+  // An accent on one side only is the same name.
+  expect((await save(answers({ savings: 'Sávings' }))).transfers).toBe(1);
+  await inWorkspace(connection.db, start.workspace.id, removeHistory);
   const account = start.accounts[0]!.id;
   const categoryId = start.categories.find((c) => c.starterKey === 'dinner')!.id;
   const typed = { type: 'expense', amount: '3449', date: '2026-01-10', name: 'Pizza' };

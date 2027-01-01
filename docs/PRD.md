@@ -57,6 +57,7 @@ Priority: **P0** needed to switch from the current app, **P1** the reason to pre
 | A11 | Quick entry: amount, category, save, with defaults for the rest | P0 |
 | A12 | Repeat a recent or favorite entry with one tap | P0 |
 | A13 | Undo after deleting, and a trash to restore items | P0 |
+| A26 | Tapping a record opens it to change its amount, note, date, account, category or fee, with Undo. Its kind (expense, income, transfer) is fixed, and a correction of a balance is deleted and made again | P0 |
 | A14 | Categories with one level of subcategories. Choosing a subcategory is optional | P0 |
 | A15 | Add a category or subcategory from the entry screen: type its name and it is already chosen | P0 |
 | A16 | Rename, move or hide a category. Its records keep it, and totals of the parent include its subcategories | P0 |
@@ -96,7 +97,7 @@ Priority: **P0** needed to switch from the current app, **P1** the reason to pre
 | B6 | Carry over what was left of a budget to the next month | P2 |
 | B7 | See spending by category, by month and against the budget, and open a category to its subcategories and records | P0 |
 | B2 | Monthly income, spending, savings rate and net worth | P0 |
-| B3 | Search and filter by account, category, merchant and date | P0 |
+| B3 | One search box for every date: each word can be part of a name, a category, an account, an amount, a month or a year. Shows how many match and their totals | P0 |
 | B4 | Savings goals | P1 |
 | B5 | Download everything as one Excel file that people can read and that can be loaded into another database without losing anything | P0 |
 

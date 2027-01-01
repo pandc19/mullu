@@ -116,6 +116,9 @@ async function main() {
 try {
   await main();
 } catch (error) {
-  console.error(error instanceof Error ? error.message : error);
+  // A failed query says what it asked. Why it failed, such as no connection, is its cause.
+  const cause = error instanceof Error ? (error.cause as NodeJS.ErrnoException | undefined) : null;
+  if (cause) console.error(`${cause.code ?? ''} ${cause.message}`.trim());
+  else console.error(error instanceof Error ? error.message : error);
   process.exitCode = 1;
 }

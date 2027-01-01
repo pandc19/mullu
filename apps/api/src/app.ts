@@ -14,9 +14,11 @@ import {
   newRule,
   newRuleFromRecord,
   paymentChange,
+  recordChange,
   recordPayment,
   recordsQuery,
   ruleChange,
+  searchQuery,
   skipPayment,
   spendingQuery,
 } from '@mullu/schemas/requests';
@@ -36,6 +38,7 @@ import { AppError } from './errors.ts';
 import { exportBudget } from './export.ts';
 import * as ledger from './ledger.ts';
 import * as rules from './rules.ts';
+import { search } from './search.ts';
 import { readSpendingOf, setBudgets } from './spending.ts';
 
 export interface AppOptions {
@@ -139,6 +142,11 @@ export function createApp({ db, auth, appUrl, webDir, log = console.error }: App
       ),
     );
   });
+  app.get('/api/search', async (c) => {
+    const query = searchQuery.safeParse(c.req.query());
+    if (!query.success) throw new AppError('invalid');
+    return c.json(await inWorkspace(db, c.get('workspaceId'), (tx) => search(tx, query.data.text)));
+  });
   app.get('/api/spending', async (c) => {
     const query = spendingQuery.safeParse(c.req.query());
     if (!query.success) throw new AppError('invalid');
@@ -173,6 +181,10 @@ export function createApp({ db, auth, appUrl, webDir, log = console.error }: App
   app.post('/api/records', async (c) => {
     const input = await body(c, newRecord);
     return change(c, (tx, ws) => ledger.addRecord(tx, ws, input));
+  });
+  app.patch('/api/records/:id', async (c) => {
+    const input = await body(c, recordChange);
+    return change(c, (tx, ws) => ledger.changeRecord(tx, ws, paramId(c), input));
   });
   app.post('/api/records/:id/delete', (c) =>
     change(c, (tx) => ledger.setDeleted(tx, paramId(c), true)),
