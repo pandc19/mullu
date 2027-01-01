@@ -77,7 +77,7 @@ export const es: Texts = {
   'charge.title': 'Impuesto o comisión',
   'charge.onTop': 'Además de {0}',
   'charge.tax': 'IVA en servicios digitales, {0}%: {1}',
-  'charge.cost': 'Costo de operación u otra comisión',
+  'charge.cost': 'Comisión, seguro u otro costo',
   'charge.into': 'Va a {0}',
   'charge.total': 'Total: {0}',
   'charge.none': 'Ninguno',

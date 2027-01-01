@@ -5,7 +5,7 @@ import { useBook, useBookQuery } from '../lib/book';
 import { money, useText } from '../lib/text';
 import { BudgetSummary } from '../ui/budgets';
 import { CategoryCards } from '../ui/category-cards';
-import { Button, Page, Row, Text } from '../ui/kit';
+import { Button, Page, Row, SearchButton, Text } from '../ui/kit';
 import { Upcoming } from '../ui/payment';
 import { Empty, Records } from '../ui/records';
 import { UnsentRecords } from '../ui/unsent';
@@ -41,9 +41,12 @@ export default function Home() {
       <UnsentRecords />
       <View style={line}>
         <Text look="quiet">{t('home.spent')}</Text>
-        <Button kind="plain" onPress={() => router.navigate('/spending')}>
-          {t('spending.open')}
-        </Button>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 18 }}>
+          <Button kind="plain" onPress={() => router.navigate('/spending')}>
+            {t('spending.open')}
+          </Button>
+          <SearchButton onPress={() => router.navigate('/records?search=1')} />
+        </View>
       </View>
       <Text look="title" role="none" style={{ fontSize: 52 }}>
         {money(book.month.spending, currency)}

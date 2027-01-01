@@ -5,9 +5,10 @@ import { View } from 'react-native';
 import { useBook } from '../lib/book';
 import { chargeCategories } from '../lib/entry';
 import { money, useText } from '../lib/text';
+import { CategorySheet } from './pickers';
 import { Button, Check, Field, Row, Sheet, Text } from './kit';
 
-/** The tax worked out by the app, and the cost the bank decides. An income has only the second. */
+/** The tax worked out by the app, and the cost the bank decides. Only an expense has the first. */
 export function ChargesSheet({
   type,
   amount,
@@ -15,7 +16,7 @@ export function ChargesSheet({
   onDone,
   onClose,
 }: {
-  type: 'expense' | 'income';
+  type: 'expense' | 'income' | 'transfer';
   amount: bigint;
   value: Charge[];
   onDone: (charges: Charge[]) => void;
@@ -28,8 +29,10 @@ export function ChargesSheet({
   const savedTax = value.find((c) => 'rate' in c);
   const savedCost = value.find((c) => 'cents' in c);
   const income = type === 'income';
-  const tax = savedTax ?? (!income && usual.tax && { categoryId: usual.tax, rate: DIGITAL_TAX });
-  const costCategory = savedCost?.categoryId ?? usual.cost;
+  const onlyFee = type !== 'expense';
+  const tax = savedTax ?? (!onlyFee && usual.tax && { categoryId: usual.tax, rate: DIGITAL_TAX });
+  const [costCategory, setCostCategory] = useState(savedCost?.categoryId ?? usual.cost);
+  const [choosing, setChoosing] = useState(false);
   const [taxed, setTaxed] = useState(savedTax !== undefined);
   const [text, setText] = useState(
     savedCost ? formatMinor(BigInt(savedCost.cents)).replaceAll(',', '') : '',
@@ -40,11 +43,19 @@ export function ChargesSheet({
     ...(cost && costCategory ? [{ categoryId: costCategory, cents: String(cost) }] : []),
   ];
   const total = totalOf(type, amount, charges);
-  const into = (id: string | undefined) =>
-    t('charge.into', nameOf(book.categories.find((c) => c.id === id)));
+  const nameOfId = (id: string | undefined) => nameOf(book.categories.find((c) => c.id === id));
+  if (choosing)
+    return (
+      <CategorySheet
+        type="expense"
+        value={costCategory ?? null}
+        onPick={setCostCategory}
+        onClose={() => setChoosing(false)}
+      />
+    );
   return (
     <Sheet
-      title={t(income ? 'add.feeAmount' : 'charge.title')}
+      title={t(onlyFee ? 'add.feeAmount' : 'charge.title')}
       detail={t(income ? 'charge.outOf' : 'charge.onTop', money(amount, currency))}
       onClose={onClose}
     >
@@ -53,19 +64,23 @@ export function ChargesSheet({
           <Check on={taxed} onPress={() => setTaxed(!taxed)}>
             {t('charge.tax', String(tax.rate / 100), money(chargeOf(amount, tax), currency))}
           </Check>
-          <Text look="small">{into(tax.categoryId)}</Text>
+          <Text look="small">{t('charge.into', nameOfId(tax.categoryId))}</Text>
         </View>
       )}
-      <View style={{ gap: 4 }}>
+      <View>
         <Field
-          label={t(income ? 'charge.taken' : 'charge.cost')}
+          label={t(onlyFee ? 'charge.taken' : 'charge.cost')}
           value={text}
           onChangeText={setText}
           inputMode="decimal"
           placeholder="0.00"
           selectTextOnFocus
         />
-        <Text look="small">{into(costCategory)}</Text>
+        <Row
+          title={t('payment.category')}
+          end={<Text look="quiet">{nameOfId(costCategory)}</Text>}
+          onPress={() => setChoosing(true)}
+        />
       </View>
       <Text look="bold">
         {t(income ? 'charge.arrives' : 'charge.total', money(total, currency))}
@@ -84,7 +99,7 @@ export function ChargesRow({
   charges,
   onPress,
 }: {
-  type: 'expense' | 'income';
+  type: 'expense' | 'income' | 'transfer';
   amount: bigint;
   charges: Charge[];
   onPress: () => void;
@@ -95,7 +110,7 @@ export function ChargesRow({
   const extra = money(chargesOn(amount, charges), book.workspace.currency);
   return (
     <Row
-      title={t(income ? 'add.feeAmount' : 'charge.title')}
+      title={t(type === 'expense' ? 'charge.title' : 'add.feeAmount')}
       end={
         <Text look="quiet">
           {charges.length ? `${income ? '-' : '+'} ${extra}` : t('charge.none')}

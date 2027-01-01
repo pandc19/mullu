@@ -207,19 +207,20 @@ test('a record is found and changed from the search', async ({ page, email }) =>
     await expect(button(page, 'Amount: $0')).toBeVisible();
   }
   await go(page, 'Home');
-  await button(page, 'See all').click();
-  await page.getByLabel('Search').fill('panaderia');
+  await button(page, 'Search').click();
+  await expect(page.getByRole('searchbox', { name: 'Search' })).toBeFocused();
+  await page.getByRole('searchbox', { name: 'Search' }).fill('panaderia');
   await expect(page.getByText('1 record', { exact: true })).toBeVisible();
   await expect(button(page, /^Cinema/)).toBeHidden();
   await button(page, /^Panadería/).click();
   await page.getByLabel('Amount').fill('5');
   await button(page, 'Save changes').click();
   await expect(button(page, /^Panadería/)).toContainText('$5.00');
-  await page.getByLabel('Search').fill('food');
+  await page.getByRole('searchbox', { name: 'Search' }).fill('food');
   await expect(page.getByText('2 records')).toBeVisible();
-  await page.getByLabel('Search').fill('zzz');
+  await page.getByRole('searchbox', { name: 'Search' }).fill('zzz');
   await expect(page.getByText('Nothing found')).toBeVisible();
-  await page.getByLabel('Search').fill('');
+  await page.getByRole('searchbox', { name: 'Search' }).fill('');
   await expect(button(page, /^Cinema/)).toBeVisible();
 });
 
@@ -234,7 +235,12 @@ test('a transfer gets a fee afterwards', async ({ page, email }) => {
   await button(page, 'Save $20.00').click();
   await go(page, 'Home');
   await button(page, /^Transfer/).click();
-  await page.getByLabel('Fee').fill('0.40');
+  await button(page, /^Fee/).click();
+  await page.getByLabel('How much did the bank take?').fill('0.40');
+  await button(page, /^Category/).click();
+  await choice(page, 'Card insurance').click();
+  await exact(page, 'Done').click();
+  await exact(page, 'Done').click();
   await button(page, 'Save changes').click();
   await expect(page.getByRole('dialog')).toBeHidden();
   await go(page, 'Accounts');
@@ -254,8 +260,9 @@ test('paying the card is not spending', async ({ page, email }) => {
   await button(page, /^To:/).click();
   await choice(page, 'Visa').click();
   await button(page, 'Add a fee').click();
-  await page.getByLabel('Fee').fill('0.40');
-  await button(page, 'Save $20.00').click();
+  await page.getByLabel('How much did the bank take?').fill('0.40');
+  await exact(page, 'Done').click();
+  await button(page, 'Save $20.40').click();
   await go(page, 'Accounts');
   await expect(button(page, /^Visa/)).toContainText('You owe$10.00');
   await expect(button(page, /^Bank/)).toContainText('$79.60');
@@ -890,7 +897,7 @@ test('a subscription with its tax and what the bank takes', async ({ page, email
   await type(page, '10');
   await button(page, 'Add tax or fee').click();
   await page.getByRole('checkbox', { name: 'Tax on digital services, 15%: $1.50' }).click();
-  await page.getByLabel('Operating cost or other fee').fill('0.35');
+  await page.getByLabel('Fee, insurance or other cost').fill('0.35');
   await expect(page.getByText('Total: $11.85')).toBeVisible();
   await exact(page, 'Done').click();
   await button(page, 'Save $11.85, every month').click();
@@ -905,7 +912,7 @@ test('a subscription with its tax and what the bank takes', async ({ page, email
   await button(page, /^Netflix/).click();
   await button(page, today).click();
   await button(page, /^Tax or fee/).click();
-  await page.getByLabel('Operating cost or other fee').fill('');
+  await page.getByLabel('Fee, insurance or other cost').fill('');
   await exact(page, 'Done').click();
   await button(page, 'Save changes').click();
   await expect(choice(page, /^Only this one/)).toBeChecked();

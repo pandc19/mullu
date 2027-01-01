@@ -164,6 +164,33 @@ describe('charges that come with each payment', () => {
     expect(paid.recent[0]).toMatchObject({ amount: '2000', total: '2320', charges: charges() });
   });
 
+  it('of a transfer are one fee, remembered every month and like in any other transfer', async () => {
+    const fee = { categoryId: starter('cardInsurance'), amount: '350' };
+    const move = { type: 'transfer', accountId: bank, toAccountId: card, amount: '4000', fee };
+    const { id, book, record } = await internet({ auto: true, changes: move });
+    expect([balance(book, bank), balance(book, card)]).toEqual(['95650', '4000']);
+    const asCharge = [{ categoryId: fee.categoryId, cents: '350' }];
+    expect(book.rules[0]!.next).toMatchObject({ type: 'transfer', total: '4350' });
+    const paid = await act(id, 'payments/1/record', { record: newId(), date: start.today });
+    expect(paid.recent[0]).toMatchObject({ amount: '4000', fee: '350', charges: [] });
+    expect([balance(paid, bank), paid.month.spending]).toEqual(['91300', '700']);
+
+    const none = await act(id, 'payments/1/edit', { scope: 'one', charges: [] });
+    expect(balance(none, bank)).toBe('91650');
+    const edit = (charges: object[]) =>
+      me.code('POST', `/rules/${id}/payments/2/edit`, { change: newId(), scope: 'one', charges });
+    expect(await edit([...asCharge, ...asCharge])).toBe('invalid');
+    expect(await edit([{ categoryId: fee.categoryId, rate: 100 }])).toBe('invalid');
+
+    // The same from a saved transfer.
+    const saved = { ...record, id: newId(), name: 'Fund' };
+    await me.book('POST', '/records', saved);
+    const again = { id: newId(), change: newId(), repeat: 'month:1', auto: false, name: 'Fund' };
+    const made = await me.book('POST', `/records/${saved.id}/repeat`, again);
+    const next = made.rules.find((r) => r.id === again.id)!.next;
+    expect(next).toMatchObject({ amount: '4000', total: '4350', charges: asCharge });
+  });
+
   it('are taken from a salary every month, and never more than it', async () => {
     const charges = [{ categoryId: starter('fees'), cents: '2000' }];
     const salary = { type: 'income', accountId: bank, categoryId: starter('salary'), charges };

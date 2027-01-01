@@ -343,6 +343,36 @@ export function RecurringIcon() {
   );
 }
 
+/** Opens the search of every record. */
+export function SearchButton({ onPress }: { onPress: () => void }) {
+  const c = useColors();
+  const { t } = useText();
+  return (
+    <Pressable
+      role="button"
+      aria-label={t('search.label')}
+      onPress={onPress}
+      style={{
+        width: 44,
+        height: 44,
+        borderRadius: 12,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: c.fill,
+      }}
+    >
+      <Svg width={20} height={20} viewBox="0 0 20 20" fill="none">
+        <Path
+          d="M14 8.500a5.500 5.500 0 1 1-11 0 5.500 5.500 0 0 1 11 0ZM12.700 12.700 17 17"
+          stroke={c.action}
+          strokeWidth={2.2}
+          strokeLinecap="round"
+        />
+      </Svg>
+    </Pressable>
+  );
+}
+
 /** A panel from the bottom of the screen, for one decision. */
 export function Sheet({
   title,

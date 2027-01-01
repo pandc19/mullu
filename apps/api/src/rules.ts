@@ -1,4 +1,4 @@
-import type { Posting, Rule, Scope, TimelineEntry } from '@mullu/core';
+import type { Charge, Posting, Rule, Scope, TimelineEntry } from '@mullu/core';
 import {
   addDays,
   addMonths,
@@ -289,11 +289,21 @@ class Ledger {
 const typeOf = (other: Pick<Row, 'class'>): Payment['type'] =>
   other.class === 'expense' || other.class === 'income' ? other.class : 'transfer';
 
+/** The fee of a transfer. It is posted like in any other one, not as a charge. */
+const feeIn = (charges: Charge[] = []) => {
+  const fee = charges.find((c) => 'cents' in c);
+  return fee && { categoryId: fee.categoryId, amount: BigInt(fee.cents) };
+};
+const feeAsCharge = (fee: { categoryId: string; amount: bigint }): Charge => ({
+  categoryId: fee.categoryId,
+  cents: String(fee.amount),
+});
+
 function lines({ accountId, categoryId, amount, charges }: TimelineEntry, other: Row) {
   const type = typeOf(other);
   const postings =
     type === 'transfer'
-      ? transfer(accountId, categoryId, amount)
+      ? transfer(accountId, categoryId, amount, feeIn(charges))
       : type === 'income'
         ? chargedIncome(accountId, categoryId, amount, charges)
         : chargedExpense(accountId, categoryId, amount, charges);
@@ -450,14 +460,15 @@ export async function addRule(tx: Tx, workspaceId: string, input: z.output<typeo
   const { record } = input;
   if (await isKnown(tx, input.id)) return;
   const date = await today(tx);
-  if (!record.name || (record.type === 'transfer' && record.fee)) throw new AppError('invalid');
+  if (!record.name) throw new AppError('invalid');
   // Each payment is for one expense, so it can't repeat by itself.
   if (record.type !== 'transfer' && (record.paysBack || record.payer))
     throw new AppError('invalid');
   if (record.date > addMonths(date, 24)) throw new AppError('invalid');
   const other = record.type === 'transfer' ? record.toAccountId : record.categoryId;
   await assertSides(tx, record.type, record.accountId, other);
-  const charges = record.type === 'transfer' ? undefined : record.charges;
+  const charges =
+    record.type === 'transfer' ? record.fee && [feeAsCharge(record.fee)] : record.charges;
   assertCharges(await load(tx, idsOf(charges)), record.type, charges);
   let rule = createRule({
     id: input.id,
@@ -508,14 +519,17 @@ export async function repeatRecord(
     .from(posting)
     .innerJoin(account, eq(account.id, posting.accountId))
     .where(eq(posting.transactionId, recordId));
-  const charges = chargesIn(all);
-  const own = all.filter((l) => !l.charge);
+  const fee = row.type === 'transfer' ? all.find((l) => l.class === 'expense') : undefined;
+  const charges = fee
+    ? [feeAsCharge({ categoryId: fee.accountId, amount: fee.amount })]
+    : chargesIn(all);
+  const own = all.filter((l) => !l.charge && l !== fee);
   const holds = (line: (typeof own)[number]) =>
     line.class === 'asset' || line.class === 'liability';
   const other =
     row.type === 'transfer' ? own.find((l) => l.amount > 0n) : own.find((l) => !holds(l));
   const money = own.find((l) => l !== other);
-  // A fee, a refund or a record without an account can't be repeated as it is.
+  // A refund or a record without an account can't be repeated as it is.
   if (own.length !== 2 || !money || !other || !holds(money)) throw new AppError('invalid');
   if (row.type === 'expense' ? money.amount > 0n : row.type === 'income' && money.amount < 0n)
     throw new AppError('invalid');

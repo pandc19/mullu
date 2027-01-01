@@ -1,9 +1,10 @@
 import { formatMinor, newId, parseMinor, sameCharges, totalOf } from '@mullu/core';
+import type { Charge } from '@mullu/core';
 import type { LedgerRecord, RecordChange, Repeat } from '@mullu/schemas';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useBook } from '../lib/book';
-import { feeCategoryOf, noteText, paidByOthers } from '../lib/entry';
+import { noteText, paidByOthers } from '../lib/entry';
 import { useRuleChange } from '../lib/rules';
 import { money, useText } from '../lib/text';
 import { ChargesRow, ChargesSheet } from './charges';
@@ -14,13 +15,9 @@ import type { PaidFor } from './paid-back';
 import { AccountSheet, CategorySheet } from './pickers';
 import { RepeatChips } from './repeat';
 
-/** Not refunds, corrections, transfers with a fee, or records without an account. */
+/** Not refunds, corrections, or records without an account. */
 const repeatable = (r: LedgerRecord) =>
-  r.type !== 'adjustment' &&
-  r.accountId !== null &&
-  r.paysBack === null &&
-  BigInt(r.amount) > 0n &&
-  !(r.type === 'transfer' && r.categoryId);
+  r.type !== 'adjustment' && r.accountId !== null && r.paysBack === null && BigInt(r.amount) > 0n;
 
 const plain = (cents: string) => formatMinor(BigInt(cents)).replaceAll(',', '');
 
@@ -43,7 +40,6 @@ export function RecordSheet({
   // Money returned has a negative amount, which can't be typed.
   const fixed = BigInt(record.amount) <= 0n;
   const [text, setText] = useState(fixed ? '' : plain(record.amount));
-  const [feeText, setFee] = useState(record.fee ? plain(record.fee) : '');
   const [name, setName] = useState(record.name);
   const [date, setDate] = useState(record.date);
   const [accountId, setAccount] = useState(record.accountId);
@@ -57,24 +53,27 @@ export function RecordSheet({
   const paidFor: PaidFor | null =
     record.paysBack ?? (spending ? { id: null, name: '', categoryId: record.categoryId } : null);
   const [paysBack, setPaysBack] = useState(paidFor);
-  const [charges, setCharges] = useState(record.charges);
+  // A transfer has at most one fee, which is changed like any other charge.
+  const before: Charge[] =
+    record.fee && record.categoryId
+      ? [{ categoryId: record.categoryId, cents: record.fee }]
+      : record.charges;
+  const [charges, setCharges] = useState(before);
 
   const isTransfer = record.type === 'transfer';
-  const chargedAs = record.type === 'income' ? 'income' : 'expense';
+  const chargedAs = record.type === 'adjustment' ? 'expense' : record.type;
   const title = `${recordName(record, book)}, ${money(record.total, book.workspace.currency)}`;
   const account = (id: string | null) => book.accounts.find((a) => a.id === id)?.name;
   const back = () => setStep('main');
   const others = paidByOthers(book.categories);
 
   const typed = fixed ? BigInt(record.amount) : parseMinor(text);
-  const fee = feeText.trim() ? parseMinor(feeText) : 0n;
-  const feeCategory = record.fee ? record.categoryId : feeCategoryOf(book.categories)?.id;
   const ready =
-    typed !== undefined &&
-    (fixed || (typed > 0n && totalOf(chargedAs, typed, charges) > 0n)) &&
-    fee !== undefined;
-  const feeOf = (cents: bigint) =>
-    cents > 0n && feeCategory ? { amount: String(cents), categoryId: feeCategory } : null;
+    typed !== undefined && (fixed || (typed > 0n && totalOf(chargedAs, typed, charges) > 0n));
+  const feeIn = (list: Charge[]) => {
+    const fee = list.find((c) => 'cents' in c);
+    return fee ? { amount: fee.cents, categoryId: fee.categoryId } : null;
+  };
   // Each change with what it was before, for Undo.
   const edits: [RecordChange, RecordChange][] = [];
   if (ready && String(typed) !== record.amount)
@@ -86,9 +85,6 @@ export function RecordSheet({
   if (isTransfer) {
     if (toId && record.toAccountId && toId !== record.toAccountId)
       edits.push([{ toAccountId: toId }, { toAccountId: record.toAccountId }]);
-    const before = BigInt(record.fee ?? 0);
-    if (fee !== undefined && fee !== before)
-      edits.push([{ fee: feeOf(fee) }, { fee: feeOf(before) }]);
   } else if (
     paysBack?.id !== paidFor?.id ||
     (paysBack && !paysBack.id && paysBack.categoryId !== paidFor?.categoryId)
@@ -105,7 +101,12 @@ export function RecordSheet({
     edits.push([{ categoryId }, { categoryId: record.categoryId }]);
   }
 
-  if (!sameCharges(charges, record.charges)) edits.push([{ charges }, { charges: record.charges }]);
+  if (!sameCharges(charges, before))
+    edits.push(
+      isTransfer
+        ? [{ fee: feeIn(charges) }, { fee: feeIn(before) }]
+        : [{ charges }, { charges: before }],
+    );
 
   const path = `/records/${record.id}`;
   const save = async () => {
@@ -245,17 +246,6 @@ export function RecordSheet({
             containerStyle={{ flex: 1 }}
           />
         )}
-        {isTransfer ? (
-          <Field
-            label={t('add.feeAmount')}
-            value={feeText}
-            onChangeText={setFee}
-            inputMode="decimal"
-            placeholder="0.00"
-            selectTextOnFocus
-            containerStyle={{ flex: 1 }}
-          />
-        ) : null}
       </View>
       <Field
         label={t(ask.label === 'add.who' || paysBack ? 'add.who' : 'record.note')}
@@ -286,7 +276,7 @@ export function RecordSheet({
             onPress={() => setStep('category')}
           />
         )}
-        {!isTransfer && !fixed && !forOne && (
+        {!fixed && !forOne && (
           <ChargesRow
             type={chargedAs}
             amount={typed ?? 0n}
