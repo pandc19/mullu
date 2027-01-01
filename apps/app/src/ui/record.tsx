@@ -1,11 +1,12 @@
-import { formatMinor, newId, parseMinor } from '@mullu/core';
+import { formatMinor, newId, parseMinor, sameCharges } from '@mullu/core';
 import type { LedgerRecord, RecordChange, Repeat } from '@mullu/schemas';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useBook } from '../lib/book';
-import { feeCategoryOf } from '../lib/entry';
+import { feeCategoryOf, noteText } from '../lib/entry';
 import { useRuleChange } from '../lib/rules';
 import { money, useText } from '../lib/text';
+import { ChargesRow, ChargesSheet } from './charges';
 import { DateSheet } from './date-sheet';
 import { Button, Field, Row, Sheet, Text } from './kit';
 import { AccountSheet, CategorySheet } from './pickers';
@@ -33,9 +34,9 @@ export function RecordSheet({
   const { t, day, category: nameOf, recordName } = useText();
   const { book, change, saving } = useBook();
   const send = useRuleChange();
-  const [step, setStep] = useState<'main' | 'date' | 'account' | 'to' | 'category' | 'repeat'>(
-    'main',
-  );
+  const [step, setStep] = useState<
+    'main' | 'date' | 'account' | 'to' | 'category' | 'charges' | 'repeat'
+  >('main');
   // Money returned has a negative amount, which can't be typed.
   const fixed = BigInt(record.amount) <= 0n;
   const [text, setText] = useState(fixed ? '' : plain(record.amount));
@@ -46,8 +47,10 @@ export function RecordSheet({
   const [toId, setTo] = useState(record.toAccountId);
   const [categoryId, setCategory] = useState(record.categoryId);
 
+  const [charges, setCharges] = useState(record.charges);
+
   const isTransfer = record.type === 'transfer';
-  const title = `${recordName(record, book)}, ${money(record.amount, book.workspace.currency)}`;
+  const title = `${recordName(record, book)}, ${money(record.total, book.workspace.currency)}`;
   const account = (id: string | null) => book.accounts.find((a) => a.id === id)?.name;
   const back = () => setStep('main');
 
@@ -74,6 +77,8 @@ export function RecordSheet({
   } else if (categoryId && record.categoryId && categoryId !== record.categoryId) {
     edits.push([{ categoryId }, { categoryId: record.categoryId }]);
   }
+
+  if (!sameCharges(charges, record.charges)) edits.push([{ charges }, { charges: record.charges }]);
 
   const path = `/records/${record.id}`;
   const save = async () => {
@@ -127,6 +132,19 @@ export function RecordSheet({
       <CategorySheet type={record.type} value={categoryId} onPick={setCategory} onClose={back} />
     );
   }
+  if (step === 'charges') {
+    return (
+      <ChargesSheet
+        amount={typed ?? 0n}
+        value={charges}
+        onDone={(picked) => {
+          setCharges(picked);
+          back();
+        }}
+        onClose={back}
+      />
+    );
+  }
   if (step === 'repeat') {
     return (
       <Sheet title={t('repeat.ask')} detail={title} onClose={back}>
@@ -157,6 +175,7 @@ export function RecordSheet({
     );
   }
   const category = book.categories.find((c) => c.id === categoryId);
+  const ask = noteText(category);
   return (
     <Sheet title={title} onClose={onClose}>
       <View style={{ flexDirection: 'row', gap: 12 }}>
@@ -183,10 +202,10 @@ export function RecordSheet({
         ) : null}
       </View>
       <Field
-        label={t('record.note')}
+        label={t(ask.label === 'add.who' ? ask.label : 'record.note')}
         value={name}
         onChangeText={setName}
-        placeholder={t('add.notePlaceholder')}
+        placeholder={t(ask.placeholder)}
         onSubmitEditing={() => void save()}
       />
       <View>
@@ -210,6 +229,9 @@ export function RecordSheet({
             end={value(nameOf(category))}
             onPress={() => setStep('category')}
           />
+        )}
+        {record.type === 'expense' && !fixed && (
+          <ChargesRow amount={typed ?? 0n} charges={charges} onPress={() => setStep('charges')} />
         )}
         {/* It starts from what is saved, so changes come first. */}
         {repeatable(record) && !edits.length && (

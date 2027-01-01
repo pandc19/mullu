@@ -9,6 +9,7 @@ import {
   newAccount,
   newCategory,
   editPayment,
+  historyQuery,
   justChange,
   newRecord,
   newRule,
@@ -33,7 +34,7 @@ import { secureHeaders } from 'hono/secure-headers';
 import { z } from 'zod';
 import type { Auth } from './auth.ts';
 import { languageFrom } from '@mullu/i18n';
-import { firstMonth, readBook, readMonth } from './book.ts';
+import { firstMonth, readBook, readHistory, readMonth } from './book.ts';
 import { AppError } from './errors.ts';
 import { exportBudget } from './export.ts';
 import * as ledger from './ledger.ts';
@@ -141,6 +142,11 @@ export function createApp({ db, auth, appUrl, webDir, log = console.error }: App
         readMonth(tx, query.data.month, query.data),
       ),
     );
+  });
+  app.get('/api/history', async (c) => {
+    const query = historyQuery.safeParse(c.req.query());
+    if (!query.success) throw new AppError('invalid');
+    return c.json(await inWorkspace(db, c.get('workspaceId'), (tx) => readHistory(tx, query.data)));
   });
   app.get('/api/search', async (c) => {
     const query = searchQuery.safeParse(c.req.query());

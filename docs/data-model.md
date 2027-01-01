@@ -38,6 +38,15 @@ When the friend pays, $5 moves from "Owed by friend" to the bank. It never count
 | Expense: Bank fees | +0.40 |
 | Asset: Checking | -100.40 |
 
+**Subscription of $10 with 15% VAT and an operating cost of $0.35** ([ADR-0011](adr/0011-charges-inside-the-expense.md))
+
+| Posting | Amount |
+|---|---|
+| Expense: Subscriptions | +10.00 |
+| Expense: Tax on digital services (charge, 15%) | +1.50 |
+| Expense: Bank fees (charge) | +0.35 |
+| Liability: Credit card | -11.85 |
+
 **ATM withdrawal:** cash +50, checking -50. Not spending until the cash is used.
 
 **Investing:** brokerage +500, checking -500. It counts as saving.
@@ -70,13 +79,12 @@ erDiagram
 | `account_image` | account, small JPEG (40 KB at most) |
 | `card_terms` | credit limit, statement day, due day |
 | `transaction` | description, local date, timestamp, status (draft, posted, void), merchant, note, source |
-| `posting` | transaction, account, amount in minor units, currency, reconciled |
+| `posting` | transaction, account, amount in minor units, currency, `charge` (comes with the expense), `rate` (its percentage, in hundredths), reconciled |
 | `merchant` | name, aliases, default category |
 | `tag`, `transaction_tag` | labels from an import. The app does not show them |
 | `recurring_rule` | name, start, end, archived, `auto_from` (records itself from that day; empty means ask), `undo` (how it was before its last change) |
-| `rule_version` | rule, valid from, amount, account, `category_id` (the category or, for a transfer, the account that receives), schedule. `auto_post` is no longer used |
+| `rule_version` | rule, valid from, amount, account, `category_id` (the category or, for a transfer, the account that receives), schedule, `charges`. `auto_post` is no longer used |
 | `occurrence` | rule, due date, status (pending, posted, skipped), overrides, skip reason, transaction |
-| `charge_rule` | condition, percentage or fixed amount, target category |
 | `installment_plan` | purchase, number of payments, first due date |
 | `budget` | category, first month, amount (empty: no budget from then on) |
 | `import_batch`, `import_item` | source, external ID, resulting transaction |

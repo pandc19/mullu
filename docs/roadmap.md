@@ -45,12 +45,13 @@ Phases are ordered by dependency. Each one ends with something usable and a clea
 - [x] Editing a record
 - [x] Monthly budgets, and charts by category and by month
 - [x] Search and export
+- [x] Taxes and fees that come with an expense
 - [ ] Entry without a connection, sent later
 - [ ] Native iOS build
 
 ## Phase 2: Insight
 
-- Merchant rules and companion charges
+- Merchant rules
 - Split expenses, amounts owed by others, installments
 - Cash-flow projection
 - AI: monthly review, savings plan, questions, text entry, category suggestions

@@ -1,3 +1,4 @@
+import type { Charge } from '@mullu/core';
 import { sql } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import {
@@ -196,6 +197,10 @@ export const posting = pgTable(
     accountId: uuid('account_id').notNull(),
     amount: minor('amount').notNull(),
     currency: text('currency').notNull(),
+    /** Comes with the expense, such as a tax on it (ADR-0011). */
+    charge: boolean('charge').notNull().default(false),
+    /** When the charge is a part of the expense: hundredths of a percent. */
+    rate: integer('rate'),
     reconciledAt: at('reconciled_at'),
   },
   (t) => [
@@ -209,6 +214,10 @@ export const posting = pgTable(
       foreignColumns: [account.id, account.workspaceId, account.currency],
     }),
     check('posting_not_zero', sql`${t.amount} <> 0`),
+    check(
+      'posting_rate',
+      sql`${t.rate} is null or (${t.charge} and ${t.rate} between 1 and 10000)`,
+    ),
     index('posting_by_transaction').on(t.transactionId),
     index('posting_by_account').on(t.workspaceId, t.accountId),
   ],
@@ -290,6 +299,8 @@ export const ruleVersion = pgTable(
     amount: minor('amount').notNull(),
     accountId: uuid('account_id').notNull(),
     categoryId: uuid('category_id').notNull(),
+    /** What comes with each payment (ADR-0011). */
+    charges: jsonb('charges').$type<Charge[]>().notNull().default([]),
   },
   (t) => [
     primaryKey({ columns: [t.ruleId, t.fromSeq] }),
@@ -330,6 +341,7 @@ export const occurrence = pgTable(
     overrideDate: date('override_date', { mode: 'string' }),
     overrideAccountId: uuid('override_account_id'),
     overrideCategoryId: uuid('override_category_id'),
+    overrideCharges: jsonb('override_charges').$type<Charge[]>(),
   },
   (t) => [
     unique('occurrence_seq').on(t.ruleId, t.seq),

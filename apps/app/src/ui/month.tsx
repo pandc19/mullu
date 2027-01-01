@@ -3,10 +3,11 @@ import type { Account } from '@mullu/schemas';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { View } from 'react-native';
-import { useBook, useMonth } from '../lib/book';
+import { useBook, useHistory, useMonth } from '../lib/book';
 import { money, useText } from '../lib/text';
-import { Button, Text } from './kit';
+import { Button, Chip, Text, Wrap } from './kit';
 import { Empty, Records } from './records';
+import { useColors } from './theme';
 
 /** Moves one month, or one year, at a time. Never before the first record, nor after today. */
 export function MonthBar({
@@ -69,13 +70,43 @@ export function LoadError({ onRetry }: { onRetry: () => void }) {
   );
 }
 
-/** Records one month at a time, of every account or only one. */
+const ways = ['month', 'all'] as const;
+
+/** Records of every account or only one: one month at a time, or all of them by month and day. */
 export function Months({ account }: { account?: Account }) {
   const { t } = useText();
+  const [way, setWay] = useState<(typeof ways)[number]>('month');
+  return (
+    <>
+      <View style={{ marginBottom: 14 }}>
+        <Wrap label={t('show')}>
+          {ways.map((w) => (
+            <Chip key={w} on={w === way} onPress={() => setWay(w)}>
+              {t(`records.${w}`)}
+            </Chip>
+          ))}
+        </Wrap>
+      </View>
+      {way === 'month' ? <OneMonth account={account} /> : <AllMonths account={account} />}
+    </>
+  );
+}
+
+type Of = { account: Account | undefined };
+function useTotals(account: Account | undefined) {
+  const { t } = useText();
   const { book } = useBook();
+  const currency = account?.currency ?? book.workspace.currency;
+  return ({ spending, income }: { spending: string; income: string }) =>
+    `${t('records.spent', money(spending, currency))}, ${t('records.in', money(income, currency))}`;
+}
+
+function OneMonth({ account }: Of) {
+  const { t } = useText();
+  const { book } = useBook();
+  const totals = useTotals(account);
   const [month, setMonth] = useState(book.today.slice(0, 7));
   const { data, error, refetch } = useMonth(month, account ? { account: account.id } : {});
-  const currency = account?.currency ?? book.workspace.currency;
 
   return (
     <>
@@ -83,13 +114,7 @@ export function Months({ account }: { account?: Account }) {
         month={month}
         first={data?.first}
         onMove={setMonth}
-        detail={
-          <Text look="small">
-            {data
-              ? `${t('records.spent', money(data.spending, currency))}, ${t('records.in', money(data.income, currency))}`
-              : ' '}
-          </Text>
-        }
+        detail={<Text look="small">{data ? totals(data) : ' '}</Text>}
       />
       {data ? (
         data.records.length ? (
@@ -101,5 +126,35 @@ export function Months({ account }: { account?: Account }) {
         <LoadError onRetry={() => void refetch()} />
       ) : null}
     </>
+  );
+}
+
+function AllMonths({ account }: Of) {
+  const { t, monthName } = useText();
+  const c = useColors();
+  const totals = useTotals(account);
+  const { data, error, refetch, hasNextPage, fetchNextPage, isFetchingNextPage } = useHistory(
+    account?.id,
+  );
+  if (!data) return error ? <LoadError onRetry={() => void refetch()} /> : null;
+  const months = data.pages.flatMap((page) => page.months);
+  if (!months.length) return <Empty>{t('records.noneYet')}</Empty>;
+  return (
+    <View style={{ gap: 28 }}>
+      {months.map((m) => (
+        <View key={m.month}>
+          <View style={{ borderBottomWidth: 2, borderColor: c.line, paddingBottom: 8 }}>
+            <Text look="heading">{monthName(m.month)}</Text>
+            <Text look="small">{totals(m)}</Text>
+          </View>
+          <Records records={m.records} byDay />
+        </View>
+      ))}
+      {hasNextPage && (
+        <Button kind="second" disabled={isFetchingNextPage} onPress={() => void fetchNextPage()}>
+          {t('records.older')}
+        </Button>
+      )}
+    </View>
   );
 }

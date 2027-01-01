@@ -1,3 +1,4 @@
+import { chargesIn, sum as sumOf } from '@mullu/core';
 import type { Tx } from '@mullu/db';
 import { accountBalances, investmentGains, monthlyTotals, schema } from '@mullu/db';
 import type {
@@ -8,18 +9,22 @@ import type {
   AccountKind,
   Book,
   Category,
+  History,
   LedgerRecord,
   MonthRecords,
 } from '@mullu/schemas';
 import { accountGroups, countsByKind, groupOf } from '@mullu/schemas';
 import type { SQL } from 'drizzle-orm';
-import { and, desc, eq, exists, inArray, isNull, ne, sql } from 'drizzle-orm';
+import { and, between, desc, eq, exists, inArray, isNull, lt, ne, sql } from 'drizzle-orm';
 import { AppError } from './errors.ts';
 import { moneyAccount, today } from './ledger.ts';
 import { readRules } from './rules.ts';
 import { familyOf, readSpending } from './spending.ts';
 
 const { account, accountImage, occurrence, posting, transaction, workspace } = schema;
+
+/** The month of a record, such as "2026-01". */
+const monthOf = sql<string>`to_char(${transaction.localDate}, 'YYYY-MM')`;
 
 export const has = (tx: Tx, accountIds: string[]) =>
   exists(
@@ -37,7 +42,7 @@ export async function records(
   status: 'posted' | 'void',
   only:
     | { limit: number; single?: boolean; where?: SQL | undefined }
-    | { month: string; within?: string[] | undefined; sign?: bigint },
+    | { from: string; to: string; within?: string[] | undefined; sign?: bigint },
 ): Promise<LedgerRecord[]> {
   const query = tx
     .select({
@@ -53,12 +58,10 @@ export async function records(
       and(
         eq(transaction.status, status),
         ne(transaction.type, 'opening'),
-        'month' in only
-          ? sql`to_char(${transaction.localDate}, 'YYYY-MM') = ${only.month}`
-          : undefined,
+        'from' in only ? between(monthOf, only.from, only.to) : undefined,
         'single' in only ? isNull(occurrence.id) : undefined,
         'where' in only ? only.where : undefined,
-        'month' in only && only.within ? has(tx, only.within) : undefined,
+        'from' in only && only.within ? has(tx, only.within) : undefined,
       ),
     )
     .orderBy(
@@ -73,6 +76,8 @@ export async function records(
       transactionId: posting.transactionId,
       accountId: posting.accountId,
       amount: posting.amount,
+      charge: posting.charge,
+      rate: posting.rate,
       class: account.class,
     })
     .from(posting)
@@ -88,7 +93,10 @@ export async function records(
   return rows.map((row) => {
     const own = lines.filter((line) => line.transactionId === row.id);
     const money = own.filter((line) => line.class === 'asset' || line.class === 'liability');
-    const category = own.find((line) => line.class === 'expense' || line.class === 'income');
+    const category = own.find(
+      (line) => !line.charge && (line.class === 'expense' || line.class === 'income'),
+    );
+    const charged = sumOf(own.filter((line) => line.charge).map((line) => line.amount));
     // An imported record may have no account: the other side of its category is its amount.
     const total = (money.length ? money : own.filter((line) => line.class === 'equity')).reduce(
       (sum, line) => sum + line.amount,
@@ -100,12 +108,14 @@ export async function records(
     return {
       ...row,
       type,
-      amount: String(to ? to.amount : type === 'expense' ? -total : total),
+      amount: String(to ? to.amount : type === 'expense' ? -total - charged : total),
+      total: String(to ? to.amount : type === 'expense' ? -total : total),
+      charges: chargesIn(own),
       accountId: from?.accountId ?? null,
       toAccountId: to?.accountId ?? null,
       categoryId: category?.accountId ?? null,
       fee: type === 'transfer' && category ? String(category.amount) : null,
-      ...('month' in only && only.within
+      ...('from' in only && only.within
         ? {
             // What a category receives is what the person spends.
             change: String(
@@ -184,6 +194,9 @@ export async function readBook(tx: Tx, user: Book['user']): Promise<Book> {
         ]
       : [],
   );
+  const spending = await readSpending(tx, date.slice(0, 7), rows);
+  const mains = new Set(categories.filter((c) => !c.parentId).map((c) => c.id));
+  const isMain = (c: { id: string }) => mains.has(c.id);
   const sum = (list: Account[]) =>
     String(
       list
@@ -202,8 +215,13 @@ export async function readBook(tx: Tx, user: Book['user']): Promise<Book> {
         sum(accounts.filter((a) => !a.hidden && groupOf(a.kind) === group)),
       ]),
     ) as Book['groups'],
-    month: { spending: String(month?.spending ?? 0n), income: String(month?.income ?? 0n) },
-    budget: (await readSpending(tx, date.slice(0, 7), rows)).budget,
+    month: {
+      spending: String(month?.spending ?? 0n),
+      income: String(month?.income ?? 0n),
+      spentIn: spending.categories.filter(isMain),
+      receivedFrom: spending.sources.filter(isMain),
+    },
+    budget: spending.budget,
     accounts,
     categories,
     ...(await readRules(tx, rows)),
@@ -228,6 +246,16 @@ export async function firstMonth(tx: Tx, within?: string[]): Promise<string | nu
   return oldest?.month ?? null;
 }
 
+/** All the money that left and entered, in records seen from one account or category. */
+function outAndIn(list: LedgerRecord[]) {
+  const changes = list.map((r) => BigInt(r.change ?? 0));
+  const sum = (some: bigint[]) => String(some.reduce((total, n) => total + n, 0n));
+  return {
+    spending: sum(changes.filter((n) => n < 0n).map((n) => -n)),
+    income: sum(changes.filter((n) => n > 0n)),
+  };
+}
+
 export async function readMonth(
   tx: Tx,
   month: string,
@@ -240,21 +268,14 @@ export async function readMonth(
       ? await familyOf(tx, only.category)
       : undefined;
   const list = await records(tx, 'posted', {
-    month,
+    from: month,
+    to: month,
     within,
     sign: only.category ? -1n : 1n,
   });
   const first = (await firstMonth(tx, within)) ?? month;
   if (within) {
-    const changes = list.map((r) => BigInt(r.change ?? 0));
-    const sum = (some: bigint[]) => String(some.reduce((total, n) => total + n, 0n));
-    return {
-      month,
-      first,
-      spending: sum(changes.filter((n) => n < 0n).map((n) => -n)),
-      income: sum(changes.filter((n) => n > 0n)),
-      records: list,
-    };
+    return { month, first, ...outAndIn(list), records: list };
   }
   const [totals] = await monthlyTotals(tx, month);
   return {
@@ -263,5 +284,54 @@ export async function readMonth(
     spending: String(totals?.spending ?? 0n),
     income: String(totals?.income ?? 0n),
     records: list,
+  };
+}
+
+/** Enough for a first look. A month is never cut, so its totals match its records. */
+const ENOUGH = 60;
+
+/** Whole months, newest first, of every account or only one. */
+export async function readHistory(
+  tx: Tx,
+  only: { account?: string | undefined; before?: string | undefined },
+): Promise<History> {
+  if (only.account) await moneyAccount(tx, only.account);
+  const within = only.account ? [only.account] : undefined;
+  const counts = await tx
+    .select({ month: monthOf, records: sql<number>`count(*)::int` })
+    .from(transaction)
+    .where(
+      and(
+        eq(transaction.status, 'posted'),
+        ne(transaction.type, 'opening'),
+        only.before ? lt(monthOf, only.before) : undefined,
+        within ? has(tx, within) : undefined,
+      ),
+    )
+    .groupBy(monthOf)
+    .orderBy(desc(monthOf));
+  let shown = 0;
+  const months = counts.filter(({ records: n }) => {
+    const take = shown < ENOUGH;
+    shown += n;
+    return take;
+  });
+  const [newest, oldest] = [months[0]?.month, months.at(-1)?.month];
+  if (!newest || !oldest) return { months: [], before: null };
+  const list = await records(tx, 'posted', { from: oldest, to: newest, within });
+  const totals = new Map(within ? [] : (await monthlyTotals(tx)).map((m) => [m.month, m]));
+  return {
+    months: months.map(({ month }) => {
+      const own = list.filter((r) => r.date.startsWith(month));
+      const all = totals.get(month);
+      return {
+        month,
+        ...(within
+          ? outAndIn(own)
+          : { spending: String(all?.spending ?? 0n), income: String(all?.income ?? 0n) }),
+        records: own,
+      };
+    }),
+    before: months.length < counts.length ? oldest : null,
   };
 }

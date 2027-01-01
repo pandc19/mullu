@@ -118,6 +118,26 @@ describe('budgets', () => {
   });
 });
 
+describe('this month by category', () => {
+  it('has main categories only, with what came in apart', async () => {
+    await record('expense', '3000', 'groceries');
+    await record('income', '9000', 'salary');
+    await record('income', '500', 'paidBack');
+    await record('income', '700', 'salary', '2027-02-10');
+    const { month } = await set({ fun: '5000' });
+    const brief = (list: typeof month.spentIn) => list.map((c) => [c.id, c.spent, c.left]);
+    expect(brief(month.spentIn)).toEqual([
+      [starter('food'), '3000', null],
+      [starter('fun'), '0', '5000'],
+    ]);
+    expect(brief(month.receivedFrom)).toEqual([
+      [starter('salary'), '9000', null],
+      [starter('paidBack'), '500', null],
+    ]);
+    expect((await spending('2027-02')).sources).toMatchObject([{ spent: '700' }]);
+  });
+});
+
 describe('the year', () => {
   it('adds up each month, and says how much was kept', async () => {
     await record('income', '100000', 'salary', '2027-01-31');

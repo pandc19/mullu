@@ -1,4 +1,4 @@
-import { formatMinor, newId, parseMinor } from '@mullu/core';
+import { formatMinor, newId, parseMinor, sameCharges } from '@mullu/core';
 import type { ChangePreview, Payment, PaymentChange, PaymentScope } from '@mullu/schemas';
 import { scopes } from '@mullu/schemas';
 import { useRouter } from 'expo-router';
@@ -9,6 +9,7 @@ import { useBook } from '../lib/book';
 import { useRuleChange } from '../lib/rules';
 import { money, useText } from '../lib/text';
 import { RecordBadge } from './badge';
+import { ChargesRow, ChargesSheet } from './charges';
 import { DateSheet } from './date-sheet';
 import { Button, Field, Row, Sheet, Text } from './kit';
 import { AccountSheet, CategorySheet } from './pickers';
@@ -22,7 +23,7 @@ export function PaymentAmount({ payment }: { payment: Payment }) {
   return (
     <Text look="number" style={income ? { color: c.income } : undefined}>
       {income ? '+' : ''}
-      {money(payment.amount, book.workspace.currency)}
+      {money(payment.total, book.workspace.currency)}
     </Text>
   );
 }
@@ -59,7 +60,7 @@ export function Upcoming({ payments }: { payments: Payment[] }) {
   );
 }
 
-type Step = 'main' | 'date' | 'account' | 'to' | 'category' | 'scope';
+type Step = 'main' | 'date' | 'account' | 'to' | 'category' | 'charges' | 'scope';
 
 /** One payment of a series: record it, change it, skip it or bring it back. */
 export function PaymentSheet({
@@ -83,6 +84,7 @@ export function PaymentSheet({
   const [accountId, setAccount] = useState(payment.accountId);
   const [toId, setTo] = useState(payment.toAccountId);
   const [categoryId, setCategory] = useState(payment.categoryId);
+  const [charges, setCharges] = useState(payment.charges);
   const [reason, setReason] = useState(payment.skipReason ?? '');
   const [preview, setPreview] = useState<ChangePreview | null>(null);
   const [scope, setScope] = useState<PaymentScope>('one');
@@ -100,6 +102,7 @@ export function PaymentSheet({
     ...(accountId !== payment.accountId ? { accountId } : {}),
     ...(toId && toId !== payment.toAccountId ? { toAccountId: toId } : {}),
     ...(categoryId && categoryId !== payment.categoryId ? { categoryId } : {}),
+    ...(sameCharges(charges, payment.charges) ? {} : { charges }),
   };
   const changed = Object.keys(changes).length > 0;
   const account = (id: string | null) => book.accounts.find((a) => a.id === id);
@@ -161,6 +164,19 @@ export function PaymentSheet({
   if (step === 'category' && payment.type !== 'transfer') {
     return (
       <CategorySheet type={payment.type} value={categoryId} onPick={setCategory} onClose={back} />
+    );
+  }
+  if (step === 'charges') {
+    return (
+      <ChargesSheet
+        amount={cents ?? 0n}
+        value={charges}
+        onDone={(picked) => {
+          setCharges(picked);
+          back();
+        }}
+        onClose={back}
+      />
     );
   }
   if (step === 'scope' && preview) {
@@ -291,6 +307,9 @@ export function PaymentSheet({
             end={value(nameOf(category))}
             onPress={() => setStep('category')}
           />
+        )}
+        {payment.type === 'expense' && (
+          <ChargesRow amount={cents ?? 0n} charges={charges} onPress={() => setStep('charges')} />
         )}
       </View>
       {problem ? <Text role="alert">{problem}</Text> : null}

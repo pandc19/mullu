@@ -4,7 +4,7 @@ import type { Tx } from '@mullu/db';
 import { accountBalances, schema } from '@mullu/db';
 import { languageNames, isTextKey, translate } from '@mullu/i18n';
 import type { Language } from '@mullu/i18n';
-import { and, eq, inArray, ne, notExists, or } from 'drizzle-orm';
+import { and, eq, inArray, ne, notExists, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { Plan } from './budget-app.ts';
 import type { Row } from './workbook.ts';
@@ -583,7 +583,13 @@ export async function removeHistory(tx: Tx): Promise<{ removed: number; changed:
           tx
             .select()
             .from(ruleVersion)
-            .where(or(eq(ruleVersion.accountId, a.id), eq(ruleVersion.categoryId, a.id))),
+            .where(
+              or(
+                eq(ruleVersion.accountId, a.id),
+                eq(ruleVersion.categoryId, a.id),
+                sql`strpos(${ruleVersion.charges}::text, ${a.id}::text) > 0`,
+              ),
+            ),
         ),
       ),
     );

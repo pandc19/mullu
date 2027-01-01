@@ -146,6 +146,61 @@ describe('a new recurring payment', () => {
   });
 });
 
+describe('charges that come with each payment', () => {
+  const charges = () => [
+    { categoryId: starter('digitalTax'), rate: 1500 },
+    { categoryId: starter('fees'), cents: '20' },
+  ];
+
+  it('are remembered, recorded every month, and follow a new price', async () => {
+    const { id, book } = await internet({ changes: { amount: '1000', charges: charges() } });
+    expect(balance(book, card)).toBe('-1170');
+    expect(book.upcomingTotal).toBe('1170');
+    await act(id, 'payments/1/edit', { scope: 'future', amount: '2000' });
+    const paid = await act(id, 'payments/1/record', { record: newId(), date: start.today });
+    expect(balance(paid, card)).toBe('-3490');
+    expect(paid.recent[0]).toMatchObject({ amount: '2000', total: '2320', charges: charges() });
+  });
+
+  it('can be other ones for one payment, or from one on, and undone', async () => {
+    const { id } = await internet({ ago: 2, changes: { amount: '1000', charges: charges() } });
+    await payAll(id);
+    const [tax] = charges();
+    const totals = async () => (await detail(id)).payments.slice(0, 4).map((p) => p.total);
+    const change = newId();
+    const one = { scope: 'one', charges: [tax, { categoryId: starter('fees'), cents: '35' }] };
+    expect(balance(await act(id, 'payments/1/edit', one, change), card)).toBe('-3525');
+    expect(await totals()).toEqual(['1170', '1185', '1170', '1170']);
+    expect(balance(await act(id, 'undo', {}, change), card)).toBe('-3510');
+    expect(await totals()).toEqual(['1170', '1170', '1170', '1170']);
+    // Undo left the record as it was, charges included.
+    const april = (await me.book()).recent[1]!;
+    expect(april).toMatchObject({ amount: '1000', charges: charges() });
+
+    await act(id, 'payments/2/edit', { scope: 'future', charges: [] });
+    expect(await totals()).toEqual(['1170', '1170', '1000', '1000']);
+    const wrong = { change: newId(), scope: 'one', charges: [{ ...tax, categoryId: bank }] };
+    expect(await me.code('POST', `/rules/${id}/payments/3/edit`, wrong)).toBe('invalid');
+  });
+
+  it('come from the record that starts to repeat', async () => {
+    const record = {
+      id: newId(),
+      type: 'expense',
+      amount: '1000',
+      date: start.today,
+      name: 'Music',
+      accountId: card,
+      categoryId: starter('subscriptions'),
+      charges: charges(),
+    };
+    await me.book('POST', '/records', record);
+    const body = { id: newId(), change: newId(), repeat: 'month:1', auto: true, name: 'Music' };
+    const made = await me.book('POST', `/records/${record.id}/repeat`, body);
+    expect(made.rules[0]!.next).toMatchObject({ amount: '1000', total: '1170' });
+  });
+});
+
 describe('deleting and restoring one month', () => {
   it('takes the money back, keeps the month in sight, and restores all of it', async () => {
     const { id } = await internet({ ago: 3 });

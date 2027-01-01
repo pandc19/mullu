@@ -23,8 +23,10 @@ export default function CategorySpendingScreen() {
   if (!category) return <Redirect href="/spending" />;
 
   const currency = book.workspace.currency;
-  const own = data?.categories.find((c) => c.id === id);
-  const subs = (data?.categories ?? []).flatMap((c) => {
+  const income = category.type === 'income';
+  const list = (income ? data?.sources : data?.categories) ?? [];
+  const own = list.find((c) => c.id === id);
+  const subs = list.flatMap((c) => {
     const sub = book.categories.find((x) => x.id === c.id);
     return sub?.parentId === id && c.spent !== '0' ? [{ name: nameOf(sub), spent: c.spent }] : [];
   });
@@ -42,7 +44,9 @@ export default function CategorySpendingScreen() {
         onMove={setMonth}
         detail={
           <Text look="small">
-            {data ? `${t('spending.spent')} ${money(own?.spent ?? '0', currency)}` : ' '}
+            {data
+              ? `${t(income ? 'spending.received' : 'spending.spent')} ${money(own?.spent ?? '0', currency)}`
+              : ' '}
           </Text>
         }
       />
@@ -58,12 +62,13 @@ export default function CategorySpendingScreen() {
             </View>
           )}
           <View style={{ gap: 2 }}>
-            <Text look="quiet">{t('spending.byMonth')}</Text>
+            <Text look="quiet">{t(income ? 'spending.receivedByMonth' : 'spending.byMonth')}</Text>
             <MonthsChart
               months={data.year.months}
               selected={month}
               first={data.first}
               height={90}
+              onlyIncome={income}
               onPick={setMonth}
             />
           </View>
@@ -75,6 +80,7 @@ export default function CategorySpendingScreen() {
                   title={r.name}
                   end={money(r.spent, currency)}
                   size={part(r.spent, largest)}
+                  income={income}
                 />
               ))}
             </View>
@@ -85,7 +91,9 @@ export default function CategorySpendingScreen() {
               <Records records={records.data.records} />
             </View>
           ) : (
-            <Text look="small">{records.data ? t('spending.none') : ' '}</Text>
+            <Text look="small">
+              {records.data ? t(income ? 'spending.noneIn' : 'spending.none') : ' '}
+            </Text>
           )}
         </View>
       ) : error ? (

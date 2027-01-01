@@ -75,6 +75,7 @@ var MulluCore = (() => {
   // packages/core/src/index.ts
   var index_exports = {};
   __export(index_exports, {
+    DIGITAL_TAX: () => DIGITAL_TAX,
     LedgerError: () => LedgerError,
     RecurrenceError: () => RecurrenceError,
     addDays: () => addDays,
@@ -82,6 +83,9 @@ var MulluCore = (() => {
     adjustment: () => adjustment,
     balanced: () => balanced,
     balances: () => balances,
+    chargeOf: () => chargeOf,
+    chargedExpense: () => chargedExpense,
+    chargesIn: () => chargesIn,
     createRule: () => createRule,
     daysBetween: () => daysBetween,
     daysInMonth: () => daysInMonth,
@@ -101,67 +105,14 @@ var MulluCore = (() => {
     plain: () => plain,
     restore: () => restore,
     resume: () => resume,
+    sameCharges: () => sameCharges,
     skip: () => skip,
     stop: () => stop,
     sum: () => sum,
     timeline: () => timeline,
-    transfer: () => transfer
+    transfer: () => transfer,
+    withCharges: () => withCharges
   });
-
-  // packages/core/src/dates.ts
-  var pad = (n) => String(n).padStart(2, "0");
-  function parts(date) {
-    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
-    if (!match) throw new Error(`Not a date: ${date}`);
-    const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
-    if (month < 1 || month > 12 || day < 1 || day > daysInMonth(year, month)) {
-      throw new Error(`Not a date: ${date}`);
-    }
-    return { year, month, day };
-  }
-  function daysInMonth(year, month) {
-    return new Date(Date.UTC(year, month, 0)).getUTCDate();
-  }
-  function addDays(date, days) {
-    const { year, month, day } = parts(date);
-    return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
-  }
-  function addMonths(date, months, day = parts(date).day) {
-    const from = parts(date);
-    const index = from.year * 12 + (from.month - 1) + months;
-    const year = Math.floor(index / 12);
-    const month = index % 12 + 1;
-    return `${year}-${pad(month)}-${pad(Math.min(day, daysInMonth(year, month)))}`;
-  }
-  function daysBetween(from, to) {
-    const utc = (d) => {
-      const { year, month, day } = parts(d);
-      return Date.UTC(year, month - 1, day);
-    };
-    return Math.round((utc(to) - utc(from)) / 864e5);
-  }
-  function monthsBetween(from, to) {
-    const [a, b] = [parts(from), parts(to)];
-    return (b.year - a.year) * 12 + (b.month - a.month);
-  }
-  function localDate(instant, timeZone) {
-    return new Intl.DateTimeFormat("en-CA", {
-      timeZone,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit"
-    }).format(instant);
-  }
-
-  // packages/core/src/ids.ts
-  function newId(now = Date.now()) {
-    const bytes = crypto.getRandomValues(new Uint8Array(16));
-    for (let i = 0; i < 6; i++) bytes[i] = Math.floor(now / 2 ** (8 * (5 - i))) % 256;
-    bytes[6] = bytes[6] & 15 | 112;
-    bytes[8] = bytes[8] & 63 | 128;
-    const hex = [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
-    return hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
-  }
 
   // packages/core/src/money.ts
   function minorFromNumber(value) {
@@ -238,6 +189,91 @@ var MulluCore = (() => {
     return result;
   }
 
+  // packages/core/src/charges.ts
+  var DIGITAL_TAX = 1500;
+  var chargeOf = (amount, charge) => "rate" in charge ? (amount * BigInt(charge.rate) + 5000n) / 10000n : BigInt(charge.cents);
+  var withCharges = (amount, charges) => amount + sum(charges.map((c) => chargeOf(amount, c)));
+  function sameCharges(a = [], b = []) {
+    const text = (list) => list.map((c) => `${c.categoryId} ${"rate" in c ? `${c.rate}%` : c.cents}`).sort().join();
+    return text(a) === text(b);
+  }
+  function chargedExpense(fromAccountId, categoryId, amount, charges = []) {
+    if (amount <= 0n) throw new LedgerError("An expense must be greater than zero");
+    const lines = charges.map((c) => ({
+      accountId: c.categoryId,
+      amount: chargeOf(amount, c),
+      charge: true,
+      rate: "rate" in c ? c.rate : null
+    })).filter((line) => line.rate === null || line.amount !== 0n);
+    if (lines.some((line) => line.amount <= 0n))
+      throw new LedgerError("A charge must be greater than zero");
+    return balanced([
+      { accountId: categoryId, amount },
+      ...lines,
+      { accountId: fromAccountId, amount: -amount - sum(lines.map((line) => line.amount)) }
+    ]);
+  }
+  var chargesIn = (postings) => postings.filter((p) => p.charge).sort(
+    (a, b) => Number(typeof b.rate === "number") - Number(typeof a.rate === "number") || a.accountId.localeCompare(b.accountId)
+  ).map(
+    (p) => typeof p.rate === "number" ? { categoryId: p.accountId, rate: p.rate } : { categoryId: p.accountId, cents: String(p.amount) }
+  );
+
+  // packages/core/src/dates.ts
+  var pad = (n) => String(n).padStart(2, "0");
+  function parts(date) {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+    if (!match) throw new Error(`Not a date: ${date}`);
+    const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
+    if (month < 1 || month > 12 || day < 1 || day > daysInMonth(year, month)) {
+      throw new Error(`Not a date: ${date}`);
+    }
+    return { year, month, day };
+  }
+  function daysInMonth(year, month) {
+    return new Date(Date.UTC(year, month, 0)).getUTCDate();
+  }
+  function addDays(date, days) {
+    const { year, month, day } = parts(date);
+    return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
+  }
+  function addMonths(date, months, day = parts(date).day) {
+    const from = parts(date);
+    const index = from.year * 12 + (from.month - 1) + months;
+    const year = Math.floor(index / 12);
+    const month = index % 12 + 1;
+    return `${year}-${pad(month)}-${pad(Math.min(day, daysInMonth(year, month)))}`;
+  }
+  function daysBetween(from, to) {
+    const utc = (d) => {
+      const { year, month, day } = parts(d);
+      return Date.UTC(year, month - 1, day);
+    };
+    return Math.round((utc(to) - utc(from)) / 864e5);
+  }
+  function monthsBetween(from, to) {
+    const [a, b] = [parts(from), parts(to)];
+    return (b.year - a.year) * 12 + (b.month - a.month);
+  }
+  function localDate(instant, timeZone) {
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit"
+    }).format(instant);
+  }
+
+  // packages/core/src/ids.ts
+  function newId(now = Date.now()) {
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    for (let i = 0; i < 6; i++) bytes[i] = Math.floor(now / 2 ** (8 * (5 - i))) % 256;
+    bytes[6] = bytes[6] & 15 | 112;
+    bytes[8] = bytes[8] & 63 | 128;
+    const hex = [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+    return hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
+  }
+
   // packages/core/src/recurrence.ts
   var RecurrenceError = class extends Error {
     code;
@@ -264,7 +300,8 @@ var MulluCore = (() => {
           day: parts(input.firstDate).day,
           amount: input.amount,
           accountId: input.accountId,
-          categoryId: input.categoryId
+          categoryId: input.categoryId,
+          ...input.charges?.length ? { charges: input.charges } : {}
         }
       ],
       pauses: [],
@@ -286,7 +323,7 @@ var MulluCore = (() => {
   }
   function occurrenceAt(rule, seq) {
     checkSeq(rule, seq);
-    const { amount, accountId, categoryId } = versionAt(rule, seq);
+    const { amount, accountId, categoryId, charges } = versionAt(rule, seq);
     const stored = find(rule, seq);
     const { date, ...terms } = stored?.overrides ?? {};
     const due = dueDate(rule, seq);
@@ -294,6 +331,7 @@ var MulluCore = (() => {
       amount,
       accountId,
       categoryId,
+      ...charges?.length ? { charges } : {},
       ...terms,
       seq,
       name: rule.name,
@@ -405,6 +443,7 @@ var MulluCore = (() => {
       if (after.amount !== before.amount) update.amount = after.amount;
       if (after.accountId !== before.accountId) update.accountId = after.accountId;
       if (after.categoryId !== before.categoryId) update.categoryId = after.categoryId;
+      if (!sameCharges(after.charges, before.charges)) update.charges = after.charges ?? [];
       if (after.date !== before.date) update.date = after.date;
       if (Object.keys(update).length === 2) continue;
       if (o.reconciled && !options.includeReconciled) protectedSeqs.push(o.seq);
@@ -468,6 +507,7 @@ var MulluCore = (() => {
     if (change.amount !== void 0) delete overrides.amount;
     if (change.accountId !== void 0) delete overrides.accountId;
     if (change.categoryId !== void 0) delete overrides.categoryId;
+    if (change.charges !== void 0) delete overrides.charges;
     if (change.dueDate !== void 0) delete overrides.date;
     return { ...o, overrides };
   }

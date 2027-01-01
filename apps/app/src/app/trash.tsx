@@ -15,7 +15,7 @@ export default function Trash() {
         <Row
           key={r.id}
           title={recordName(r, book)}
-          detail={`${money(r.amount, book.workspace.currency)}, ${detail(r)}`}
+          detail={`${money(r.total, book.workspace.currency)}, ${detail(r)}`}
           end={
             <Button kind="plain" onPress={() => restore(r.id)}>
               {t('restore')}

@@ -29,6 +29,18 @@ How it behaves:
 - `--remove --commit` with the email, and no file, takes it all out again, with the accounts and categories it created unless they are in use.
 - An imported record is like any other: deleting it in the app changes that account's balance.
 
+## Something imported is wrong
+
+The database never needs a reset for this.
+
+| What is wrong | What to do |
+|---|---|
+| The app shows or asks for something badly | Nothing with the data. Deploy the fix, and the records stay |
+| A few records | Open each one in the app and change it. "See all" finds them by name, category or amount |
+| A whole category or name went to the wrong place | Change its answer in the review file, take the import out with `--remove --commit`, and import again |
+
+Taking the import out also takes out the changes made by hand to imported records. So collect what needs the review file, import again once, and only then correct single records. Accounts, recurring payments, budgets and records added in the app stay, with one exception: an imported record that was made recurring must have that payment deleted first.
+
 ## On staging
 
 The command runs on the laptop, because the export and the review file are only there. It reaches the staging database through DBeaver's tunnel. The connection is the one described in `new-app-database.md` in `shared-infra`, section "GUI client".

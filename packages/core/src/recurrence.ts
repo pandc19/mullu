@@ -1,3 +1,5 @@
+import type { Charge } from './charges.ts';
+import { sameCharges } from './charges.ts';
 import type { LocalDate } from './dates.ts';
 import { addDays, addMonths, daysBetween, monthsBetween, parts } from './dates.ts';
 import type { Minor } from './money.ts';
@@ -18,6 +20,8 @@ export interface Terms {
   amount: Minor;
   accountId: string;
   categoryId: string;
+  /** What comes with each payment, on top of its amount. Expenses only. */
+  charges?: Charge[];
 }
 
 /** Schedule and terms from one occurrence onwards. A price change adds a version. */
@@ -136,6 +140,7 @@ export function createRule(
         amount: input.amount,
         accountId: input.accountId,
         categoryId: input.categoryId,
+        ...(input.charges?.length ? { charges: input.charges } : {}),
       },
     ],
     pauses: [],
@@ -162,7 +167,7 @@ export function timeline(rule: Rule, until: LocalDate): TimelineEntry[] {
 
 export function occurrenceAt(rule: Rule, seq: number): TimelineEntry {
   checkSeq(rule, seq);
-  const { amount, accountId, categoryId } = versionAt(rule, seq);
+  const { amount, accountId, categoryId, charges } = versionAt(rule, seq);
   const stored = find(rule, seq);
   const { date, ...terms } = stored?.overrides ?? {};
   const due = dueDate(rule, seq);
@@ -170,6 +175,7 @@ export function occurrenceAt(rule: Rule, seq: number): TimelineEntry {
     amount,
     accountId,
     categoryId,
+    ...(charges?.length ? { charges } : {}),
     ...terms,
     seq,
     name: rule.name,
@@ -313,6 +319,7 @@ export function edit(
     if (after.amount !== before.amount) update.amount = after.amount;
     if (after.accountId !== before.accountId) update.accountId = after.accountId;
     if (after.categoryId !== before.categoryId) update.categoryId = after.categoryId;
+    if (!sameCharges(after.charges, before.charges)) update.charges = after.charges ?? [];
     if (after.date !== before.date) update.date = after.date;
     if (Object.keys(update).length === 2) continue;
     if (o.reconciled && !options.includeReconciled) protectedSeqs.push(o.seq);
@@ -391,6 +398,7 @@ function withoutOverrides(o: Occurrence, change: Change): Occurrence {
   if (change.amount !== undefined) delete overrides.amount;
   if (change.accountId !== undefined) delete overrides.accountId;
   if (change.categoryId !== undefined) delete overrides.categoryId;
+  if (change.charges !== undefined) delete overrides.charges;
   if (change.dueDate !== undefined) delete overrides.date;
   return { ...o, overrides };
 }
