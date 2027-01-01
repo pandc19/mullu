@@ -14,6 +14,9 @@ export type {
   NewAccount,
   NewCategory,
   NewGoal,
+  DropShares,
+  PayShares,
+  SharesChange,
   NewPayer,
   NewRecord,
   NewRule,
@@ -138,6 +141,18 @@ export interface PaidBack {
   total: string;
   from: { name: string; amount: string }[];
 }
+/** What somebody owes the user for their part of an expense. */
+export interface Share {
+  id: string;
+  name: string;
+  amount: string;
+}
+/** A person, with all they owe. The oldest goes first. */
+export interface Debtor {
+  name: string;
+  total: string;
+  shares: (Share & { expense: PaysBack })[];
+}
 /** The expense that somebody paid the user for. */
 export interface PaysBack {
   id: string;
@@ -166,6 +181,8 @@ export interface LedgerRecord {
   fee: string | null;
   /** Only in expenses that others paid for. */
   paidBack: PaidBack | null;
+  /** Only in expenses: who has not paid their part. */
+  owed: Share[];
   /** Only in money that came in for an expense. Its category is the one of that expense. */
   paysBack: PaysBack | null;
   /** The recurring payment it belongs to. */
@@ -300,6 +317,10 @@ export interface Book {
   /** Null when nothing is known to be coming. */
   untilPaid: UntilPaid | null;
   payers: Payer[];
+  /** People who owe the user their part of an expense. */
+  owed: Debtor[];
+  /** Names to choose from when splitting an expense. */
+  people: string[];
   /** The ones of an account are in the order they are filled. */
   goals: Goal[];
   recent: LedgerRecord[];

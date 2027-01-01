@@ -10,7 +10,7 @@ Accounts have a class:
 
 | Class | Examples | Shown to the user as |
 |---|---|---|
-| Asset | Bank, cash, investments, money a friend owes | Account |
+| Asset | Bank, cash, investments | Account |
 | Liability | Credit card, loan | Account |
 | Expense | Food, transport, bank fees | Category |
 | Income | Salary, interest | Category |
@@ -20,15 +20,21 @@ Sign convention: positive increases assets and expenses. Money coming from incom
 
 ## Worked examples
 
-**Dinner for $20 on a card, plus a $5 share a friend will repay ($25 total)**
+**Dinner for $25 on a card, of which a friend owes $5**
 
 | Posting | Amount |
 |---|---|
-| Expense: Dining | +20.00 |
-| Asset: Owed by friend | +5.00 |
+| Expense: Dining | +25.00 |
 | Liability: Credit card | -25.00 |
 
-When the friend pays, $5 moves from "Owed by friend" to the bank. It never counts as income.
+The $5 is a `share` of the dinner, and moves nothing yet. When the friend pays:
+
+| Posting | Amount |
+|---|---|
+| Asset: Bank | +5.00 |
+| Expense: Dining | -5.00 |
+
+It never counts as income ([ADR-0017](adr/0017-splitting-an-expense.md)).
 
 **Transfer of $100 with a $0.40 fee**
 
@@ -84,6 +90,7 @@ erDiagram
   OCCURRENCE |o--o| TRANSACTION : becomes
   ACCOUNT ||--o{ BUDGET : limits
   ACCOUNT ||--o{ GOAL : fills
+  TRANSACTION ||--o{ SHARE : "is owed by others"
   IMPORT_BATCH ||--o{ IMPORT_ITEM : contains
 ```
 
@@ -96,6 +103,7 @@ erDiagram
 | `card_terms` | credit limit, statement day, last day to pay. Each can be empty, the two days together |
 | `transaction` | description, local date, timestamp, status (draft, posted, void), merchant, note, source, `pays_back` (the expense it pays for; empty when it is for a whole category), `payer_id` and `payer_month` (who pays every month, and for which month) |
 | `payer` | name, usual amount, account, spending category, `since` (first month), `skipped` (months they don't pay), archived ([ADR-0013](adr/0013-people-who-pay-every-month.md)) |
+| `share` | expense, name, amount, `paid_by` (the record of their payment), dropped (they won't pay). It waits while it has no posted payment and is not dropped ([ADR-0017](adr/0017-splitting-an-expense.md)) |
 | `goal` | name, target, account, `by_month`, `position` (the lowest is filled first), archived. What it has is not stored ([ADR-0015](adr/0015-savings-goals.md)) |
 | `posting` | transaction, account, amount in minor units, currency, `charge` (comes with an expense or an income), `rate` (its percentage, in hundredths), reconciled |
 | `merchant` | name, aliases, default category |

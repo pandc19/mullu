@@ -216,6 +216,26 @@ export const es: Texts = {
   'goals.removeHint': 'El dinero se queda en la cuenta.',
   'goals.removed': '{0} ya no es una meta',
 
+  // Dividir un gasto
+  'split.action': 'Dividir',
+  'split.title': '¿Quién te debe una parte?',
+  'split.name': 'Nombre de la persona',
+  'split.mine': 'Yo también pago una parte',
+  'split.yours': 'Tu parte: {0}',
+  'split.wrong': 'Las partes no suman {0}',
+  'split.hint': 'Todo cuenta como gasto tuyo hasta que te paguen.',
+  'owed.title': 'Te deben',
+  'owed.amount': 'Te deben {0}',
+  'owed.owes': 'Te debe {0}',
+  'owed.still': 'te deben {0}',
+  'owed.none': 'Cuando divides un gasto, aquí ves quién no te ha pagado su parte.',
+  'owed.recorded': '{0} pagó {1}',
+  'owed.rest': 'Todavía faltarán {0}.',
+  'owed.more': '{0} más de lo que te debe.',
+  'owed.wont': 'No me va a pagar',
+  'owed.wontHint': 'Lo que debe se queda como gasto tuyo.',
+  'owed.dropped': '{0} ya no te debe',
+
   'payers.title': 'Quién me paga cada mes',
   'payers.new': 'Nueva persona',
   'payers.none':

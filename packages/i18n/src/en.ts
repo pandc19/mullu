@@ -221,6 +221,26 @@ export const en = {
   'goals.removeHint': 'The money stays in the account.',
   'goals.removed': '{0} is no longer a goal',
 
+  // Splitting an expense
+  'split.action': 'Split it',
+  'split.title': 'Who owes you a part?',
+  'split.name': 'Name of the person',
+  'split.mine': 'I pay a part too',
+  'split.yours': 'Your part: {0}',
+  'split.wrong': 'The parts don’t add up to {0}',
+  'split.hint': 'It all counts as your spending until they pay you.',
+  'owed.title': 'They owe you',
+  'owed.amount': 'They owe you {0}',
+  'owed.owes': 'Owes you {0}',
+  'owed.still': 'they owe you {0}',
+  'owed.none': 'When you split an expense, here you see who hasn’t paid you their part.',
+  'owed.recorded': '{0} paid {1}',
+  'owed.rest': '{0} will still be missing.',
+  'owed.more': '{0} more than they owe you.',
+  'owed.wont': 'They won’t pay me',
+  'owed.wontHint': 'What they owe stays as your own spending.',
+  'owed.dropped': '{0} no longer owes you',
+
   'payers.title': 'Who pays me every month',
   'payers.new': 'New person',
   'payers.none':

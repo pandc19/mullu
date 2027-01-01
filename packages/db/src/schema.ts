@@ -308,6 +308,37 @@ export const posting = pgTable(
   ],
 );
 
+/** Somebody's part of an expense, which they owe the user (ADR-0017). It is not money yet. */
+export const share = pgTable(
+  'share',
+  {
+    id: id(),
+    workspaceId: workspaceId(),
+    /** The expense. */
+    transactionId: uuid('transaction_id').notNull(),
+    name: text('name').notNull(),
+    amount: minor('amount').notNull(),
+    /** The record of their payment. It waits again when that one is deleted. */
+    paidBy: uuid('paid_by'),
+    /** They won't pay. */
+    droppedAt: at('dropped_at'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.transactionId, t.workspaceId],
+      foreignColumns: [transaction.id, transaction.workspaceId],
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [t.paidBy, t.workspaceId],
+      foreignColumns: [transaction.id, transaction.workspaceId],
+    }),
+    unique('share_paid_by').on(t.paidBy),
+    index('share_by_transaction').on(t.transactionId),
+    check('share_amount', sql`${t.amount} > 0`),
+  ],
+);
+
 export const tag = pgTable(
   'tag',
   {

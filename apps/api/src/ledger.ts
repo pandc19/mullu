@@ -25,6 +25,7 @@ import { isDebt } from '@mullu/schemas';
 import { and, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import { AppError } from './errors.ts';
+import { setShares } from './owed.ts';
 import { categoryOfExpense, followCategory } from './paybacks.ts';
 
 /*
@@ -196,6 +197,7 @@ export async function addRecord(tx: Tx, workspaceId: string, input: z.output<typ
     } else {
       const { accountId, amount, charges, paysBack } = input;
       if ((paysBack || input.payer) && input.type !== 'income') throw new AppError('invalid');
+      if (input.shares?.length && input.type !== 'expense') throw new AppError('invalid');
       if (input.payer) await assertExpected(tx, input.id, input.payer);
       const categoryId = paysBack ? await categoryOfExpense(tx, paysBack) : input.categoryId;
       find = await load(tx, [accountId, categoryId, ...idsOf(charges)]);
@@ -225,6 +227,8 @@ export async function addRecord(tx: Tx, workspaceId: string, input: z.output<typ
   };
   if (!(await save(tx, workspaceId, row, postings, find))) {
     await assertSame(tx, input.id, postings, input.date);
+  } else if (input.type !== 'transfer' && input.shares?.length) {
+    await setShares(tx, workspaceId, input.id, input.shares);
   }
 }
 

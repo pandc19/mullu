@@ -77,15 +77,21 @@ export function Button({
 /** One choice among several. */
 export function Chip({
   on,
+  many,
   label,
   start,
   children,
   onPress,
-}: PressProps & { on: boolean; start?: ReactNode }) {
+}: PressProps & {
+  on: boolean;
+  start?: ReactNode;
+  /** Several can be chosen at once. */
+  many?: boolean;
+}) {
   const c = useColors();
   return (
     <Pressable
-      role="radio"
+      role={many ? 'checkbox' : 'radio'}
       aria-checked={on}
       aria-label={label}
       onPress={onPress}
@@ -155,8 +161,17 @@ export function NewChip({ label, children, onPress }: PressProps) {
   );
 }
 
-export const Wrap = ({ children, label }: { children: ReactNode; label?: string }) => (
-  <View role="radiogroup" aria-label={label} style={s.wrap}>
+export const Wrap = ({
+  children,
+  label,
+  many,
+}: {
+  children: ReactNode;
+  label?: string;
+  /** Its chips are `many` too. */
+  many?: boolean;
+}) => (
+  <View role={many ? 'group' : 'radiogroup'} aria-label={label} style={s.wrap}>
     {children}
   </View>
 );

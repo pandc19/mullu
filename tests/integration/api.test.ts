@@ -670,6 +670,101 @@ describe('records', () => {
     expect(await other.code('POST', '/payers', { ...alex, id: newId() })).toBe('not-found');
   });
 
+  it('an expense is split, and each part waits until it is paid', async () => {
+    const { book, bank, lunch } = await withAccounts();
+    const part = (name: string, amount: string) => ({ id: newId(), name, amount });
+    const [alex, sam] = [part('Alex', '2000'), part('Sam', '2000')];
+    const dinner = lunch({ amount: '6000', name: 'Dinner', shares: [alex, sam] });
+    await me.book('POST', '/records', dinner);
+    const added = await me.book('POST', '/records', dinner);
+    // Nothing moves until they pay.
+    expect(added.month.spending).toBe('6000');
+    expect(added.recent[0]).toMatchObject({ id: dinner.id, owed: [alex, sam] });
+    expect(added.owed).toMatchObject([
+      { name: 'Alex', total: '2000', shares: [{ ...alex, expense: { name: 'Dinner' } }] },
+      { name: 'Sam', total: '2000' },
+    ]);
+    expect([...added.people].sort()).toEqual(['Alex', 'Sam']);
+
+    const taxi = lunch({ amount: '1000', name: 'Taxi', shares: [part('alex ', '500')] });
+    const two = await me.book('POST', '/records', taxi);
+    const owes = (b: Book, name: string) => b.owed.find((d) => d.name === name);
+    expect(owes(two, 'Alex')).toMatchObject({ total: '2500' });
+
+    // One payment for both, and a part of the second one still waits.
+    const payments = owes(two, 'Alex')!.shares.map((s, i) => ({
+      record: newId(),
+      share: s.id,
+      amount: i ? '100' : s.amount,
+    }));
+    const body = { date: book.today, accountId: bank, payments };
+    const paid = await me.book('POST', '/owed/pay', body);
+    expect([two.month.spending, paid.month.spending]).toEqual(['7000', '4900']);
+    expect(paid.month.income).toBe('0');
+    expect(BigInt(balances(paid)['Bank']!) - BigInt(balances(two)['Bank']!)).toBe(2100n);
+    expect(owes(paid, 'Alex') ?? owes(paid, 'alex')).toMatchObject({ total: '400' });
+    // Sent again, nothing changes. Another payment for the same part is refused.
+    expect((await me.book('POST', '/owed/pay', body)).month.spending).toBe('4900');
+    const again = { ...body, payments: [{ ...payments[0]!, record: newId() }] };
+    expect(await me.code('POST', '/owed/pay', again)).toBe('already-recorded');
+
+    const undone = await me.book('POST', '/owed/undo', { records: payments.map((p) => p.record) });
+    expect(undone.month.spending).toBe('7000');
+    expect(owes(undone, 'Alex')).toMatchObject({ total: '2500' });
+    expect((await me.book('POST', '/owed/pay', again)).month.spending).toBe('5000');
+
+    const drop = (dropped: boolean) => me.book('POST', '/owed/drop', { shares: [sam.id], dropped });
+    const dropped = await drop(true);
+    expect([owes(dropped, 'Sam'), dropped.month.spending]).toEqual([undefined, '5000']);
+    expect(owes(await drop(false), 'Sam')).toMatchObject({ total: '2000' });
+
+    // In the trash nobody owes it.
+    const gone = await me.book('POST', `/records/${dinner.id}/delete`);
+    expect(owes(gone, 'Sam')).toBeUndefined();
+    const restored = await me.book('POST', `/records/${dinner.id}/restore`);
+    expect(owes(restored, 'Sam')).toMatchObject({ total: '2000' });
+  });
+
+  it('a split can change, never to more than the expense, and only in its own budget', async () => {
+    const { lunch, bank, book } = await withAccounts();
+    const dinner = lunch({ amount: '3000', name: 'Dinner' });
+    await me.book('POST', '/records', dinner);
+    const path = `/records/${dinner.id}/shares`;
+    const share = (amount: string, name = 'Alex') => ({ id: newId(), name, amount });
+    const first = share('1000');
+    await me.book('PUT', path, { shares: [first] });
+    const payments = [{ record: newId(), share: first.id, amount: '1000' }];
+    await me.book('POST', '/owed/pay', { date: book.today, accountId: bank, payments });
+    // What was paid stays, and only the rest can be asked for.
+    expect(await me.code('PUT', path, { shares: [share('2001')] })).toBe('invalid');
+    const kim = share('2000', 'Kim');
+    expect((await me.book('PUT', path, { shares: [kim] })).owed).toMatchObject([
+      { name: 'Kim', total: '2000' },
+    ]);
+    const income = lunch({ type: 'income', shares: [share('1')] });
+    expect(await me.code('POST', '/records', income)).toBe('invalid');
+    expect(
+      await me.code('POST', '/records', lunch({ amount: '100', shares: [share('101')] })),
+    ).toBe('invalid');
+
+    const other = await api.person(`Other${++people}`);
+    const own = { id: newId(), name: 'B', kind: 'bank', balance: '0' };
+    const theirs = await other.book('POST', '/accounts', own);
+    expect([theirs.owed, theirs.people]).toEqual([[], []]);
+    expect(await other.code('PUT', path, { shares: [] })).toBe('not-found');
+    const attack = { shares: [kim.id], dropped: true };
+    expect(await other.code('POST', '/owed/drop', attack)).toBe('not-found');
+    const steal = [{ record: newId(), share: kim.id, amount: '2000' }];
+    expect(
+      await other.code('POST', '/owed/pay', {
+        date: book.today,
+        accountId: own.id,
+        payments: steal,
+      }),
+    ).toBe('not-found');
+    expect((await me.book('PUT', path, { shares: [] })).owed).toEqual([]);
+  });
+
   it('a balance fills its savings goals in order, and nothing is recorded', async () => {
     const { book, bank } = await withAccounts();
     const savings = newId();

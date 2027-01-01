@@ -98,6 +98,14 @@ describe('the downloaded file', () => {
     };
     await me.book('POST', '/payers', { ...payer, paid: { record: id, date } });
 
+    const shares = ['Alex', 'Kim'].map((name) => ({ id: newId(), name, amount: '300' }));
+    await me.book('PUT', `/records/${dinner.id}/shares`, { shares });
+    await me.book('POST', '/owed/pay', {
+      date: today,
+      accountId,
+      payments: [{ record: newId(), share: shares[0]!.id, amount: '300' }],
+    });
+
     const savings = { id: newId(), name: 'Goals', kind: 'savings', balance: '100' };
     await me.book('POST', '/accounts', savings);
     await me.book('POST', '/goals', {

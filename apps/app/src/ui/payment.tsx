@@ -188,6 +188,7 @@ export function PaymentSheet({
         expense={{ id: payment.recordId, name: payment.name, categoryId: payment.categoryId }}
         total={payment.total}
         paid={payment.paidBack}
+        owed={[]}
         accountId={payment.accountId}
         onClose={back}
         onDone={onClose}

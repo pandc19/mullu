@@ -9,6 +9,7 @@ import Svg, { Path } from 'react-native-svg';
 import { useBook } from '../lib/book';
 import { mainCategories, noteText, press, usual } from '../lib/entry';
 import { following, useRuleChange } from '../lib/rules';
+import { noSplit, partsOf } from '../lib/split';
 import { money, useText } from '../lib/text';
 import { Badge, lookOf } from '../ui/badge';
 import { ChargesSheet } from '../ui/charges';
@@ -29,6 +30,7 @@ import {
 import type { PaidFor } from '../ui/paid-back';
 import { PaidForSheet } from '../ui/paid-back';
 import { RepeatSheet } from '../ui/repeat';
+import { SplitSheet } from '../ui/split';
 import { brand, fonts, useColors, useCompact } from '../ui/theme';
 
 type Type = NewRecord['type'];
@@ -83,9 +85,10 @@ export default function Add() {
   const [charges, setCharges] = useState<Charge[]>([]);
   const [pickedExpense, setExpense] = useState<PaidFor | null>(null);
   const [monthly, setMonthly] = useState(false);
+  const [pickedSplit, setSplit] = useState(noSplit);
   const [showKeys, setShowKeys] = useState(true);
   const [sheet, setSheet] = useState<
-    'account' | 'to' | 'date' | 'repeat' | 'charges' | 'expense' | null
+    'account' | 'to' | 'date' | 'repeat' | 'charges' | 'expense' | 'split' | null
   >(null);
   const [adding, setAdding] = useState<{ parentId: string | null; name: string } | null>(null);
   const started = useRef<number | null>(null);
@@ -109,6 +112,9 @@ export default function Add() {
   // The tax is only for what is bought, and what others pay has no fee.
   const taxed = forOne ? [] : charges.filter((c) => type === 'expense' || 'cents' in c);
   const total = totalOf(type, cents, taxed);
+  // It follows the amount, which can still change.
+  const isSplit = type === 'expense' && !repeat && pickedSplit.people.length > 0;
+  const parts = isSplit ? partsOf(pickedSplit, total) : null;
   // Somebody's part of a whole category usually comes every month.
   const canBeMonthly = !!expense && !expense.id && !!note?.trim();
   const expenseText =
@@ -116,6 +122,7 @@ export default function Add() {
   const ready =
     cents > 0n &&
     total > 0n &&
+    (!isSplit || parts !== null) &&
     accountId !== undefined &&
     (transfer ? toId !== undefined && toId !== accountId : selected !== undefined);
   const keypad = showKeys || cents === 0n;
@@ -159,6 +166,7 @@ export default function Add() {
     setNote(null);
     setCharges([]);
     setExpense(null);
+    setSplit(noSplit);
     setMonthly(false);
     setRepeat(null);
     setAuto(true);
@@ -190,6 +198,7 @@ export default function Add() {
           categoryId: expense?.categoryId ?? categoryId!,
           ...(taxed.length ? { charges: taxed } : {}),
           ...(expense?.id ? { paysBack: expense.id } : {}),
+          ...(parts ? { shares: parts.shares } : {}),
         };
     if (repeat) {
       const name = base.name || (transfer ? t('transfer') : nameOf(selected));
@@ -499,7 +508,7 @@ export default function Add() {
                   {dateText}
                 </Button>
               )}
-              {!expense && (
+              {!expense && !isSplit && (
                 <Button
                   kind="plain"
                   label={`${t('repeat.ask')} ${t(repeat ? `repeat.${repeat}` : 'repeat.once')}`}
@@ -511,6 +520,13 @@ export default function Add() {
               {keypad && forOne && (
                 <Button kind="plain" onPress={() => setSheet('expense')}>
                   {expenseText ? t('back.for', expenseText) : t('back.which')}
+                </Button>
+              )}
+              {type === 'expense' && !repeat && total > 0n && (
+                <Button kind="plain" onPress={() => setSheet('split')}>
+                  {parts
+                    ? t('owed.amount', money(total - parts.mine, book.workspace.currency))
+                    : t('split.action')}
                 </Button>
               )}
               {!transfer && feeButton}
@@ -600,7 +616,9 @@ export default function Add() {
               : t('add.save', money(total, book.workspace.currency))
             : total <= 0n
               ? t('add.typeAmount')
-              : t(transfer ? 'add.chooseAccounts' : 'add.chooseCategory')}
+              : isSplit && !parts
+                ? t('split.wrong', money(total, book.workspace.currency))
+                : t(transfer ? 'add.chooseAccounts' : 'add.chooseCategory')}
         </Button>
       </View>
 
@@ -633,6 +651,17 @@ export default function Add() {
           value={taxed}
           onDone={(picked) => {
             setCharges(picked);
+            setSheet(null);
+          }}
+          onClose={() => setSheet(null)}
+        />
+      )}
+      {sheet === 'split' && (
+        <SplitSheet
+          total={total}
+          value={pickedSplit}
+          onDone={(split) => {
+            setSplit(split);
             setSheet(null);
           }}
           onClose={() => setSheet(null)}

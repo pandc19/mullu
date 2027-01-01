@@ -21,6 +21,7 @@ import { AppError } from './errors.ts';
 import { readGoals } from './goals.ts';
 import { moneyAccount, today } from './ledger.ts';
 import { expensesNamed, paidBackFor } from './paybacks.ts';
+import { readOwed, readPeople, sharesOf } from './owed.ts';
 import { readPayers } from './payers.ts';
 import { readRules } from './rules.ts';
 import { familyOf, readSpending } from './spending.ts';
@@ -99,6 +100,10 @@ export async function records(
     tx,
     rows.filter((row) => row.type === 'expense').map((row) => row.id),
   );
+  const owed = await sharesOf(
+    tx,
+    rows.filter((row) => row.type === 'expense').map((row) => row.id),
+  );
   const expenses = await expensesNamed(
     tx,
     rows.flatMap((row) => row.paysBack ?? []),
@@ -123,6 +128,7 @@ export async function records(
       ...row,
       type,
       paidBack: paidBack.get(row.id) ?? null,
+      owed: owed.get(row.id) ?? [],
       paysBack: expenses.get(row.paysBack ?? '') ?? null,
       // Charges leave the account on top of an expense, and before an income arrives.
       amount: String(to ? to.amount : type === 'expense' ? -total - charged : total + charged),
@@ -248,6 +254,8 @@ export async function readBook(tx: Tx, user: Book['user']): Promise<Book> {
     ...rules,
     untilPaid: untilPaid(accounts, rules.upcoming, date, ws.baseCurrency),
     payers: await readPayers(tx, date),
+    owed: await readOwed(tx),
+    people: await readPeople(tx),
     goals: await readGoals(tx, accounts, date),
     recent: await records(tx, 'posted', { limit: 40 }),
     // A skipped payment is restored from its series.

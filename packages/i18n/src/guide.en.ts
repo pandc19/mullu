@@ -87,6 +87,12 @@ An income or a transfer has <add.fee> instead.`,
 2. Tap <add.fee> and type what the bank took.
 Your account gets the rest, like in the bank. The whole amount counts as income, and the fee as spending in its own category. If it repeats, both are remembered.`,
 
+  'guide.split.q': 'How do I split an expense with others?',
+  'guide.split.a': `1. Open <nav.add>, type all that you paid and choose the category.
+2. Tap <split.action> and choose who owes you a part. The parts are equal, and you can type other amounts.
+3. Save it. For an expense you already recorded, open it and do the same.
+Home shows who owes you in <owed.title>. Tap it, and when somebody pays, tap <payers.paid>. If they paid another amount, tap their name first.
+The whole expense counts as your spending until they pay. Then it goes down, in the month when the money arrives. If they never pay, tap their name and then <owed.wont>.`,
   'guide.paidBack.q': 'Somebody paid me their part. How do I record it?',
   'guide.paidBack.a': `If it is for one expense, open that expense and tap <back.action>.
 If it is for several things, such as subscriptions you share:
