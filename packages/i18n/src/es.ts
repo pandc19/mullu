@@ -163,6 +163,31 @@ export const es: Texts = {
   'unsent.offline': 'Sin conexión. Así estaba todo el {0}.',
 
   // People who pay every month
+  'goals.title': 'Metas de ahorro',
+  'goals.new': 'Nueva meta',
+  'goals.none':
+    'Un viaje, un teléfono, un fondo de emergencia… Di cuánto necesitas y mira cuánto te falta.',
+  'goals.what': '¿Para qué ahorras?',
+  'goals.example': 'Por ejemplo, un viaje',
+  'goals.target': '¿Cuánto necesitas?',
+  'goals.by': '¿Para cuándo?',
+  'goals.year': 'Año',
+  'goals.month': 'Mes',
+  'goals.noMonth': 'Sin fecha',
+  'goals.where': '¿Dónde está el dinero?',
+  'goals.needsAccount': 'Primero, la cuenta donde guardas lo que ahorras.',
+  'goals.of': '{0} de {1}',
+  'goals.reached': 'Ya lo tienes todo',
+  'goals.missing': 'Faltan {0}',
+  'goals.monthly': 'Ahorra {0} al mes para tenerlo en {1}',
+  'goals.late': 'Faltan {0}. Era para {1}',
+  'goals.added': '{0} ya es una meta',
+  'goals.first': 'Llenar esta primero',
+  'goals.isFirst': '{0} ahora va primero',
+  'goals.remove': 'Quitar esta meta',
+  'goals.removeHint': 'El dinero se queda en la cuenta.',
+  'goals.removed': '{0} ya no es una meta',
+
   'payers.title': 'Quién me paga cada mes',
   'payers.new': 'Nueva persona',
   'payers.none':
@@ -396,7 +421,7 @@ export const es: Texts = {
   'error.not-found': 'Eso ya no existe. Actualiza y prueba otra vez',
   'error.invalid': 'Revisa lo que escribiste y prueba otra vez',
   'error.account-in-use':
-    'Un pago recurrente o alguien que te paga usa esta cuenta. Cambia eso primero',
+    'Un pago recurrente, una meta de ahorro o alguien que te paga usa esta cuenta. Cambia eso primero',
   'error.name-taken': 'Ese nombre ya existe',
   'error.future-date': 'Elige hoy o una fecha anterior',
   'error.currency-mismatch': 'Esas cuentas usan monedas diferentes',

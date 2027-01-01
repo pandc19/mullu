@@ -85,6 +85,13 @@
       "when": 1798808633281,
       "tag": "0011_deleted_accounts",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798812568999,
+      "tag": "0012_goals",
+      "breakpoints": true
     }
   ]
 }

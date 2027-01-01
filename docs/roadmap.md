@@ -49,6 +49,7 @@ Phases are ordered by dependency. Each one ends with something usable and a clea
 - [x] Entry without a connection, sent later
 - [x] A guide in the app, updated with every feature
 - [x] What is left to spend until the next salary
+- [x] Savings goals
 - [ ] Native iOS build
 
 ## Phase 2: Insight

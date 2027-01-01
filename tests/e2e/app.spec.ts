@@ -920,6 +920,46 @@ test('a subscription with its tax and what the bank takes', async ({ page, email
   ]);
 });
 
+test('savings goals fill from the account, one after another', async ({ page, email }) => {
+  await signIn(page, email);
+  await addAccount(page, 'Bank', 'Bank', '500');
+  await go(page, 'Accounts');
+  await button(page, /^Savings goals/).click();
+  await button(page, 'New goal').click();
+  // The account is made on the way.
+  await page.getByLabel('Account name').fill('Piggy');
+  await expect(choice(page, 'Savings')).toBeChecked();
+  await page.getByLabel(/How much/).fill('300');
+  await exact(page, 'Save').click();
+  await page.getByLabel('What are you saving for?').fill('Trip');
+  await page.getByLabel('How much do you need?').fill('200');
+  await exact(page, 'Save').click();
+  await expect(button(page, /^Trip/)).toContainText('You have it all');
+
+  await button(page, 'New goal').click();
+  await page.getByLabel('What are you saving for?').fill('Phone');
+  await page.getByLabel('How much do you need?').fill('900');
+  await button(page, /^By when/).click();
+  await page.getByRole('radio', { name: /^20/ }).nth(1).click();
+  await choice(page, 'June').click();
+  await exact(page, 'Save').click();
+  const phone = button(page, /^Phone/);
+  await expect(phone).toContainText('$100.00 of $900.00');
+  await expect(phone).toContainText(/Save \$\d+\.\d\d a month to have it by June/);
+  await phone.click();
+  await button(page, 'Fill this one first').click();
+  await expect(phone).toContainText('$300.00 of $900.00');
+
+  await go(page, 'Accounts');
+  await button(page, /^Piggy/).click();
+  await expect(button(page, /^Trip/)).toContainText('$200.00 to go');
+  await phone.click();
+  await button(page, 'Remove this goal').click();
+  await expect(phone).toHaveCount(0);
+  await button(page, 'Undo').click();
+  await expect(phone).toBeVisible();
+});
+
 test('a salary from which the bank takes a fee', async ({ page, email }) => {
   await signIn(page, email);
   await addAccount(page, 'Bank', 'Bank', '100');

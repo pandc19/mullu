@@ -98,6 +98,16 @@ describe('the downloaded file', () => {
     };
     await me.book('POST', '/payers', { ...payer, paid: { record: id, date } });
 
+    const savings = { id: newId(), name: 'Goals', kind: 'savings', balance: '100' };
+    await me.book('POST', '/accounts', savings);
+    await me.book('POST', '/goals', {
+      id: newId(),
+      name: 'Trip',
+      target: '5000',
+      accountId: savings.id,
+      by: today.slice(0, 7),
+    });
+
     const response = await me.call('GET', '/export?language=es');
     expect(response.status).toBe(200);
     const file = new Uint8Array(await response.arrayBuffer());

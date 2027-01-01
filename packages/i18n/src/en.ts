@@ -168,6 +168,31 @@ export const en = {
   'unsent.offline': 'No connection. This is how things were on {0}.',
 
   // People who pay every month
+  'goals.title': 'Savings goals',
+  'goals.new': 'New goal',
+  'goals.none':
+    'A trip, a phone, an emergency fund… Say how much you need, and see how close you are.',
+  'goals.what': 'What are you saving for?',
+  'goals.example': 'Such as a trip',
+  'goals.target': 'How much do you need?',
+  'goals.by': 'By when?',
+  'goals.year': 'Year',
+  'goals.month': 'Month',
+  'goals.noMonth': 'No date',
+  'goals.where': 'Where is the money?',
+  'goals.needsAccount': 'First, the account where you keep what you save.',
+  'goals.of': '{0} of {1}',
+  'goals.reached': 'You have it all',
+  'goals.missing': '{0} to go',
+  'goals.monthly': 'Save {0} a month to have it by {1}',
+  'goals.late': '{0} to go. It was for {1}',
+  'goals.added': '{0} is now a goal',
+  'goals.first': 'Fill this one first',
+  'goals.isFirst': '{0} now goes first',
+  'goals.remove': 'Remove this goal',
+  'goals.removeHint': 'The money stays in the account.',
+  'goals.removed': '{0} is no longer a goal',
+
   'payers.title': 'Who pays me every month',
   'payers.new': 'New person',
   'payers.none':
@@ -405,7 +430,7 @@ export const en = {
   'error.not-found': 'That no longer exists. Refresh and try again',
   'error.invalid': 'Check what you typed and try again',
   'error.account-in-use':
-    'A recurring payment or somebody who pays you uses this account. Change that first',
+    'A recurring payment, a savings goal or somebody who pays you uses this account. Change that first',
   'error.name-taken': 'That name is already used',
   'error.future-date': 'Choose today or an earlier date',
   'error.currency-mismatch': 'Those accounts use different currencies',

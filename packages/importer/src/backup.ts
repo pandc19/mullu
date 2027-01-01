@@ -24,6 +24,7 @@ export const backupTables = {
   account_image: s.accountImage,
   card_terms: s.cardTerms,
   payer: s.payer,
+  goal: s.goal,
   transaction: s.transaction,
   posting: s.posting,
   tag: s.tag,
@@ -38,7 +39,7 @@ export const backupTables = {
 } satisfies Record<string, AnyPgTable>;
 
 /** Tables that files made by an earlier version don't have. */
-const newer = new Set(['budget', 'payer']);
+const newer = new Set(['budget', 'payer', 'goal']);
 
 export type Cell = string | number | Date | null;
 export interface PeopleSheet {

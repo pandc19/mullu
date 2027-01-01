@@ -1,3 +1,4 @@
+import type { AccountKind } from '@mullu/schemas';
 import { useBook } from '../lib/book';
 import { mainCategories } from '../lib/entry';
 import { useText } from '../lib/text';
@@ -9,12 +10,15 @@ import { Button, Chip, Sheet, Text, Wrap } from './kit';
 export function AccountSheet({
   value,
   not,
+  kinds,
   onPick,
   onClose,
 }: {
   value: string | null;
   /** The other side of a transfer. */
   not: string | null;
+  /** Only accounts of these kinds. */
+  kinds?: readonly AccountKind[];
   onPick: (id: string) => void;
   onClose: () => void;
 }) {
@@ -25,6 +29,7 @@ export function AccountSheet({
       <View role="radiogroup" style={{ gap: 8 }}>
         {book.accounts
           .filter((a) => (!a.hidden || a.id === value) && a.id !== not)
+          .filter((a) => !kinds || kinds.includes(a.kind) || a.id === value)
           .map((a) => (
             <Chip
               key={a.id}

@@ -21,6 +21,7 @@ export function NavBar() {
     (at.startsWith('/recurring') || at.startsWith('/payers') || at === '/guide'
       ? '/settings'
       : null) ??
+    (at === '/goals' ? '/accounts' : null) ??
     (at === '/' ? '/' : '/home');
   const router = useRouter();
   return (

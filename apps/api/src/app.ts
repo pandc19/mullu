@@ -9,6 +9,7 @@ import {
   newAccount,
   newCategory,
   editPayment,
+  goalChange,
   historyQuery,
   justChange,
   newRecord,
@@ -17,6 +18,7 @@ import {
   paymentChange,
   recordChange,
   recordPayment,
+  newGoal,
   newPayer,
   payerChange,
   recordsQuery,
@@ -39,6 +41,7 @@ import { languageFrom } from '@mullu/i18n';
 import { firstMonth, readBook, readHistory, readMonth } from './book.ts';
 import { AppError } from './errors.ts';
 import { exportBudget } from './export.ts';
+import * as goals from './goals.ts';
 import * as ledger from './ledger.ts';
 import * as payers from './payers.ts';
 import * as rules from './rules.ts';
@@ -265,6 +268,15 @@ export function createApp({ db, auth, appUrl, webDir, log = console.error }: App
     return change(c, (tx, ws) =>
       rules.restorePaymentOf(tx, ws, paramId(c), paramSeq(c), input.change),
     );
+  });
+
+  app.post('/api/goals', async (c) => {
+    const input = await body(c, newGoal);
+    return change(c, (tx, ws) => goals.addGoal(tx, ws, input));
+  });
+  app.patch('/api/goals/:id', async (c) => {
+    const input = await body(c, goalChange);
+    return change(c, (tx) => goals.changeGoal(tx, paramId(c), input));
   });
 
   app.post('/api/payers', async (c) => {

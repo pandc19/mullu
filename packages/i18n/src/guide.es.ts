@@ -46,6 +46,11 @@ Para cambiarlo, abre la cuenta, toca <edit> y marca o desmarca <accounts.inTotal
   'guide.invest.q': '¿Cómo sigo una inversión?',
   'guide.invest.a': `Cuando pongas o saques dinero, registra una <transfer>.
 Cuando cambie su valor, abre la cuenta, toca <accounts.correct> y escribe cuánto vale ahora. Mullu muestra cuánto ganaste o perdiste.`,
+  'guide.goals.q': '¿Cómo funcionan las metas de ahorro?',
+  'guide.goals.a': `En <nav.accounts>, abre <goals.title>. Di para qué ahorras, cuánto necesitas y, si quieres, para cuándo.
+No registras nada para una meta. Pasa dinero a tu cuenta de ahorros con una <transfer>, y la meta se llena sola.
+Con varias metas en una cuenta, se llena la primera y luego la siguiente. Para cambiar cuál va primero, abre una meta y toca <goals.first>.
+Cuando uses el dinero, registra el gasto y toca <goals.remove>.`,
   'guide.hide.q': '¿Oculto o elimino una cuenta?',
   'guide.hide.a': `Abre la cuenta y toca <edit> para ver las dos opciones.
 <hide> es para una cuenta que todavía tienes y no usas. Su dinero sigue contando en tu total.

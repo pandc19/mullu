@@ -100,6 +100,23 @@ export const paymentChange = z.object(paymentFields);
 export const editPayment = z.object({ change, scope: z.enum(scopes), ...paymentFields });
 export const recordPayment = z.object({ change, record: id, ...paymentFields });
 
+/** Something to save for. `by` is the month when it is needed. */
+export const newGoal = z.object({
+  id,
+  name,
+  target: positiveCents,
+  accountId: id,
+  by: month.nullable(),
+});
+export const goalChange = newGoal
+  .omit({ id: true })
+  .partial()
+  .extend({
+    /** Fills it before the others of its account. */
+    first: z.literal(true).optional(),
+    removed: z.boolean().optional(),
+  });
+
 /** Somebody who pays every month. `paid` records the first month at once. */
 export const newPayer = z.object({
   id,
@@ -177,7 +194,9 @@ export type NewRule = z.input<typeof newRule>;
 export type RuleChange = z.input<typeof ruleChange>;
 export type PaymentChange = z.input<typeof paymentChange>;
 export type NewPayer = z.input<typeof newPayer>;
+export type NewGoal = z.input<typeof newGoal>;
 export type PayerChange = z.input<typeof payerChange>;
+export type GoalChange = z.input<typeof goalChange>;
 export type NewCategory = z.input<typeof newCategory>;
 export type CategoryChange = z.input<typeof categoryChange>;
 export type RecordChange = z.input<typeof recordChange>;

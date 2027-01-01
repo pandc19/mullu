@@ -670,6 +670,54 @@ describe('records', () => {
     expect(await other.code('POST', '/payers', { ...alex, id: newId() })).toBe('not-found');
   });
 
+  it('a balance fills its savings goals in order, and nothing is recorded', async () => {
+    const { book, bank } = await withAccounts();
+    const savings = newId();
+    const kind = { name: 'Savings', kind: 'savings', balance: '150000' };
+    await me.book('POST', '/accounts', { id: savings, ...kind });
+    const now = book.today.slice(0, 7);
+    const by = addMonths(`${now}-01`, 3).slice(0, 7);
+    const trip = { id: newId(), name: 'Trip', target: '100000', accountId: savings, by: null };
+    const phone = { ...trip, id: newId(), name: 'Phone', target: '90000', by };
+    await me.book('POST', '/goals', trip);
+    await me.book('POST', '/goals', trip);
+    const two = await me.book('POST', '/goals', phone);
+    expect(two.goals).toMatchObject([
+      { name: 'Trip', saved: '100000', missing: '0', by: null, monthly: null },
+      { name: 'Phone', saved: '50000', missing: '40000', by, monthly: '10000' },
+    ]);
+    expect(two.recent).toEqual([]);
+
+    // Saving is moving money there.
+    const move = { type: 'transfer', amount: '4000', accountId: bank, toAccountId: savings };
+    const more = { id: newId(), name: '', date: book.today, ...move };
+    expect((await me.book('POST', '/records', more)).goals[1]!.saved).toBe('54000');
+
+    const path = `/goals/${phone.id}`;
+    const turned = await me.book('PATCH', path, { first: true, by: null });
+    expect(turned.goals).toMatchObject([
+      { name: 'Phone', saved: '90000', monthly: null },
+      { name: 'Trip', saved: '64000' },
+    ]);
+    expect(await me.code('PATCH', `/accounts/${savings}`, { deleted: true })).toBe(
+      'account-in-use',
+    );
+    expect((await me.book('PATCH', path, { removed: true })).goals).toMatchObject([
+      { name: 'Trip', saved: '100000' },
+    ]);
+    expect((await me.book('PATCH', path, { removed: false })).goals).toHaveLength(2);
+
+    // Only where money is kept, and in the user's own accounts.
+    const send = (body: object) => me.code('POST', '/goals', { ...trip, id: newId(), ...body });
+    expect(await send({ accountId: bank })).toBe('invalid');
+    expect(await send({ target: '0' })).toBe('invalid');
+    expect(await send({ by: addMonths(`${now}-01`, -1).slice(0, 7) })).toBe('invalid');
+    const other = await api.person(`Other${++people}`);
+    expect((await other.book()).goals).toEqual([]);
+    expect(await other.code('PATCH', path, { removed: true })).toBe('not-found');
+    expect(await other.code('POST', '/goals', { ...trip, id: newId() })).toBe('not-found');
+  });
+
   it('a transfer changes its accounts, its amount and its fee', async () => {
     const { book, bank, card } = await withAccounts();
     const id = newId();

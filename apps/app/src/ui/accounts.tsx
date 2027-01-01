@@ -19,12 +19,21 @@ function readBalance(text: string, debt: boolean): bigint | undefined {
   return negative && typed !== undefined ? -typed : typed;
 }
 
-export function NewAccountSheet({ onClose }: { onClose: (added: boolean) => void }) {
+export function NewAccountSheet({
+  kinds = accountKinds,
+  detail,
+  onClose,
+}: {
+  /** The first one is chosen. */
+  kinds?: readonly [AccountKind, ...AccountKind[]];
+  detail?: string;
+  onClose: (added: boolean) => void;
+}) {
   const { t } = useText();
   const { change, saving } = useBook();
   const [id] = useState(newId);
   const [name, setName] = useState('');
-  const [kind, setKind] = useState<AccountKind>('bank');
+  const [kind, setKind] = useState<AccountKind>(kinds[0]);
   const [balance, setBalance] = useState('');
   const debt = isDebt(kind);
   const cents = readBalance(balance || '0', debt);
@@ -36,9 +45,9 @@ export function NewAccountSheet({ onClose }: { onClose: (added: boolean) => void
     if (await change('POST', '/accounts', body, done)) onClose(true);
   };
   return (
-    <Sheet title={t('accounts.new')} onClose={() => onClose(false)}>
+    <Sheet title={t('accounts.new')} detail={detail} onClose={() => onClose(false)}>
       <Field label={t('accounts.name')} autoFocus value={name} onChangeText={setName} />
-      <KindPicker kinds={accountKinds} value={kind} onPick={setKind} />
+      <KindPicker kinds={kinds} value={kind} onPick={setKind} />
       <Field
         label={t(debt ? 'accounts.owed' : 'accounts.balance')}
         value={balance}
