@@ -27,6 +27,23 @@ const month = z.string().regex(/^[1-9]\d{3}-(0[1-9]|1[0-2])$/);
 /** Who owes a part of an expense. */
 export const shares = z.array(z.object({ id, name, amount: positiveCents })).max(20);
 
+/** How the bank divides purchases. `monthly` is null without interest. */
+const terms = {
+  count: z.int().min(2).max(120),
+  monthly: positiveCents.nullable(),
+  first: month,
+  /** Where the interest goes. */
+  categoryId: id,
+};
+export const installments = z.object({ id, ...terms });
+/** Purchases of one card, already recorded. */
+export const newInstallments = installments.extend({
+  name: z.string().trim().max(80),
+  accountId: id,
+  records: z.array(id).min(1).max(200),
+});
+export const planChange = z.object(terms).partial().extend({ removed: z.boolean().optional() });
+
 const record = { id, amount: positiveCents, date: day, name: z.string().trim().max(80) };
 export const newRecord = z.discriminatedUnion('type', [
   z.object({
@@ -43,6 +60,8 @@ export const newRecord = z.discriminatedUnion('type', [
     payer: z.object({ id, month }).optional(),
     /** Only in expenses: what others owe for their part. */
     shares: shares.optional(),
+    /** Only in expenses paid with a credit card. */
+    installments: installments.optional(),
   }),
   z.object({
     type: z.literal('transfer'),
@@ -218,6 +237,9 @@ export type NewRule = z.input<typeof newRule>;
 export type RuleChange = z.input<typeof ruleChange>;
 export type PaymentChange = z.input<typeof paymentChange>;
 export type NewPayer = z.input<typeof newPayer>;
+export type Installments = z.input<typeof installments>;
+export type NewInstallments = z.input<typeof newInstallments>;
+export type PlanChange = z.input<typeof planChange>;
 export type SharesChange = z.input<typeof sharesChange>;
 export type PayShares = z.input<typeof payShares>;
 export type DropShares = z.input<typeof dropShares>;

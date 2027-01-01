@@ -10,6 +10,7 @@ const status = {
   'future-date': 400,
   'currency-mismatch': 400,
   'is-recurring': 409,
+  'in-installments': 409,
   'category-depth': 409,
   'already-used': 409,
   'already-recorded': 409,

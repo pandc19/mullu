@@ -1,6 +1,7 @@
 import { addDays, daysBetween } from '@mullu/core';
 import type { Account, Payment, UntilPaid } from '@mullu/schemas';
 import { groupOf } from '@mullu/schemas';
+import type { Later } from './installments.ts';
 
 /** How far ahead `upcoming` looks. */
 export const DAYS_AHEAD = 31;
@@ -17,6 +18,8 @@ export function untilPaid(
   upcoming: Payment[],
   today: string,
   currency: string,
+  /** Installments of the cards that did not come yet. */
+  later: Later[] = [],
 ): UntilPaid | null {
   const own = accounts.filter((a) => !a.deleted && a.inTotal && a.currency === currency);
   const everyday = own.filter((a) => groupOf(a.kind) === 'everyday');
@@ -43,12 +46,18 @@ export function untilPaid(
   const until = payday?.date ?? addDays(today, DAYS_AHEAD + 1);
   const before = all.filter((p) => p.payment.date < until && p.change !== 0n);
   const held = sum(everyday.map((a) => BigInt(a.balance)));
-  const owed = sum(cards.map((a) => BigInt(a.balance)));
+  // A card does not ask for an installment before its month.
+  const coming = later.filter((m) => cards.some((a) => a.id === m.accountId));
+  const due = coming.filter((m) => m.date < until);
+  const notYet = sum(coming.map((m) => m.principal)) - sum(due.map((m) => m.principal));
+  const interest = sum(due.map((m) => m.total - m.principal));
+  const owed = sum(cards.map((a) => BigInt(a.balance))) + notYet - interest;
   const left = held + owed + sum(before.map((p) => p.change));
   return {
     payday: payday ? { name: payday.name, date: payday.date } : null,
     everyday: String(held),
     cards: cards.length ? String(owed) : null,
+    later: notYet ? String(notYet) : null,
     payments: before.map(({ payment: { ruleId, seq, name, date }, change }) => ({
       ruleId,
       seq,

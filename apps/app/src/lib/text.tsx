@@ -1,6 +1,6 @@
 import type { Language, TextKey } from '@mullu/i18n';
 import { isTextKey, languageFrom, translate } from '@mullu/i18n';
-import type { Book, Category, LedgerRecord } from '@mullu/schemas';
+import type { Book, Category, InstallmentPlan, LedgerRecord } from '@mullu/schemas';
 import { formatMinor } from '@mullu/core';
 import type { ReactNode } from 'react';
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
@@ -20,10 +20,18 @@ function build(language: Language) {
     const key = `starter.${c?.starterKey}`;
     return isTextKey(key) ? t(key) : (c?.name ?? '');
   };
+  const categoryOf = (id: string | null | undefined, book: Book) =>
+    category(book.categories.find((c) => c.id === id));
+  /** One purchase without a name is its category. Several are only that. */
+  const planName = (plan: InstallmentPlan | undefined, book: Book) =>
+    plan?.name ||
+    (plan?.purchases.length === 1 && categoryOf(plan.purchases[0]!.categoryId, book)) ||
+    t('installment.group');
   return {
     language,
     t,
     category,
+    planName,
     day: (date: string, today: string) => {
       return new Date(`${date}T12:00:00`).toLocaleDateString(language, {
         day: 'numeric',
@@ -39,8 +47,13 @@ function build(language: Language) {
       }),
     recordName: (record: LedgerRecord, book: Book) => {
       if (record.name) return record.name;
+      if (record.type === 'installment')
+        return planName(
+          book.installments.find((p) => p.id === record.plan?.id),
+          book,
+        );
       if (record.type === 'transfer' || record.type === 'adjustment') return t(record.type);
-      return category(book.categories.find((c) => c.id === record.categoryId));
+      return categoryOf(record.categoryId, book);
     },
   };
 }

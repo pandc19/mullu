@@ -7,6 +7,7 @@ import { useBook } from '../lib/book';
 import { part } from '../lib/chart';
 import { money, useText } from '../lib/text';
 import { Bar } from './charts';
+import { CardPlans } from './installments';
 import { Button, Field, Row, Sheet, Text } from './kit';
 
 /** "Pay by Jan 30", or that the day has passed. */
@@ -88,6 +89,7 @@ export function CardSummary({ account }: { account: Account }) {
           {t(card ? 'card.change' : 'card.add')}
         </Button>
       </View>
+      <CardPlans account={account} />
       {editing && <TermsSheet account={account} onClose={() => setEditing(false)} />}
     </View>
   );

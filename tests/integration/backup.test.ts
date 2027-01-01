@@ -116,6 +116,21 @@ describe('the downloaded file', () => {
       by: today.slice(0, 7),
     });
 
+    const visa = { id: newId(), name: 'Visa', kind: 'card', balance: '0' };
+    await me.book('POST', '/accounts', visa);
+    await me.book('POST', '/records', {
+      ...record('Laptop'),
+      amount: '60000',
+      accountId: visa.id,
+      installments: {
+        id: newId(),
+        count: 6,
+        monthly: '10800',
+        first: today.slice(0, 7),
+        categoryId: tax,
+      },
+    });
+
     const response = await me.call('GET', '/export?language=es');
     expect(response.status).toBe(200);
     const file = new Uint8Array(await response.arrayBuffer());

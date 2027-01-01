@@ -62,6 +62,7 @@ export function UntilPaidRow({ until, waiting }: { until: UntilPaid; waiting: bi
             {left}
           </View>
           {waiting > 0n && <Text look="small">{t('until.waiting', show(waiting))}</Text>}
+          {until.later && <Text look="small">{t('until.later', show(until.later))}</Text>}
           {!payday && <Text look="small">{t('until.addSalary')}</Text>}
           <Button kind="second" onPress={() => setOpen(false)}>
             {t('close')}

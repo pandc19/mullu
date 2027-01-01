@@ -6,6 +6,7 @@ import { useColorScheme, View } from 'react-native';
 import { useBook } from '../lib/book';
 import { money, useText } from '../lib/text';
 import { Row, Text } from './kit';
+import { PlanSheet } from './installments';
 import { RecordBadge } from './badge';
 import { Bead } from './marks';
 import { usePaidBack } from './paid-back';
@@ -22,6 +23,13 @@ export function useDetail() {
   const account = (id: string | null) => book.accounts.find((a) => a.id === id)?.name;
   return (r: LedgerRecord, withDay = true) =>
     [
+      // In the list of its card, an installment is the interest that was added.
+      r.plan?.number &&
+        t(
+          r.change === undefined ? 'installment.number' : 'installment.interestOf',
+          r.plan.number,
+          r.plan.count,
+        ),
       r.name && r.type !== 'transfer'
         ? category(book.categories.find((x) => x.id === r.categoryId))
         : '',
@@ -30,6 +38,7 @@ export function useDetail() {
         : // In the list of one account, its name is already the title.
           r.change === undefined && account(r.accountId),
       withDay ? day(r.date, book.today) : '',
+      r.plan && !r.plan.number && t('installment.in', r.plan.count),
       r.paysBack && t('back.for', nameOf(r.paysBack)),
       r.total !== r.amount &&
         t(
@@ -67,6 +76,8 @@ export function Records({ records, byDay }: { records: LedgerRecord[]; byDay?: b
   const router = useRouter();
   const [open, setOpen] = useState<LedgerRecord | null>(null);
   const currency = book.workspace.currency;
+  const plan =
+    open?.type === 'installment' && book.installments.find((p) => p.id === open.plan?.id);
 
   const account = (id: string | null) => book.accounts.find((a) => a.id === id);
   // In the list of one account, the amount is what changed there, a transfer's fee included.
@@ -110,7 +121,10 @@ export function Records({ records, byDay }: { records: LedgerRecord[]; byDay?: b
           />
         </View>
       ))}
-      {open && <RecordSheet record={open} detail={detail(open)} onClose={() => setOpen(null)} />}
+      {plan && <PlanSheet plan={plan} onClose={() => setOpen(null)} />}
+      {open && open.type !== 'installment' && (
+        <RecordSheet record={open} detail={detail(open)} onClose={() => setOpen(null)} />
+      )}
     </>
   );
 }

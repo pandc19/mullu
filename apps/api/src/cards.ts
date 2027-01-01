@@ -30,7 +30,7 @@ export async function setTerms(tx: Tx, id: string, terms: z.output<typeof newTer
  * What a statement asks for is what was owed at the end of its day, less everything that came in
  * since. The starting balance has no purchases to tell apart, so all of it counts as owed by then.
  */
-async function toPay(tx: Tx, id: string, cut: string): Promise<bigint> {
+async function toPay(tx: Tx, id: string, cut: string, later: bigint): Promise<bigint> {
   const before = sql`(${transaction.localDate} <= ${cut} or ${transaction.type} = 'opening')`;
   const [row] = await tx
     .select({
@@ -39,7 +39,7 @@ async function toPay(tx: Tx, id: string, cut: string): Promise<bigint> {
     .from(posting)
     .innerJoin(transaction, eq(transaction.id, posting.transactionId))
     .where(and(eq(posting.accountId, id), eq(transaction.status, 'posted')));
-  const left = BigInt(row!.left);
+  const left = BigInt(row!.left) - later;
   return left > 0n ? left : 0n;
 }
 
@@ -47,6 +47,8 @@ export async function readCards(
   tx: Tx,
   today: string,
   balances: Map<string, bigint>,
+  /** Purchases up to a cut-off that come in later statements. */
+  notAsked: (accountId: string, cut: string) => bigint,
 ): Promise<Map<string, Card>> {
   const rows = await tx
     .select({
@@ -66,7 +68,10 @@ export async function readCards(
       available: limit === null ? null : String(limit + (balances.get(id) ?? 0n)),
       statementDay,
       dueDay,
-      statement: dates && { ...dates, toPay: String(await toPay(tx, id, dates.cut)) },
+      statement: dates && {
+        ...dates,
+        toPay: String(await toPay(tx, id, dates.cut, notAsked(id, dates.cut))),
+      },
     });
   }
   return cards;

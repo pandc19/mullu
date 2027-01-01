@@ -2,9 +2,9 @@ import { testApi } from '@mullu/api/testing';
 import { addDays, addMonths, newId } from '@mullu/core';
 import { inWorkspace, schema } from '@mullu/db';
 import { freshTestDatabase } from '@mullu/db/testing';
-import type { Book, ChangePreview, RuleDetail } from '@mullu/schemas';
+import type { Book, ChangePreview, MonthRecords, RuleDetail, Spending } from '@mullu/schemas';
 import { eq } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 let connection: Awaited<ReturnType<typeof freshTestDatabase>>;
 let api: ReturnType<typeof testApi>;
@@ -206,6 +206,143 @@ describe('a credit card', () => {
     const other = await api.person(`Payer${++people}`);
     const body = { limit: '1', statementDay: null, dueDay: null };
     expect(await other.code('PUT', `/accounts/${card}/card`, body)).toBe('not-found');
+  });
+
+  describe('with purchases in installments', () => {
+    const plan = (changes: object = {}) => ({
+      id: newId(),
+      count: 6,
+      monthly: '10800',
+      first: '2027-03',
+      categoryId: starter('fees'),
+      ...changes,
+    });
+    /** What each category counts in a month. */
+    const spent = async (month: string) => {
+      const answer = await me.call('GET', `/spending?month=${month}`);
+      return ((await answer.json()) as Spending).total.spending;
+    };
+    const at = (day: string) => vi.setSystemTime(new Date(`${day}T17:00:00Z`));
+    afterEach(() => at('2027-03-15'));
+
+    it('counts a part each month, and the card asks only for what came', async () => {
+      await terms({});
+      const installments = plan();
+      const made = await buy('60000', '2027-03-08', { name: 'Laptop', installments });
+      expect(balance(made, card)).toBe('-60800');
+      expect(made.month.spending).toBe('10800');
+      expect(see(made)).toMatchObject({ available: '39200', statement: { toPay: '10800' } });
+      expect(made.recent).toMatchObject([
+        { type: 'installment', name: 'Laptop', amount: '10800', plan: { number: 1, count: 6 } },
+        { type: 'expense', name: 'Laptop', amount: '60000', plan: { number: null, count: 6 } },
+      ]);
+      expect(made.installments).toMatchObject([
+        { name: 'Laptop', total: '60000', interest: '4800', done: 1, left: '50000' },
+      ]);
+      expect(made.installments[0]!.next).toHaveLength(5);
+      expect(made.installments[0]!.next[0]).toEqual({ month: '2027-04', amount: '10800' });
+
+      at('2027-05-02');
+      // Two requests at once must not count a month twice.
+      const [later] = await Promise.all([me.book('GET', '/book'), me.book('GET', '/book')]);
+      expect(balance(later, card)).toBe('-62400');
+      expect(later.installments[0]).toMatchObject({ done: 3, left: '30000' });
+      expect(await spent('2027-04')).toBe('10800');
+      expect(see(later)!.statement).toMatchObject({ cut: '2027-04-10', toPay: '21600' });
+      at('2027-06-20');
+      await me.book('GET', '/book');
+      at('2027-08-05');
+      const done = await me.book('GET', '/book');
+      expect(balance(done, card)).toBe('-64800');
+      expect(done.installments[0]).toMatchObject({ done: 6, left: '0', next: [] });
+    });
+
+    it('can start the month after, and the money until payday leaves the rest out', async () => {
+      const installments = plan({ monthly: null, first: '2027-04' });
+      const book = await buy('60000', '2027-03-08', { name: 'Laptop', installments });
+      expect([balance(book, card), book.month.spending]).toEqual(['-60000', '0']);
+      // Nobody is paid in 31 days, so it looks up to April 15 and only the first one is asked.
+      const date = addDays(start.today, 3);
+      const { book: waits } = await internet({ changes: { accountId: bank, date } });
+      expect(waits.untilPaid).toMatchObject({ cards: '-10000', later: '50000', left: '87000' });
+    });
+
+    it('puts several purchases together, changes them and takes them out', async () => {
+      const [a, b] = [newId(), newId()];
+      await buy('30000', '2027-01-20', { id: a, name: 'Shoes' });
+      await buy('20000', '2027-02-10', { id: b, name: 'Dentist', categoryId: starter('health') });
+      const body = { ...plan({ monthly: '9000' }), name: 'Two', accountId: card, records: [a, b] };
+      const book = await me.book('POST', '/installments', body);
+      expect(await me.book('POST', '/installments', body)).toEqual(book);
+      expect(book.installments).toMatchObject([{ name: 'Two', total: '50000', interest: '4000' }]);
+      expect([await spent('2027-01'), await spent('2027-02')]).toEqual(['0', '0']);
+      expect(book.month.spending).toBe('9000');
+      const path = `/installments/${body.id}`;
+      const less = await me.book('PATCH', path, { count: 5, monthly: null, first: '2027-02' });
+      expect(less.installments[0]).toMatchObject({ done: 2, left: '30000', interest: '0' });
+      expect([await spent('2027-02'), less.month.spending]).toEqual(['10000', '10000']);
+
+      // Another category moves its parts. What the bank divided can't change.
+      const moved = await me.book('PATCH', `/records/${a}`, { categoryId: starter('health') });
+      expect(moved.month.spentIn).toHaveLength(1);
+      for (const change of [{ amount: '1' }, { accountId: bank }, { date: '2027-03-01' }])
+        expect(await me.code('PATCH', `/records/${a}`, change)).toBe('in-installments');
+      expect(await me.code('POST', `/records/${a}/delete`)).toBe('in-installments');
+      expect(await me.code('PATCH', `/accounts/${card}`, { deleted: true })).toBe('account-in-use');
+
+      const out = await me.book('PATCH', path, { removed: true });
+      expect(out.installments).toEqual([]);
+      expect([await spent('2027-01'), out.month.spending]).toEqual(['30000', '0']);
+      const back = await me.book('PATCH', path, { removed: false });
+      expect(back.installments[0]).toMatchObject({ done: 2, left: '30000' });
+      expect(back.recent.filter((r) => r.type === 'installment')).toHaveLength(2);
+    });
+
+    it('goes to the trash and comes back with its purchase', async () => {
+      const [id, installments] = [newId(), plan()];
+      await buy('60000', '2027-03-08', { id, name: 'Laptop', installments });
+      const gone = await me.book('POST', `/records/${id}/delete`);
+      expect([balance(gone, card), gone.month.spending]).toEqual(['0', '0']);
+      expect([gone.installments, gone.recent]).toEqual([[], []]);
+      expect(gone.trash).toMatchObject([{ id }]);
+      const back = await me.book('POST', `/records/${id}/restore`);
+      expect([balance(back, card), back.month.spending]).toEqual(['-60800', '10800']);
+      const made = back.recent.find((r) => r.type === 'installment')!.id;
+      expect(await me.code('PATCH', `/records/${made}`, { amount: '1' })).toBe('not-found');
+      expect(await me.code('POST', `/records/${made}/delete`)).toBe('not-found');
+    });
+
+    it('is found once by the search, and adds up in its category', async () => {
+      await buy('60000', '2027-03-08', { name: 'Laptop', installments: plan() });
+      const found = await (await me.call('GET', '/search?text=laptop')).json();
+      expect(found).toMatchObject({ count: 1, spending: '60000' });
+      const query = `month=2027-03&category=${starter('gym')}`;
+      const month = (await (await me.call('GET', `/records?${query}`)).json()) as MonthRecords;
+      expect([month.spending, month.records.length]).toEqual(['10000', 2]);
+    });
+
+    it('refuses what is not a purchase of the card, and what is somebody else’s', async () => {
+      const id = newId();
+      await buy('60000', '2027-03-08', { id });
+      const body = { ...plan(), name: '', accountId: card, records: [id] };
+      const code = (changes: object) =>
+        me.code('POST', '/installments', { ...body, id: newId(), ...changes });
+      expect(await code({ monthly: '9000' })).toBe('invalid');
+      expect(await code({ first: '2027-02' })).toBe('invalid');
+      expect(await code({ categoryId: starter('salary') })).toBe('invalid');
+      expect(await code({ accountId: bank })).toBe('invalid');
+      expect(await code({ records: [newId()] })).toBe('not-found');
+      const { record } = await internet();
+      expect(await code({ records: [record.id] })).toBe('is-recurring');
+      const other = await api.person(`Payer${++people}`);
+      expect(await other.code('POST', '/installments', body)).toBe('not-found');
+      await me.book('POST', '/installments', body);
+      expect(await code({})).toBe('in-installments');
+      expect(await other.code('PATCH', `/installments/${body.id}`, { removed: true })).toBe(
+        'not-found',
+      );
+      expect((await other.book('GET', '/book')).installments).toEqual([]);
+    });
   });
 });
 

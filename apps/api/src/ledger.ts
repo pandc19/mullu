@@ -25,6 +25,7 @@ import { isDebt } from '@mullu/schemas';
 import { and, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import { AppError } from './errors.ts';
+import { addPlan, purchaseChanged, purchaseDeleted } from './installments.ts';
 import { setShares } from './owed.ts';
 import { categoryOfExpense, followCategory } from './paybacks.ts';
 
@@ -36,8 +37,9 @@ import { categoryOfExpense, followCategory } from './paybacks.ts';
 const {
   account,
   accountImage,
-  occurrence,
   goal,
+  installmentPlan,
+  occurrence,
   payer,
   posting,
   recurringRule,
@@ -197,7 +199,8 @@ export async function addRecord(tx: Tx, workspaceId: string, input: z.output<typ
     } else {
       const { accountId, amount, charges, paysBack } = input;
       if ((paysBack || input.payer) && input.type !== 'income') throw new AppError('invalid');
-      if (input.shares?.length && input.type !== 'expense') throw new AppError('invalid');
+      if ((input.shares?.length || input.installments) && input.type !== 'expense')
+        throw new AppError('invalid');
       if (input.payer) await assertExpected(tx, input.id, input.payer);
       const categoryId = paysBack ? await categoryOfExpense(tx, paysBack) : input.categoryId;
       find = await load(tx, [accountId, categoryId, ...idsOf(charges)]);
@@ -227,8 +230,15 @@ export async function addRecord(tx: Tx, workspaceId: string, input: z.output<typ
   };
   if (!(await save(tx, workspaceId, row, postings, find))) {
     await assertSame(tx, input.id, postings, input.date);
-  } else if (input.type !== 'transfer' && input.shares?.length) {
-    await setShares(tx, workspaceId, input.id, input.shares);
+  } else if (input.type !== 'transfer') {
+    if (input.shares?.length) await setShares(tx, workspaceId, input.id, input.shares);
+    if (input.installments)
+      await addPlan(tx, workspaceId, {
+        ...input.installments,
+        name: '',
+        accountId: input.accountId,
+        records: [input.id],
+      });
   }
 }
 
@@ -253,7 +263,7 @@ export async function changeRecord(
     .from(transaction)
     .where(and(eq(transaction.id, id), eq(transaction.status, 'posted')))
     .for('update');
-  if (!saved || saved.type === 'opening') throw new AppError('not-found');
+  if (!saved || saved.type === 'opening' || isMade(saved.type)) throw new AppError('not-found');
   // A correction is the difference on one day: delete it and correct the balance again.
   if (saved.type === 'adjustment') throw new AppError('invalid');
   if (change.date && change.date > (await today(tx))) throw new AppError('future-date');
@@ -357,7 +367,13 @@ export async function changeRecord(
     })
     .where(eq(transaction.id, id));
   if (change.categoryId && saved.type === 'expense') await followCategory(tx, id);
+  const amounts = change.amount ?? change.charges ?? change.accountId;
+  await purchaseChanged(tx, workspaceId, id, amounts !== undefined);
 }
+
+/** Made by the app from a plan of installments, so it only changes with it. */
+const isMade = (type: string): type is 'deferral' | 'installment' =>
+  type === 'deferral' || type === 'installment';
 
 /** Moves a record to the trash, or brings it back. Nothing is erased. */
 export async function setDeleted(tx: Tx, id: string, deleted: boolean) {
@@ -365,9 +381,10 @@ export async function setDeleted(tx: Tx, id: string, deleted: boolean) {
   const changed = await tx
     .update(transaction)
     .set({ status: deleted ? 'void' : 'posted', updatedAt: new Date() })
-    .where(and(eq(transaction.id, id), ne(transaction.type, 'opening')))
-    .returning({ id: transaction.id });
+    .where(and(eq(transaction.id, id), ne(transaction.type, 'opening'), isNull(transaction.planId)))
+    .returning({ id: transaction.id, workspaceId: transaction.workspaceId });
   if (!changed.length) throw new AppError('not-found');
+  await purchaseDeleted(tx, changed[0]!.workspaceId, id);
 }
 
 /** Two categories side by side, or two accounts, can't share a name. */
@@ -462,9 +479,13 @@ export async function addAccount(tx: Tx, workspaceId: string, input: z.output<ty
   );
 }
 
-const systemNames = { opening: 'Opening balances', adjustment: 'Balance adjustments' };
+const systemNames = {
+  opening: 'Opening balances',
+  adjustment: 'Balance adjustments',
+  installments: 'Installments to come',
+};
 /** The other side of money that is neither income nor spending. Created when first needed. */
-async function systemAccount(
+export async function systemAccount(
   tx: Tx,
   workspaceId: string,
   systemKey: keyof typeof systemNames,
@@ -555,7 +576,20 @@ async function assertNotInUse(tx: Tx, id: string) {
       ),
     )
     .limit(1);
-  if (person || saving || rule) throw new AppError('account-in-use');
+  // Its months go on until the last one.
+  const [plan] = await tx
+    .select({ id: installmentPlan.id })
+    .from(installmentPlan)
+    .where(
+      and(
+        eq(installmentPlan.accountId, id),
+        isNull(installmentPlan.archivedAt),
+        sql`exists (select 1 from installment_purchase p join transaction t on t.id = p.transaction_id where p.plan_id = ${installmentPlan.id} and t.status = 'posted')`,
+        sql`(select count(*) from transaction t where t.plan_id = ${installmentPlan.id} and t.type = 'installment') < ${installmentPlan.count}`,
+      ),
+    )
+    .limit(1);
+  if (person || saving || rule || plan) throw new AppError('account-in-use');
 }
 
 export async function changeAccount(tx: Tx, id: string, change: z.output<typeof accountChange>) {

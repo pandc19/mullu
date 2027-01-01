@@ -25,9 +25,11 @@ export const backupTables = {
   card_terms: s.cardTerms,
   payer: s.payer,
   goal: s.goal,
+  installment_plan: s.installmentPlan,
   transaction: s.transaction,
   posting: s.posting,
   share: s.share,
+  installment_purchase: s.installmentPurchase,
   tag: s.tag,
   transaction_tag: s.transactionTag,
   recurring_rule: s.recurringRule,
@@ -40,7 +42,14 @@ export const backupTables = {
 } satisfies Record<string, AnyPgTable>;
 
 /** Tables that files made by an earlier version don't have. */
-const newer = new Set(['budget', 'payer', 'goal', 'share']);
+const newer = new Set([
+  'budget',
+  'payer',
+  'goal',
+  'share',
+  'installment_plan',
+  'installment_purchase',
+]);
 
 export type Cell = string | number | Date | null;
 export interface PeopleSheet {

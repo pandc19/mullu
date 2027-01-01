@@ -24,6 +24,8 @@ import {
   recordChange,
   recordPayment,
   newGoal,
+  newInstallments,
+  planChange,
   newPayer,
   payerChange,
   recordsQuery,
@@ -48,6 +50,7 @@ import { setTerms } from './cards.ts';
 import { AppError } from './errors.ts';
 import { exportBudget } from './export.ts';
 import * as goals from './goals.ts';
+import * as plans from './installments.ts';
 import * as ledger from './ledger.ts';
 import * as owed from './owed.ts';
 import * as payers from './payers.ts';
@@ -142,6 +145,7 @@ export function createApp({ db, auth, appUrl, webDir, log = console.error }: App
     const book = await inWorkspace(db, workspaceId, async (tx) => {
       await work(tx, workspaceId);
       await rules.recordDue(tx, workspaceId);
+      await plans.recordInstallments(tx, workspaceId);
       return readBook(tx, c.get('user'));
     });
     return c.json(book);
@@ -212,6 +216,14 @@ export function createApp({ db, auth, appUrl, webDir, log = console.error }: App
   app.post('/api/records/:id/restore', (c) =>
     change(c, (tx) => ledger.setDeleted(tx, paramId(c), false)),
   );
+  app.post('/api/installments', async (c) => {
+    const input = await body(c, newInstallments);
+    return change(c, (tx, ws) => plans.addPlan(tx, ws, input));
+  });
+  app.patch('/api/installments/:id', async (c) => {
+    const input = await body(c, planChange);
+    return change(c, (tx, ws) => plans.changePlan(tx, ws, paramId(c), input));
+  });
   app.put('/api/records/:id/shares', async (c) => {
     const input = await body(c, sharesChange);
     return change(c, (tx, ws) => owed.setShares(tx, ws, paramId(c), input.shares));

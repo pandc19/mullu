@@ -15,12 +15,13 @@ import type {
 } from '@mullu/schemas';
 import { accountGroups, countsByKind, groupOf } from '@mullu/schemas';
 import type { SQL } from 'drizzle-orm';
-import { and, between, desc, eq, exists, inArray, isNull, lt, ne, sql } from 'drizzle-orm';
+import { and, between, desc, eq, exists, inArray, isNull, lt, notInArray, sql } from 'drizzle-orm';
 import { readCards } from './cards.ts';
 import { AppError } from './errors.ts';
 import { readGoals } from './goals.ts';
 import { moneyAccount, today } from './ledger.ts';
 import { expensesNamed, paidBackFor } from './paybacks.ts';
+import { plansOf, readPlans } from './installments.ts';
 import { readOwed, readPeople, sharesOf } from './owed.ts';
 import { readPayers } from './payers.ts';
 import { readRules } from './rules.ts';
@@ -64,7 +65,7 @@ export async function records(
     .where(
       and(
         eq(transaction.status, status),
-        ne(transaction.type, 'opening'),
+        notInArray(transaction.type, ['opening', 'deferral']),
         'from' in only ? between(monthOf, only.from, only.to) : undefined,
         'single' in only ? isNull(occurrence.id) : undefined,
         'where' in only ? only.where : undefined,
@@ -100,6 +101,10 @@ export async function records(
     tx,
     rows.filter((row) => row.type === 'expense').map((row) => row.id),
   );
+  const plans = await plansOf(
+    tx,
+    rows.map((row) => row.id),
+  );
   const owed = await sharesOf(
     tx,
     rows.filter((row) => row.type === 'expense').map((row) => row.id),
@@ -121,7 +126,10 @@ export async function records(
       (sum, line) => sum + line.amount,
       0n,
     );
-    const type = row.type === 'opening' ? 'adjustment' : row.type;
+    const type = row.type === 'opening' || row.type === 'deferral' ? 'adjustment' : row.type;
+    const plan = plans.get(row.id) ?? null;
+    // An installment is what it counts: its parts, and the interest that the card adds.
+    const part = sumOf(own.filter((line) => line.class === 'expense').map((line) => line.amount));
     const to = type === 'transfer' ? money.find((line) => line.amount > 0n) : undefined;
     const from = money.find((line) => line !== to);
     return {
@@ -129,12 +137,23 @@ export async function records(
       type,
       paidBack: paidBack.get(row.id) ?? null,
       owed: owed.get(row.id) ?? [],
+      plan,
       paysBack: expenses.get(row.paysBack ?? '') ?? null,
       // Charges leave the account on top of an expense, and before an income arrives.
-      amount: String(to ? to.amount : type === 'expense' ? -total - charged : total + charged),
-      total: String(to ? to.amount : type === 'expense' ? -total : total),
-      charges: chargesIn(own),
-      accountId: from?.accountId ?? null,
+      amount: String(
+        type === 'installment'
+          ? part
+          : to
+            ? to.amount
+            : type === 'expense'
+              ? -total - charged
+              : total + charged,
+      ),
+      total: String(
+        type === 'installment' ? part : to ? to.amount : type === 'expense' ? -total : total,
+      ),
+      charges: type === 'installment' ? [] : chargesIn(own),
+      accountId: type === 'installment' ? (plan?.accountId ?? null) : (from?.accountId ?? null),
       toAccountId: to?.accountId ?? null,
       categoryId: category?.accountId ?? null,
       fee: type === 'transfer' && category ? String(category.amount) : null,
@@ -164,14 +183,15 @@ export async function readBook(tx: Tx, user: Book['user']): Promise<Book> {
   const rows = await tx.select().from(account).orderBy(account.createdAt, account.id);
   const balances = new Map((await accountBalances(tx)).map((row) => [row.id, row.balance]));
   const gains = await investmentGains(tx);
-  const cards = await readCards(tx, date, balances);
+  const installments = await readPlans(tx, date);
+  const cards = await readCards(tx, date, balances, installments.notAsked);
   const uses = new Map(
     (
       await tx
         .select({ id: posting.accountId, records: sql<number>`count(*)::int` })
         .from(posting)
         .innerJoin(transaction, eq(transaction.id, posting.transactionId))
-        .where(eq(transaction.status, 'posted'))
+        .where(and(eq(transaction.status, 'posted'), isNull(transaction.planId)))
         .groupBy(posting.accountId)
     ).map((row) => [row.id, row.records]),
   );
@@ -253,8 +273,9 @@ export async function readBook(tx: Tx, user: Book['user']): Promise<Book> {
     accounts,
     categories,
     ...rules,
-    untilPaid: untilPaid(accounts, rules.upcoming, date, ws.baseCurrency),
+    untilPaid: untilPaid(accounts, rules.upcoming, date, ws.baseCurrency, installments.later),
     payers: await readPayers(tx, date),
+    installments: installments.plans,
     owed: await readOwed(tx),
     people: await readPeople(tx),
     goals: await readGoals(tx, accounts, date),
@@ -272,7 +293,7 @@ export async function firstMonth(tx: Tx, within?: string[]): Promise<string | nu
     .where(
       and(
         eq(transaction.status, 'posted'),
-        ne(transaction.type, 'opening'),
+        notInArray(transaction.type, ['opening', 'deferral']),
         within ? has(tx, within) : undefined,
       ),
     );
@@ -280,8 +301,10 @@ export async function firstMonth(tx: Tx, within?: string[]): Promise<string | nu
 }
 
 /** All the money that left and entered, in records seen from one account or category. */
-function outAndIn(list: LedgerRecord[]) {
-  const changes = list.map((r) => BigInt(r.change ?? 0));
+function outAndIn(list: LedgerRecord[], ofCategory = false) {
+  // A purchase in installments counts in its months, and not whole. In its account it is whole.
+  const counted = list.filter((r) => !ofCategory || !r.plan || r.plan.number !== null);
+  const changes = counted.map((r) => BigInt(r.change ?? 0));
   const sum = (some: bigint[]) => String(some.reduce((total, n) => total + n, 0n));
   return {
     spending: sum(changes.filter((n) => n < 0n).map((n) => -n)),
@@ -308,7 +331,7 @@ export async function readMonth(
   });
   const first = (await firstMonth(tx, within)) ?? month;
   if (within) {
-    return { month, first, ...outAndIn(list), records: list };
+    return { month, first, ...outAndIn(list, !only.account), records: list };
   }
   const [totals] = await monthlyTotals(tx, month);
   return {
@@ -336,7 +359,7 @@ export async function readHistory(
     .where(
       and(
         eq(transaction.status, 'posted'),
-        ne(transaction.type, 'opening'),
+        notInArray(transaction.type, ['opening', 'deferral']),
         only.before ? lt(monthOf, only.before) : undefined,
         within ? has(tx, within) : undefined,
       ),

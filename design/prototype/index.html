@@ -97,8 +97,11 @@ var MulluCore = (() => {
     edit: () => edit,
     expense: () => expense,
     fillGoals: () => fillGoals,
+    firstInstallment: () => firstInstallment,
     formatMinor: () => formatMinor,
     income: () => income,
+    installmentDates: () => installmentDates,
+    installmentParts: () => installmentParts,
     localDate: () => localDate,
     markPosted: () => markPosted,
     minorFromNumber: () => minorFromNumber,
@@ -330,6 +333,33 @@ var MulluCore = (() => {
     bytes[8] = bytes[8] & 63 | 128;
     const hex = [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
     return hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
+  }
+
+  // packages/core/src/installments.ts
+  var partOf = (amount, count, k) => amount * BigInt(k + 1) / BigInt(count) - amount * BigInt(k) / BigInt(count);
+  function installmentParts(lines, count, monthly) {
+    const total = sum(lines);
+    const n = BigInt(count);
+    if (count < 2 || total < n || lines.some((l) => l <= 0n)) return null;
+    const months = Array.from({ length: count }, (_, k) => lines.map((l) => partOf(l, count, k)));
+    if (months.some((own) => sum(own) === 0n)) return null;
+    const interest = monthly === null ? 0n : monthly * n - total;
+    if (interest <= -n) return null;
+    if (interest <= 0n) return months.map((own) => ({ lines: own, interest: 0n }));
+    const exact = months.map((own) => monthly - sum(own));
+    const each = exact.some((i) => i < 0n) ? months.map((_, k) => partOf(interest, count, k)) : exact;
+    return months.map((own, k) => ({ lines: own, interest: each[k] }));
+  }
+  function installmentDates(first, count, bought) {
+    return Array.from({ length: count }, (_, k) => {
+      const day = addMonths(`${first}-01`, k);
+      return day < bought ? bought : day;
+    });
+  }
+  function firstInstallment(bought, statementDay) {
+    const month = `${bought.slice(0, 7)}-01`;
+    const inThisOne = statementDay !== null && parts(bought).day <= parts(addMonths(month, 0, statementDay)).day;
+    return addMonths(month, inThisOne ? 0 : 1).slice(0, 7);
   }
 
   // packages/core/src/recurrence.ts

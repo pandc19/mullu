@@ -955,6 +955,50 @@ test('a card says what to pay and by when, and paying it is two taps', async ({ 
   await expect(page.getByText('Nothing to pay from the last statement')).toBeVisible();
 });
 
+test('a purchase in installments counts a part each month', async ({ page, email }) => {
+  await signIn(page, email);
+  await addAccount(page, 'Visa', 'Credit card', '0');
+  await go(page, 'Add');
+  await type(page, '600');
+  await choice(page, 'Food').click();
+  await button(page, 'Pay in installments').click();
+  await choice(page, '6').click();
+  await expect(page.getByText('6 months of $100.00')).toBeVisible();
+  await page.getByLabel('What the bank charges each month').fill('90');
+  await expect(page.getByRole('alert')).toHaveText('6 months of $90 don’t cover $600.00');
+  await expect(exact(page, 'Done')).toBeDisabled();
+  await page.getByLabel('What the bank charges each month').fill('108');
+  await expect(page.getByText('Interest: $48.00 in total')).toBeVisible();
+  await page.getByRole('radiogroup', { name: 'First month' }).getByRole('radio').first().click();
+  await exact(page, 'Done').click();
+  await expect(button(page, '6 months of $108.00')).toBeVisible();
+  await button(page, 'Save $600.00').click();
+  await go(page, 'Home');
+  await expect(cards(page).getByRole('button')).toHaveText([/^Food\$100.00/, /\$8.00/]);
+
+  // The card shows what is left, and how to undo it.
+  await go(page, 'Accounts');
+  await button(page, /^Visa/).click();
+  const list = page.getByRole('region', { name: 'Installments', exact: true });
+  await expect(list).toContainText('$500.00 of what you owe is for later months');
+  await expect(list.getByRole('button')).toContainText('Food');
+  await list.getByRole('button').click();
+  await expect(page.getByRole('dialog')).toContainText('5 months to come');
+  await button(page, 'Take out of installments').click();
+  await expect(list).toHaveCount(0);
+
+  // The same purchase again, as if the bank had put it with others.
+  await button(page, 'Group purchases in installments').click();
+  await page.getByRole('checkbox', { name: /^Food, \$600.00/ }).click();
+  await page.getByLabel('Name (optional)').fill('January');
+  await button(page, 'Continue').click();
+  await choice(page, 'Other').click();
+  await page.getByLabel('Number of months').fill('10');
+  await exact(page, 'Done').click();
+  await expect(list.getByRole('button')).toContainText('January');
+  await expect(list.getByRole('button')).toContainText('0 of 10');
+});
+
 test('savings goals fill from the account, one after another', async ({ page, email }) => {
   await signIn(page, email);
   await addAccount(page, 'Bank', 'Bank', '500');

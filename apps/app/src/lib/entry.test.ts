@@ -24,6 +24,7 @@ const record = (changes: Partial<LedgerRecord>): LedgerRecord => ({
   paidBack: null,
   owed: [],
   paysBack: null,
+  plan: null,
   accountId: 'bank',
   toAccountId: null,
   fee: null,
