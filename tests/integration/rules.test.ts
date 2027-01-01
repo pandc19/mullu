@@ -103,6 +103,8 @@ describe('a new recurring payment', () => {
     const { book } = await internet({ changes: income });
     expect(book.upcoming.map((p) => p.type).sort()).toEqual(['income', 'transfer']);
     expect(book.upcomingTotal).toBe('0');
+    // Moving money to the card changes nothing, and the salary is what is waited for.
+    expect(book.untilPaid).toMatchObject({ payday: { date }, left: '100000', perDay: '33333' });
     const paid = await act(id, 'payments/0/record', { record: newId(), date: start.today });
     expect([balance(paid, bank), balance(paid, card)]).toEqual(['97000', '3000']);
     expect(paid.month.spending).toBe('0');

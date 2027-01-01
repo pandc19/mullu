@@ -211,6 +211,21 @@ export interface Payer {
   lastPaid: string | null;
 }
 
+/** What is free to spend until the next income. Cents, negative when they leave. */
+export interface UntilPaid {
+  /** The income it waits for. Null without one in the next 31 days: it looks that far instead. */
+  payday: { name: string; date: string } | null;
+  /** In the everyday accounts that count in the total. */
+  everyday: string;
+  /** In the cards that count, negative when owed. Null when there are none. */
+  cards: string | null;
+  /** What changes that money before then. */
+  payments: { ruleId: string; seq: number; name: string; date: string; change: string }[];
+  left: string;
+  /** Null when nothing is left. */
+  perDay: string | null;
+}
+
 /** Everything the main screens need, in one request. */
 export interface Book {
   workspace: { id: string; name: string; currency: string; timeZone: string };
@@ -240,6 +255,8 @@ export interface Book {
   upcoming: Payment[];
   /** Cents to pay in `upcoming`: spending only. */
   upcomingTotal: string;
+  /** Null when nothing is known to be coming. */
+  untilPaid: UntilPaid | null;
   payers: Payer[];
   recent: LedgerRecord[];
   trash: LedgerRecord[];

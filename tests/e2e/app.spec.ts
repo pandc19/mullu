@@ -671,6 +671,35 @@ test('a subscription from the list of services', async ({ page, email }) => {
   await expect(button(page, /Upcoming/)).toHaveCount(3);
 });
 
+test('what is left to spend until the next salary', async ({ page, email }) => {
+  await signIn(page, email);
+  await addAccount(page, 'Bank', 'Bank', '400');
+  await addAccount(page, 'Card', 'Credit card', '100');
+  const repeat = async (kind: string, name: string, category: string, amount: string) => {
+    await go(page, 'Add');
+    await choice(page, kind).click();
+    await type(page, amount);
+    await choice(page, category).click();
+    await button(page, 'Does it repeat? Once').click();
+    await choice(page, 'Every week').click();
+    await exact(page, 'Done').click();
+    await page.getByLabel('Name', { exact: true }).fill(name);
+    await button(page, /^Save \$/).click();
+    await expect(page.getByRole('status')).toContainText('now repeats');
+  };
+  // Both are recorded today, and come again in a week.
+  await repeat('Expense', 'Gym', 'Health', '20');
+  await go(page, 'Home');
+  await expect(button(page, /^To spend in the next 31 days/)).toContainText('$200.00');
+  await repeat('Income', 'Work', 'Salary', '70');
+  await go(page, 'Home');
+  const left = button(page, /^To spend until you’re paid/);
+  await expect(left).toContainText('$350.00');
+  await expect(left).toContainText('About $50.00 a day');
+  await left.click();
+  await expect(page.getByRole('dialog')).toContainText('-$100.00');
+});
+
 test('repeating while adding, and undoing it', async ({ page, email }) => {
   await signIn(page, email);
   await addAccount(page, 'Bank', 'Bank', '1000');

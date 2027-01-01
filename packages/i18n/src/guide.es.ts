@@ -61,6 +61,10 @@ También sirve para tu sueldo y para transferencias.`,
 2. Cambia el monto, la fecha o la cuenta, y toca <payment.change>.
 3. Elige <scope.one>. Usa <scope.future> cuando el cambio sea definitivo.
 Si ese mes no pagas, toca <payment.skip>. Lo puedes restaurar después.`,
+  'guide.untilPaid.q': '¿Cuánto puedo gastar hasta que me paguen?',
+  'guide.untilPaid.a': `Inicio lo dice en <until.title>. Tócalo para ver de dónde sale el número.
+Es el dinero de tus cuentas del día a día, menos lo que debes en tus tarjetas y los pagos recurrentes que vienen antes de tu próximo sueldo. Los ahorros, las inversiones y los préstamos quedan fuera.
+Agrega tu sueldo y tus cuentas por pagar como pagos recurrentes para que sea correcto. La comida y lo demás que compras no se resta hasta que lo registras.`,
   'guide.tax.q': '¿Cómo agrego un impuesto o una comisión?',
   'guide.tax.a': `Después de escribir el monto de un gasto, toca <charge.add>. Elige el impuesto, o escribe el costo.
 Se suma a lo que salió de tu cuenta, y cuenta en su propia categoría. Un pago recurrente lo recuerda.`,

@@ -22,6 +22,7 @@ import { expensesNamed, paidBackFor } from './paybacks.ts';
 import { readPayers } from './payers.ts';
 import { readRules } from './rules.ts';
 import { familyOf, readSpending } from './spending.ts';
+import { untilPaid } from './until-paid.ts';
 
 const { account, accountImage, occurrence, posting, transaction, workspace } = schema;
 
@@ -209,6 +210,7 @@ export async function readBook(tx: Tx, user: Book['user']): Promise<Book> {
       : [],
   );
   const spending = await readSpending(tx, date.slice(0, 7), rows);
+  const rules = await readRules(tx, rows);
   const mains = new Set(categories.filter((c) => !c.parentId).map((c) => c.id));
   const isMain = (c: { id: string }) => mains.has(c.id);
   const sum = (list: Account[]) =>
@@ -238,7 +240,8 @@ export async function readBook(tx: Tx, user: Book['user']): Promise<Book> {
     budget: spending.budget,
     accounts,
     categories,
-    ...(await readRules(tx, rows)),
+    ...rules,
+    untilPaid: untilPaid(accounts, rules.upcoming, date, ws.baseCurrency),
     payers: await readPayers(tx, date),
     recent: await records(tx, 'posted', { limit: 40 }),
     // A skipped payment is restored from its series.

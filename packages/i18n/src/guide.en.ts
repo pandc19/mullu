@@ -64,6 +64,10 @@ It also works for your salary and for transfers.`,
 2. Change the amount, the date or the account, and tap <payment.change>.
 3. Choose <scope.one>. Use <scope.future> when the change is for good.
 If you don’t pay that month, tap <payment.skip>. You can restore it later.`,
+  'guide.untilPaid.q': 'How much can I spend until I’m paid?',
+  'guide.untilPaid.a': `Home says it in <until.title>. Tap it to see where the number comes from.
+It is the money in your everyday accounts, less what you owe on your cards and the recurring payments that come before your next salary. Savings, investments and loans are left out.
+Add your salary and your bills as recurring payments for it to be right. Food and other things you buy are not taken off until you record them.`,
   'guide.tax.q': 'How do I add a tax or a fee?',
   'guide.tax.a': `After typing the amount of an expense, tap <charge.add>. Choose the tax, or type the cost.
 It is added to what left your account, and counted in its own category. A recurring payment remembers it.`,

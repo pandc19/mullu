@@ -8,6 +8,7 @@ import type { TextKey } from '@mullu/i18n';
 /** Where an answer leads, and the name of that screen. */
 type Place = readonly [path: string, name: TextKey];
 const add: Place = ['/', 'nav.add'];
+const home: Place = ['/home', 'nav.home'];
 const records: Place = ['/records', 'records.title'];
 const accounts: Place = ['/accounts', 'nav.accounts'];
 const settings: Place = ['/settings', 'nav.settings'];
@@ -23,7 +24,7 @@ export const guide = {
     data: settings,
   },
   accounts: { balance: accounts, total: accounts, invest: accounts, hide: accounts },
-  repeat: { recurring, oneMonth: recurring, tax: add },
+  repeat: { recurring, oneMonth: recurring, untilPaid: home, tax: add },
   others: { paidBack: add, monthly: ['/payers', 'payers.title'] },
   plan: {
     budget: ['/spending?view=budgets', 'spending.budgets'],

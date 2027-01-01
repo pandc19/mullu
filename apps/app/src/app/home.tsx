@@ -9,6 +9,7 @@ import { Button, Page, Row, Text } from '../ui/kit';
 import { Upcoming } from '../ui/payment';
 import { Empty, Records } from '../ui/records';
 import { UnsentRecords } from '../ui/unsent';
+import { UntilPaidRow } from '../ui/until-paid';
 
 const line = {
   flexDirection: 'row',
@@ -71,6 +72,8 @@ export default function Home() {
       ) : (
         <Text look="small">{t(book.rules.length ? 'rules.nothingSoon' : 'rules.none')}</Text>
       )}
+
+      {book.untilPaid && <UntilPaidRow until={book.untilPaid} waiting={expected} />}
 
       {waiting.length > 0 && (
         <Row
