@@ -128,6 +128,14 @@ Priority: **P0** needed to switch from the current app, **P1** the reason to pre
 
 Every AI feature is optional and can be turned off. The rest of the app works without it.
 
+### Help
+
+| ID | Requirement | Priority |
+|---|---|---|
+| H1 | A guide in Settings answers the questions people ask, in a few lines each, with a button to the screen. It works without a connection | P0 |
+| H2 | The question most asked about a screen is at the bottom of that screen, and opens its answer there | P0 |
+| H3 | Every feature that is not obvious adds its answer in the same change. Button names come from the app's own texts, so they are always right | P0 |
+
 ### Languages
 
 | ID | Requirement | Priority |

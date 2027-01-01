@@ -13,6 +13,7 @@ import { money, useText } from '../lib/text';
 import { Badge, lookOf } from '../ui/badge';
 import { ChargesSheet } from '../ui/charges';
 import { DateSheet } from '../ui/date-sheet';
+import { Ask } from '../ui/guide';
 import {
   AddName,
   Button,
@@ -412,7 +413,10 @@ export default function Add() {
           }}
         >
           {transfer ? (
-            <Text look="small">{t('add.transferHint')}</Text>
+            <View>
+              <Text look="small">{t('add.transferHint')}</Text>
+              {!compact && <Ask topic="card" />}
+            </View>
           ) : (
             <>
               {choices(null)}

@@ -600,6 +600,37 @@ test('deletes an account, keeps its records and brings it back', async ({ page, 
   await expect(button(page, /^Old bank/)).toContainText('$42.00');
 });
 
+test('the guide answers in the words of the app, and where the question comes up', async ({
+  page,
+  email,
+}) => {
+  await signIn(page, email);
+  await addAccount(page, 'Bank', 'Bank', '100');
+  await go(page, 'Settings');
+  await button(page, 'How to use Mullu').click();
+  await expect(button(page, 'How do budgets work?')).toBeVisible();
+  const dialog = page.getByRole('dialog');
+  // Every answer, without a name of the app left to fill in.
+  const questions = await page.getByRole('button', { name: /\?$/ }).all();
+  expect(questions.length).toBeGreaterThan(10);
+  for (const question of questions) {
+    await question.click();
+    await expect(dialog).toContainText(/\w/);
+    await expect(dialog).not.toContainText(/[<>]/);
+    await button(page, 'Close').click();
+    await expect(dialog).toBeHidden();
+  }
+  await button(page, 'How do I pay my credit card?').click();
+  await expect(dialog).toContainText('choose “Transfer”');
+  await button(page, 'Go to Add').click();
+
+  await choice(page, 'Transfer').click();
+  await type(page, '5');
+  await button(page, 'How do I pay my credit card?').click();
+  await button(page, 'Close').click();
+  await expect(button(page, 'Amount: $5')).toBeVisible();
+});
+
 test('a day from the calendar', async ({ page, email }) => {
   await signIn(page, email);
   await addAccount(page, 'Cash', 'Cash', '50');

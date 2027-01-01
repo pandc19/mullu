@@ -7,6 +7,7 @@ import { part } from '../../lib/chart';
 import { money, useText } from '../../lib/text';
 import { BudgetSheet, BudgetSummary, useLeft } from '../../ui/budgets';
 import { BarRow, MonthsChart } from '../../ui/charts';
+import { Ask } from '../../ui/guide';
 import { Button, Chip, Heading, Page, Text, Wrap } from '../../ui/kit';
 import { LoadError, MonthBar } from '../../ui/month';
 import { Empty } from '../../ui/records';
@@ -118,6 +119,7 @@ function Budgets({ data }: { data: Spending }) {
           {t(data.budget ? 'budget.edit' : 'budget.set')}
         </Button>
       )}
+      <Ask topic="budget" />
       {editing && <BudgetSheet now={data} onClose={() => setEditing(false)} />}
     </>
   );

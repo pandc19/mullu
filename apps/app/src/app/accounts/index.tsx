@@ -7,6 +7,7 @@ import { useBook } from '../../lib/book';
 import { money, useText } from '../../lib/text';
 import { NewAccountSheet } from '../../ui/accounts';
 import { Badge, lookOf } from '../../ui/badge';
+import { Ask } from '../../ui/guide';
 import { Button, Page, Text, Tile, Tiles } from '../../ui/kit';
 
 export default function Accounts() {
@@ -104,6 +105,7 @@ export default function Accounts() {
           )}
         </View>
       )}
+      {book.accounts.length > 0 && <Ask topic="total" />}
       {creating && (
         <NewAccountSheet
           onClose={(added) => {

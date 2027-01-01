@@ -1,3 +1,5 @@
+import { guideEn } from './guide.en.ts';
+
 /** English is the reference: its keys define what every language must have. */
 export const en = {
   // Sign-in
@@ -468,4 +470,6 @@ export const en = {
   'starter.interest': 'Interest',
   'starter.paidBack': 'Paid by others',
   'starter.otherIncome': 'Other',
+
+  ...guideEn,
 } as const;

@@ -1,3 +1,4 @@
+import { guideEs } from './guide.es.ts';
 import type { Texts } from './index.ts';
 
 export const es: Texts = {
@@ -459,4 +460,6 @@ export const es: Texts = {
   'starter.interest': 'Intereses',
   'starter.paidBack': 'Pagado por otros',
   'starter.otherIncome': 'Otros',
+
+  ...guideEs,
 };

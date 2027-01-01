@@ -7,6 +7,7 @@ import { useBook } from '../../lib/book';
 import { useRule, useRuleChange } from '../../lib/rules';
 import { useText } from '../../lib/text';
 import { DateSheet } from '../../ui/date-sheet';
+import { Ask } from '../../ui/guide';
 import { Button, Field, Heading, Page, Row, Sheet, Text } from '../../ui/kit';
 import { usePaidBack } from '../../ui/paid-back';
 import { PaymentAmount, PaymentSheet } from '../../ui/payment';
@@ -113,6 +114,7 @@ export default function RecurringPayment() {
           {t('rules.olderOnes', past.length - PAST)}
         </Button>
       )}
+      <Ask topic="oneMonth" />
       {open && <PaymentSheet payment={open} onClose={() => setOpen(null)} />}
       {editing && <EditRuleSheet rule={rule} onClose={() => setEditing(false)} />}
     </Page>

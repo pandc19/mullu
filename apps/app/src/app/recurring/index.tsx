@@ -7,6 +7,7 @@ import type { Brand } from '../../lib/brands';
 import { brands } from '../../lib/brands';
 import { useText } from '../../lib/text';
 import { BrandTile, RecordBadge } from '../../ui/badge';
+import { Ask } from '../../ui/guide';
 import { Button, Heading, Page, Row, Sheet, Text } from '../../ui/kit';
 import { PaymentAmount } from '../../ui/payment';
 import { Empty } from '../../ui/records';
@@ -61,6 +62,7 @@ export default function Recurring() {
             {t('rules.showStopped', stopped.length)}
           </Button>
         ))}
+      <Ask topic="recurring" />
       {adding && <NewRuleSheet onClose={() => setAdding(false)} />}
     </Page>
   );

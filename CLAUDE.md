@@ -18,5 +18,6 @@ Personal finance app, phase 1. Start with `docs/PRD.md` and `docs/architecture.m
 - Docs: `docs/` says what the system is, `docs/guides/` how to do something, `docs/reference/` holds material to look up. A change updates its docs, and a new file goes in the README's tables.
 - Never commit real financial data, or copy real names, merchants, account names or amounts from an export into docs, tests or fixtures.
 - User-facing text goes through i18n (English and Spanish), always both. Code returns error codes, not sentences. Names the user wrote are never translated.
+- Every new or changed feature updates the in-app guide (`packages/i18n/src/guide.*.ts`, `apps/app/src/lib/guide.ts`) in the same change, when a person could wonder how it works. Fix a confusing screen first; the guide is not a patch for it.
 - Setup happens where it is needed: a category or a recurring payment can be created without leaving the entry screen.
 - When a change contradicts an ADR, write a new ADR rather than editing the accepted one.
