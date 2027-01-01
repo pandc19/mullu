@@ -1,7 +1,7 @@
 import { testApi, testPassword } from '@mullu/api/testing';
 import { newId } from '@mullu/core';
 import { freshTestDatabase } from '@mullu/db/testing';
-import type { Book, MonthRecords, SearchResult } from '@mullu/schemas';
+import type { Book, History, MonthRecords, SearchResult } from '@mullu/schemas';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -147,6 +147,60 @@ describe('the records of one account', () => {
   });
 });
 
+describe('every month', () => {
+  const history = async (who: typeof me, query = '') =>
+    (await (await who.call('GET', `/history?${query}`)).json()) as History;
+
+  it('comes whole, newest first, skips empty months and goes on where it stopped', async () => {
+    const book = await me.book('GET', '/book');
+    const [bank, other] = [newId(), newId()];
+    for (const [id, name] of [
+      [bank, 'History bank'],
+      [other, 'History other'],
+    ])
+      await me.book('POST', '/accounts', { id, name, kind: 'bank', balance: '0' });
+    const add = (date: string, amount: string, accountId = bank) =>
+      me.book('POST', '/records', {
+        id: newId(),
+        type: 'expense',
+        amount,
+        date,
+        name: '',
+        accountId,
+        categoryId: starter(book, 'food').id,
+      });
+    for (let i = 0; i < 35; i++) await add('2020-05-10', '100');
+    for (let i = 0; i < 30; i++) await add('2020-03-10', '10');
+    await add('2020-01-31', '7');
+    await add('2020-04-01', '9', other);
+
+    const first = await history(me, `account=${bank}`);
+    expect(first.months.map((m) => [m.month, m.records.length, m.spending])).toEqual([
+      ['2020-05', 35, '3500'],
+      ['2020-03', 30, '300'],
+    ]);
+    const rest = await history(me, `account=${bank}&before=${first.before}`);
+    expect(rest.months.map((m) => [m.month, m.spending])).toEqual([['2020-01', '7']]);
+    expect(rest.before).toBeNull();
+
+    const everywhere = await history(me, 'before=2020-05');
+    expect(everywhere.months.map((m) => [m.month, m.spending])).toEqual([
+      ['2020-04', '9'],
+      ['2020-03', '300'],
+      ['2020-01', '7'],
+    ]);
+  });
+
+  it('is only for its owner', async () => {
+    const { bank: account, lunch } = await withAccounts();
+    await me.book('POST', '/records', lunch({ date: '2020-05-10' }));
+    const other = await api.person(`Person${++people}`);
+    expect(await other.code('GET', `/history?account=${account}`)).toBe('not-found');
+    expect((await history(other)).months).toEqual([]);
+    expect(await me.code('GET', '/history?before=2020')).toBe('invalid');
+  });
+});
+
 describe('signing in', () => {
   it('needs a session for everything but health', async () => {
     expect((await api.send('GET', '/api/health')).status).toBe(200);
@@ -188,7 +242,7 @@ describe('a new budget', () => {
       parentId: starter(book, 'food').id,
       type: 'expense',
     });
-    expect(book.month).toEqual({ spending: '0', income: '0' });
+    expect(book.month).toMatchObject({ spending: '0', income: '0' });
   });
 });
 
@@ -197,7 +251,7 @@ describe('records', () => {
     const { book } = await withAccounts();
     expect(balances(book)).toEqual({ Bank: '10000', Card: '-2000' });
     expect(book.total).toBe('8000');
-    expect(book.month).toEqual({ spending: '0', income: '0' });
+    expect(book.month).toMatchObject({ spending: '0', income: '0' });
     expect(book.recent).toEqual([]);
   });
 
@@ -221,7 +275,7 @@ describe('records', () => {
     });
     expect(balances(after)).toEqual({ Bank: String(10000 - 650 + 5000 - 2040), Card: '0' });
     // The transfer itself is not spending. Its fee is.
-    expect(after.month).toEqual({ spending: '690', income: '5000' });
+    expect(after.month).toMatchObject({ spending: '690', income: '5000' });
     expect(after.recent.map((r) => [r.type, r.amount])).toEqual([
       ['transfer', '2000'],
       ['income', '5000'],
@@ -374,7 +428,7 @@ describe('correcting a balance', () => {
     const { card } = await withAccounts();
     const after = await correct(card, '2550', true);
     expect(balances(after)).toEqual({ Bank: '10000', Card: '-2550' });
-    expect(after.month).toEqual({ spending: '0', income: '0' });
+    expect(after.month).toMatchObject({ spending: '0', income: '0' });
     expect(after.recent.map((r) => [r.type, r.amount])).toEqual([['adjustment', '-550']]);
     const path = `/records/${after.recent[0]!.id}`;
     expect(balances(await me.book('POST', `${path}/delete`)).Card).toBe('-2000');
@@ -417,7 +471,7 @@ describe('correcting a balance', () => {
     const after = await correct(bank, '-300', false);
     expect(balances(after)).toEqual({ Bank: '-300', Card: '-2550' });
     expect(after.recent).toEqual([]);
-    expect(after.month).toEqual({ spending: '0', income: '0' });
+    expect(after.month).toMatchObject({ spending: '0', income: '0' });
   });
 
   it('works on an account that started empty, and does nothing when it already matches', async () => {

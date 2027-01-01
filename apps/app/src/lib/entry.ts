@@ -42,3 +42,9 @@ export function mainCategories(categories: Category[], type: Category['type']): 
     .sort((a, b) => b.uses - a.uses)
     .map(({ c }) => c);
 }
+
+/** What to ask in the note: who it was, when somebody paid back. */
+export const noteText = (category: Category | undefined) =>
+  category?.starterKey === 'paidBack'
+    ? ({ label: 'add.who', placeholder: 'add.whoPlaceholder' } as const)
+    : ({ label: 'add.note', placeholder: 'add.notePlaceholder' } as const);

@@ -8,10 +8,25 @@ import { Text } from './kit';
 import { useColors } from './theme';
 
 /** How much of something was used. The words beside it say the same. */
-export function Bar({ size, full }: { size: number; full?: boolean }) {
+export function Bar({
+  size,
+  full,
+  income,
+  onFill,
+}: {
+  size: number;
+  full?: boolean;
+  /** Money that came in. */
+  income?: boolean;
+  /** On a card, whose colour is that of an empty bar. */
+  onFill?: boolean;
+}) {
   const c = useColors();
   return (
-    <View aria-hidden style={{ height: 10, borderRadius: 4, backgroundColor: c.fill }}>
+    <View
+      aria-hidden
+      style={{ height: 10, borderRadius: 4, backgroundColor: onFill ? c.line : c.fill }}
+    >
       <View
         style={{
           width: `${size * 100}%`,
@@ -20,7 +35,7 @@ export function Bar({ size, full }: { size: number; full?: boolean }) {
           borderTopRightRadius: 4,
           borderBottomRightRadius: 4,
           // Over the limit it turns plum: a fact, not an alarm.
-          backgroundColor: full ? c.text : c.spentBar,
+          backgroundColor: full ? c.text : income ? c.incomeBar : c.spentBar,
         }}
       />
     </View>
@@ -34,6 +49,7 @@ export function BarRow({
   detail,
   size,
   full,
+  income,
   onPress,
 }: {
   title: string;
@@ -41,6 +57,7 @@ export function BarRow({
   detail?: string;
   size: number;
   full?: boolean;
+  income?: boolean;
   onPress?: () => void;
 }) {
   const inside: ReactNode = (
@@ -51,7 +68,7 @@ export function BarRow({
         </Text>
         <Text look="number">{end}</Text>
       </View>
-      <Bar size={size} full={full ?? false} />
+      <Bar size={size} full={full ?? false} income={income ?? false} />
       {detail && <Text look="small">{detail}</Text>}
     </>
   );
@@ -77,6 +94,7 @@ export function MonthsChart({
   selected,
   first,
   income,
+  onlyIncome,
   height = 150,
   onPick,
 }: {
@@ -85,6 +103,8 @@ export function MonthsChart({
   first: string;
   /** Also shows what came in. */
   income?: boolean;
+  /** Shows what came in, and no spending. */
+  onlyIncome?: boolean;
   height?: number;
   onPick: (month: string) => void;
 }) {
@@ -93,7 +113,7 @@ export function MonthsChart({
   const { book } = useBook();
   const currency = book.workspace.currency;
   const amounts = months.flatMap((m) => [
-    BigInt(m.spending),
+    BigInt(onlyIncome ? m.income : m.spending),
     ...(income ? [BigInt(m.income)] : []),
   ]);
   const top = roundTop(amounts.reduce((max, n) => (n > max ? n : max), 0n));
@@ -158,7 +178,9 @@ export function MonthsChart({
         <View role="radiogroup" aria-label={t('spending.chart')} style={{ flexDirection: 'row' }}>
           {months.map((m) => {
             const on = m.month === selected;
-            const amount = `${t('spending.spent')} ${money(m.spending, currency)}`;
+            const amount = onlyIncome
+              ? `${t('spending.received')} ${money(m.income, currency)}`
+              : `${t('spending.spent')} ${money(m.spending, currency)}`;
             return (
               <Pressable
                 key={m.month}
@@ -182,7 +204,7 @@ export function MonthsChart({
                     paddingHorizontal: 3,
                   }}
                 >
-                  {column(m.spending, c.spentBar)}
+                  {onlyIncome ? column(m.income, c.incomeBar) : column(m.spending, c.spentBar)}
                   {income && column(m.income, c.incomeBar)}
                 </View>
                 <View

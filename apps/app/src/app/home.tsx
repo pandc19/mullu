@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { useBook } from '../lib/book';
 import { money, useText } from '../lib/text';
 import { BudgetSummary } from '../ui/budgets';
+import { CategoryCards } from '../ui/category-cards';
 import { Button, Page, Text } from '../ui/kit';
 import { Upcoming } from '../ui/payment';
 import { Empty, Records } from '../ui/records';
@@ -38,6 +39,8 @@ export default function Home() {
         </View>
       )}
 
+      <CategoryCards />
+
       <View style={[line, { marginTop: 14 }]}>
         <Text look="heading">
           {book.upcomingTotal !== '0'
@@ -54,17 +57,19 @@ export default function Home() {
         <Text look="small">{t(book.rules.length ? 'rules.nothingSoon' : 'rules.none')}</Text>
       )}
 
-      <View style={[line, { marginTop: 14 }]}>
-        <Text look="heading">{t('home.recent')}</Text>
-        <Button kind="plain" onPress={() => router.navigate('/records')}>
-          {t('home.all')}
-        </Button>
+      <View role="region" aria-label={t('home.recent')}>
+        <View style={[line, { marginTop: 14 }]}>
+          <Text look="heading">{t('home.recent')}</Text>
+          <Button kind="plain" onPress={() => router.navigate('/records')}>
+            {t('home.all')}
+          </Button>
+        </View>
+        {book.recent.length ? (
+          <Records records={book.recent.slice(0, 4)} />
+        ) : (
+          <Empty>{t('home.empty')}</Empty>
+        )}
       </View>
-      {book.recent.length ? (
-        <Records records={book.recent.slice(0, book.upcoming.length ? 4 : 5)} />
-      ) : (
-        <Empty>{t('home.empty')}</Empty>
-      )}
     </Page>
   );
 }

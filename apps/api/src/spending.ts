@@ -67,6 +67,14 @@ export async function setBudgets(
   }
 }
 
+const shown = (c: { id: string; spent: bigint; direct: bigint; limit: bigint | undefined }) => ({
+  id: c.id,
+  spent: String(c.spent),
+  direct: String(c.direct),
+  limit: c.limit === undefined ? null : String(c.limit),
+  left: c.limit === undefined ? null : String(c.limit - c.spent),
+});
+
 const totalOf = (month: string, spending: bigint, income: bigint): MonthTotal => ({
   month,
   spending: String(spending),
@@ -86,21 +94,24 @@ export async function readSpending(
 ): Promise<Omit<Spending, 'first'>> {
   const year = month.slice(0, 4);
   const all = await categoryTotals(tx, `${year}-01-01`, `${year}-12-31`);
-  const now = all.filter((r) => r.month === month && r.class === 'expense');
-  const spentIn = (ids: string[]) =>
-    sum(now.filter((r) => ids.includes(r.id)).map((r) => r.amount));
+  const inMonth = all.filter((r) => r.month === month);
+  const now = inMonth.filter((r) => r.class === 'expense');
+  const totalIn = (ids: string[]) =>
+    sum(inMonth.filter((r) => ids.includes(r.id)).map((r) => r.amount));
   const limits = await budgetsIn(tx, month);
 
-  const list = rows
-    .filter((row) => row.class === 'expense')
-    .map((row) => {
-      const subs = rows.filter((r) => r.parentId === row.id).map((r) => r.id);
-      // A hidden category, or one that became a subcategory, no longer has a budget of its own.
-      const limit = row.parentId || row.archivedAt ? undefined : limits.get(row.id);
-      return { id: row.id, spent: spentIn([row.id, ...subs]), direct: spentIn([row.id]), limit };
-    })
-    .filter((c) => c.spent !== 0n || c.direct !== 0n || c.limit !== undefined)
-    .sort((a, b) => (a.spent === b.spent ? 0 : a.spent < b.spent ? 1 : -1));
+  const listOf = (type: 'income' | 'expense') =>
+    rows
+      .filter((row) => row.class === type)
+      .map((row) => {
+        const subs = rows.filter((r) => r.parentId === row.id).map((r) => r.id);
+        // A hidden category, or one that became a subcategory, no longer has a budget of its own.
+        const limit = row.parentId || row.archivedAt ? undefined : limits.get(row.id);
+        return { id: row.id, spent: totalIn([row.id, ...subs]), direct: totalIn([row.id]), limit };
+      })
+      .filter((c) => c.spent !== 0n || c.direct !== 0n || c.limit !== undefined)
+      .sort((a, b) => (a.spent === b.spent ? 0 : a.spent < b.spent ? 1 : -1));
+  const list = listOf('expense');
 
   const budgeted = list.filter((c) => c.limit !== undefined);
   const limit = sum(budgeted.map((c) => c.limit!));
@@ -126,13 +137,8 @@ export async function readSpending(
   return {
     month,
     total: months.find((m) => m.month === month)!,
-    categories: list.map((c) => ({
-      id: c.id,
-      spent: String(c.spent),
-      direct: String(c.direct),
-      limit: c.limit === undefined ? null : String(c.limit),
-      left: c.limit === undefined ? null : String(c.limit - c.spent),
-    })),
+    categories: list.map(shown),
+    sources: listOf('income').map(shown),
     budget: total,
     unbudgeted: String(everything - spent),
     year: {

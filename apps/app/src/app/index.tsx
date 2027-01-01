@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useBook } from '../lib/book';
-import { feeCategoryOf, mainCategories, press, usual } from '../lib/entry';
+import { feeCategoryOf, mainCategories, noteText, press, usual } from '../lib/entry';
 import { following, useRuleChange } from '../lib/rules';
 import { money, useText } from '../lib/text';
 import { Badge, lookOf } from '../ui/badge';
@@ -68,6 +68,7 @@ export default function Add() {
   const mainId = selected?.parentId ?? selected?.id ?? null;
   const subs = book.categories.filter((x) => mainId && x.parentId === mainId && !x.hidden);
   const feeCategory = feeCategoryOf(book.categories);
+  const ask = noteText(selected);
   const ready =
     cents > 0n &&
     accountId !== undefined &&
@@ -211,7 +212,15 @@ export default function Add() {
           <Chip
             key={x.id}
             on={parentId ? x.id === categoryId : x.id === mainId}
-            onPress={() => setCategoryId(x.id === categoryId ? x.parentId : x.id)}
+            onPress={() => {
+              const picked = x.id === categoryId ? x.parentId : x.id;
+              setCategoryId(picked);
+              // Money paid back says little without who paid it, so that is asked at once.
+              if (picked && x.starterKey === 'paidBack' && cents > 0n && note === null) {
+                setNote('');
+                setShowKeys(false);
+              }
+            }}
           >
             {nameOf(x)}
           </Chip>
@@ -362,11 +371,11 @@ export default function Add() {
           )}
           {!keypad && note !== null && (
             <Field
-              label={t(repeat ? 'name' : 'add.note')}
+              label={t(repeat ? 'name' : ask.label)}
               autoFocus
               value={note}
               onChangeText={setNote}
-              placeholder={t(repeat ? 'repeat.namePlaceholder' : 'add.notePlaceholder')}
+              placeholder={t(repeat ? 'repeat.namePlaceholder' : ask.placeholder)}
               onSubmitEditing={() => void save()}
             />
           )}
@@ -396,7 +405,7 @@ export default function Add() {
                     setShowKeys(false);
                   }}
                 >
-                  {note || t(repeat ? 'name' : 'add.note')}
+                  {note || t(repeat ? 'name' : ask.label)}
                 </Button>
               )}
               {transfer && !repeat && (keypad || fee === null) && (

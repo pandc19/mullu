@@ -1,5 +1,10 @@
-import type { Book, MonthRecords, SearchResult, Spending } from '@mullu/schemas';
-import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { Book, History, MonthRecords, SearchResult, Spending } from '@mullu/schemas';
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import {
   createContext,
@@ -36,6 +41,21 @@ export const useMonth = (month: string, only: { account?: string; category?: str
     queryFn: () => call<MonthRecords>('GET', `/records?${query}`),
   });
 };
+
+/** Every month with records, the newest first, more of them on request. */
+export const useHistory = (account?: string) =>
+  useInfiniteQuery({
+    queryKey: ['records', 'history', account],
+    queryFn: ({ pageParam }) => {
+      const query = new URLSearchParams({
+        ...(account ? { account } : {}),
+        ...(pageParam ? { before: pageParam } : {}),
+      });
+      return call<History>('GET', `/history?${query.toString()}`);
+    },
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.before,
+  });
 
 /** Records of any date. Kept with the months, so a change updates both. */
 export const useSearch = (text: string) =>

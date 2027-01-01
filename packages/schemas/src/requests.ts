@@ -109,6 +109,8 @@ export const recordsQuery = z.object({
   account: id.optional(),
   category: id.optional(),
 });
+/** Every month with records, the newest first, some at a time. */
+export const historyQuery = z.object({ account: id.optional(), before: month.optional() });
 export const searchQuery = z.object({ text: z.string().trim().min(1).max(80) });
 export const spendingQuery = z.object({ month, category: id.optional() });
 /** From this month on. Categories that are not named stay as they are. */

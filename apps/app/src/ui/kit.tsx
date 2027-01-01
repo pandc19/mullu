@@ -421,6 +421,8 @@ export function Tile({
   detail,
   end,
   dark,
+  income,
+  children,
   onPress,
 }: {
   badge?: ReactNode;
@@ -429,6 +431,10 @@ export function Tile({
   end?: string;
   /** Credit cards look like one. */
   dark?: boolean;
+  /** Money that came in. */
+  income?: boolean;
+  /** Below everything else. */
+  children?: ReactNode;
   onPress: () => void;
 }) {
   const c = useColors();
@@ -458,13 +464,18 @@ export function Tile({
             // Smaller when long: an amount must never be cut off.
             <Text
               look="number"
-              style={[{ fontSize: end.length > 11 ? 13 : end.length > 9 ? 15 : 19 }, color]}
+              style={[
+                { fontSize: end.length > 11 ? 13 : end.length > 9 ? 15 : 19 },
+                color,
+                income && { color: c.income },
+              ]}
             >
               {end}
             </Text>
           )}
         </View>
       </View>
+      {children}
     </Pressable>
   );
 }

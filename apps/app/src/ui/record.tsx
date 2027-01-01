@@ -3,7 +3,7 @@ import type { LedgerRecord, RecordChange, Repeat } from '@mullu/schemas';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useBook } from '../lib/book';
-import { feeCategoryOf } from '../lib/entry';
+import { feeCategoryOf, noteText } from '../lib/entry';
 import { useRuleChange } from '../lib/rules';
 import { money, useText } from '../lib/text';
 import { DateSheet } from './date-sheet';
@@ -157,6 +157,7 @@ export function RecordSheet({
     );
   }
   const category = book.categories.find((c) => c.id === categoryId);
+  const ask = noteText(category);
   return (
     <Sheet title={title} onClose={onClose}>
       <View style={{ flexDirection: 'row', gap: 12 }}>
@@ -183,10 +184,10 @@ export function RecordSheet({
         ) : null}
       </View>
       <Field
-        label={t('record.note')}
+        label={t(ask.label === 'add.who' ? ask.label : 'record.note')}
         value={name}
         onChangeText={setName}
-        placeholder={t('add.notePlaceholder')}
+        placeholder={t(ask.placeholder)}
         onSubmitEditing={() => void save()}
       />
       <View>

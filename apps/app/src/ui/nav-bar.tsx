@@ -6,6 +6,7 @@ import { useColors } from './theme';
 
 const tabs = [
   ['/home', 'nav.home'],
+  ['/recurring', 'nav.recurring'],
   ['/', 'nav.add'],
   ['/accounts', 'nav.accounts'],
   ['/settings', 'nav.settings'],
@@ -16,16 +17,9 @@ export function NavBar() {
   const { t } = useText();
   const at = usePathname();
   // Screens opened from a tab keep it marked.
-  const path = at.startsWith('/settings')
-    ? '/settings'
-    : at.startsWith('/accounts')
-      ? '/accounts'
-      : at === '/records' ||
-          at === '/trash' ||
-          at.startsWith('/recurring') ||
-          at.startsWith('/spending')
-        ? '/home'
-        : at;
+  const path =
+    (['/settings', '/accounts', '/recurring'] as const).find((tab) => at.startsWith(tab)) ??
+    (at === '/' ? '/' : '/home');
   const router = useRouter();
   return (
     <View
@@ -38,9 +32,16 @@ export function NavBar() {
           role="link"
           aria-current={path === href ? 'page' : undefined}
           onPress={() => router.navigate(href)}
-          style={{ flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}
+          style={{
+            // Wider for a longer word, so five fit on a small phone in any language.
+            flexGrow: 1,
+            paddingHorizontal: 4,
+            minHeight: 48,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
         >
-          <Text look="bold" style={{ fontSize: 15, color: path === href ? c.action : c.quiet }}>
+          <Text look="bold" style={{ fontSize: 14, color: path === href ? c.action : c.quiet }}>
             {t(key)}
           </Text>
         </Pressable>

@@ -170,7 +170,14 @@ export interface Book {
   notInTotal: string | null;
   /** Cents in the visible accounts of each section. */
   groups: Record<AccountGroup, string>;
-  month: { spending: string; income: string };
+  month: {
+    spending: string;
+    income: string;
+    /** Main categories with spending this month or a budget, the largest first. */
+    spentIn: CategorySpending[];
+    /** Main categories that received money this month, the largest first. */
+    receivedFrom: CategorySpending[];
+  };
   /** This month's budgets together. Null when there are none. */
   budget: BudgetTotal | null;
   accounts: Account[];
@@ -215,6 +222,8 @@ export interface Spending {
   total: MonthTotal;
   /** Categories with spending or a budget, the largest first. */
   categories: CategorySpending[];
+  /** Income categories with money received, the largest first. `spent` is what came in. */
+  sources: CategorySpending[];
   budget: BudgetTotal | null;
   /** Spent in this month where there is no budget. */
   unbudgeted: string;
@@ -239,6 +248,13 @@ export interface MonthRecords {
   spending: string;
   income: string;
   records: LedgerRecord[];
+}
+
+/** Whole months, newest first. Months without records are not there. */
+export interface History {
+  months: Omit<MonthRecords, 'first'>[];
+  /** Ask again with this to get older ones. Null when there are no more. */
+  before: string | null;
 }
 
 /** Records of any date that match what was typed. */

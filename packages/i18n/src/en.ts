@@ -11,6 +11,7 @@ export const en = {
 
   // Navigation
   'nav.home': 'Home',
+  'nav.recurring': 'Recurring',
   'nav.add': 'Add',
   'nav.accounts': 'Accounts',
   'nav.settings': 'Settings',
@@ -49,6 +50,8 @@ export const en = {
   'add.yesterday': 'Yesterday',
   'add.note': 'Add a note',
   'add.notePlaceholder': 'Where or what for',
+  'add.who': 'Who paid you back?',
+  'add.whoPlaceholder': 'Their name, and what for if you like',
   'add.again': 'Again',
   'add.deleteDigit': 'Delete digit',
   'add.typeAmount': 'Type an amount',
@@ -75,6 +78,10 @@ export const en = {
   'records.spent': 'Out {0}',
   'records.in': 'in {0}',
   'records.none': 'Nothing in this month.',
+  'records.month': 'By month',
+  'records.all': 'All',
+  'records.older': 'Show older months',
+  'records.noneYet': 'No records yet.',
   'search.label': 'Search',
   'search.placeholder': 'Name, category, account, amount or month',
   'search.found1': '1 record',
@@ -88,6 +95,12 @@ export const en = {
   'home.restored': 'Restored',
 
   // Budgets and charts
+  'home.more': '{0} more',
+  'home.less': 'Show fewer',
+  'spending.received': 'Received',
+  'spending.receivedByMonth': 'Received by month',
+  'spending.noneIn': 'Nothing came in this month.',
+  show: 'Show',
   'spending.title': 'Spending',
   'spending.open': 'See spending',
   'spending.budgets': 'Budgets',
