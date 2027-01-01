@@ -1,7 +1,7 @@
-import { sum } from '@mullu/core';
+import { addDays, addMonths, average, monthsBetween, sum } from '@mullu/core';
 import type { Tx } from '@mullu/db';
 import { categoryTotals, schema } from '@mullu/db';
-import type { BudgetTotal, MonthTotal, Spending } from '@mullu/schemas';
+import type { Averages, BudgetTotal, MonthTotal, Spending } from '@mullu/schemas';
 import type { budgetChange } from '@mullu/schemas/requests';
 import { and, desc, eq, inArray, lt, lte } from 'drizzle-orm';
 import type { z } from 'zod';
@@ -91,7 +91,7 @@ export async function readSpending(
   month: string,
   rows: Row[],
   within?: string[],
-): Promise<Omit<Spending, 'first'>> {
+): Promise<Omit<Spending, 'first' | 'averages'>> {
   const year = month.slice(0, 4);
   const all = await categoryTotals(tx, `${year}-01-01`, `${year}-12-31`);
   const inMonth = all.filter((r) => r.month === month);
@@ -151,6 +151,42 @@ export async function readSpending(
   };
 }
 
+/**
+ * What each category costs in a normal month. Every category is divided by the same months, used or
+ * not, so the averages add up, and something paid once a year shows what to put aside each month.
+ */
+async function readAverages(
+  tx: Tx,
+  year: string,
+  rows: Row[],
+  oldest: string | null,
+): Promise<Averages> {
+  const lastFull = addMonths(`${(await today(tx)).slice(0, 7)}-01`, -1).slice(0, 7);
+  const from = oldest && oldest > `${year}-01` ? oldest : `${year}-01`;
+  const to = lastFull < `${year}-12` ? lastFull : `${year}-12`;
+  if (!oldest || to < from) return { months: 0, spending: '0', income: '0', categories: [] };
+
+  const months = monthsBetween(`${from}-01`, `${to}-01`) + 1;
+  const all = await categoryTotals(tx, `${from}-01`, addDays(addMonths(`${to}-01`, 1), -1));
+  const each = (type: 'income' | 'expense') =>
+    String(average(sum(all.filter((r) => r.class === type).map((r) => r.amount)), months));
+  const categories = rows
+    .filter((row) => row.class === 'expense' || row.class === 'income')
+    .map((row) => {
+      const family = rows.filter((r) => r.id === row.id || r.parentId === row.id).map((r) => r.id);
+      const own = all.filter((r) => family.includes(r.id));
+      return {
+        id: row.id,
+        total: sum(own.map((r) => r.amount)),
+        used: new Set(own.map((r) => r.month)).size,
+      };
+    })
+    .filter((c) => c.total !== 0n)
+    .sort((a, b) => (a.total === b.total ? 0 : a.total < b.total ? 1 : -1))
+    .map((c) => ({ ...c, total: String(c.total), average: String(average(c.total, months)) }));
+  return { months, spending: each('expense'), income: each('income'), categories };
+}
+
 export async function readSpendingOf(
   tx: Tx,
   month: string,
@@ -159,6 +195,8 @@ export async function readSpendingOf(
 ): Promise<Spending> {
   const within = category ? await familyOf(tx, category) : undefined;
   const rows = await tx.select().from(account);
-  const first = (await firstMonth(within)) ?? month;
-  return { ...(await readSpending(tx, month, rows, within)), first };
+  const oldest = await firstMonth();
+  const first = (within ? await firstMonth(within) : oldest) ?? month;
+  const averages = await readAverages(tx, month.slice(0, 4), rows, oldest);
+  return { ...(await readSpending(tx, month, rows, within)), first, averages };
 }

@@ -81,6 +81,7 @@ var MulluCore = (() => {
     addDays: () => addDays,
     addMonths: () => addMonths,
     adjustment: () => adjustment,
+    average: () => average,
     balanced: () => balanced,
     balances: () => balances,
     cardDates: () => cardDates,
@@ -110,6 +111,7 @@ var MulluCore = (() => {
     plain: () => plain,
     restore: () => restore,
     resume: () => resume,
+    roundUp: () => roundUp,
     sameCharges: () => sameCharges,
     skip: () => skip,
     stop: () => stop,
@@ -196,6 +198,12 @@ var MulluCore = (() => {
     for (const amount of amounts) total += amount;
     return total;
   };
+  function average(total, parts2) {
+    const n = BigInt(parts2);
+    const half = total < 0n ? -n : n;
+    return (total * 2n + half) / (n * 2n);
+  }
+  var roundUp = (amount) => (amount + 99n) / 100n * 100n;
   function parseMinor(text) {
     const match = /^(\d{1,12})(?:[.,](\d{0,2}))?$/.exec(text.trim());
     if (!match) return void 0;

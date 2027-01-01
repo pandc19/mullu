@@ -1212,6 +1212,46 @@ test('the year shows each month, and one can be opened', async ({ page, email })
   await expect(button(page, /^Home/)).toContainText('$50.00');
 });
 
+test('the average of a category becomes its budget', async ({ page, email }) => {
+  await signIn(page, email);
+  await addAccount(page, 'Cash', 'Cash', '50');
+  await go(page, 'Add');
+  await type(page, '4');
+  await exact(page, '.').click();
+  await type(page, '5');
+  await choice(page, 'Food').click();
+  await button(page, 'Date: Today').click();
+  await button(page, 'Previous month').click();
+  await button(page, / 1$/).first().click();
+  await button(page, 'Save $4.50').click();
+  await go(page, 'Home');
+  await button(page, 'See spending').click();
+  await choice(page, 'Average').click();
+  await expect(page.getByText('Spent: $4.50 a month')).toBeVisible();
+  const food = button(page, /^Food/);
+  await expect(food).toContainText('$4.50 a month');
+  await expect(food).toContainText('$4.50 in total, in 1 of 1 months');
+
+  // Opened and back, it is still the same view.
+  await food.click();
+  await expect(page.getByText(/^Average in \d{4}: \$4\.50 a month$/)).toBeVisible();
+  await button(page, 'Back').click();
+  await expect(choice(page, 'Average')).toBeChecked();
+
+  await button(page, 'Set budgets').click();
+  const typed = page.getByRole('textbox', { name: 'Food' });
+  await button(page, 'Fill the empty ones with their average').click();
+  await expect(typed).toHaveValue('5');
+  await expect(button(page, 'Fill the empty ones with their average')).toBeHidden();
+  await typed.fill('9');
+  await button(page, 'Average: $4.50, Food').click();
+  await expect(typed).toHaveValue('5');
+  await exact(page, 'Save').click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await choice(page, 'Budgets').click();
+  await expect(food).toContainText('$5.00 left');
+});
+
 test('signing out closes the door', async ({ page, email }) => {
   await signIn(page, email);
   await go(page, 'Settings');
@@ -1284,7 +1324,7 @@ for (const [width, height] of [
         screen,
       ).toBe(true);
     }
-    for (const view of ['budgets', 'categories', 'year']) {
+    for (const view of ['budgets', 'categories', 'year', 'average']) {
       await page.goto(`/spending?view=${view}`);
       await expect(page.getByRole('heading', { name: 'Spending' })).toBeVisible();
       expect(

@@ -102,6 +102,10 @@ Nothing is recorded until you confirm it.`,
   'guide.budget.a': `On Home, tap <spending.open>, then <spending.budgets>, and type how much you want to spend on each category every month. Leave empty what you don’t want to limit.
 You set them once. A change starts this month, and past months keep what they had.
 What is left does not pass to the next month.`,
+  'guide.average.q': 'How much should I budget for each category?',
+  'guide.average.a': `On Home, tap <spending.open>, then <spending.average>. You see what each category cost in a normal month of that year. The arrows change the year.
+Only full months count, so the current month is left out. Every category is divided by all those months, also the ones without spending. So something you pay once a year shows how much to put aside each month.
+To use the averages, tap <budget.set> or <budget.edit>. Each category shows its average, and one tap fills it in. You can change it before you save.`,
   'guide.categories.q': 'How do I change my categories?',
   'guide.categories.a': `In <nav.settings>, open <settings.spending> or <settings.income>. You can add, rename, move or hide them.
 You can also create one while you record an expense: tap <new> at the end of the categories.

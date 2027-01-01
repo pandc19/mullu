@@ -101,6 +101,7 @@ Priority: **P0** needed to switch from the current app, **P1** the reason to pre
 | B1 | Monthly budget per main category, set on one form. A change starts this month, and past months keep theirs | P0 |
 | B6 | Carry over what was left of a budget to the next month | P2 |
 | B7 | See spending by category, by month and against the budget, and open a category to its subcategories and records | P0 |
+| B8 | See what each category costs in a normal month of a year, from its full months, and fill the budgets from it with a tap | P0 |
 | B2 | Monthly income, spending, savings rate and net worth | P0 |
 | B3 | One search box for every date: each word can be part of a name, a category, an account, an amount, a month or a year. Shows how many match and their totals. It opens from the top of Home | P0 |
 | B4 | Savings goals: what for, how much and, optionally, by when. The balance of a savings or investment account fills its goals in order, so nothing else is recorded. With a date, it says what to save each month | P1 |
