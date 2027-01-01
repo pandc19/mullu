@@ -47,13 +47,14 @@ Phases are ordered by dependency. Each one ends with something usable and a clea
 - [x] Search and export
 - [x] Taxes and fees that come with an expense
 - [x] Entry without a connection, sent later
+- [x] A guide in the app, updated with every feature
+- [x] What is left to spend until the next salary
 - [ ] Native iOS build
 
 ## Phase 2: Insight
 
 - Merchant rules
 - Split expenses, amounts owed by others, installments
-- Cash-flow projection
 - AI: monthly review, savings plan, questions, text entry, category suggestions
 
 **Done when:** AI figures match the SQL totals in every evaluation case, and the owner finds the monthly review useful two months in a row.

@@ -48,6 +48,7 @@ import { AppError } from './errors.ts';
 import type { Row } from './ledger.ts';
 import { followCategory, paidBackFor } from './paybacks.ts';
 import { addRecord, assertCharges, assertSides, idsOf, load, save, today } from './ledger.ts';
+import { DAYS_AHEAD } from './until-paid.ts';
 
 /*
  * Recurring payments. `@mullu/core` decides what a change does to the series; this file keeps the
@@ -794,8 +795,8 @@ export async function readRules(tx: Tx, accounts: Row[]) {
   );
   const upcoming = stored
     .flatMap((s) =>
-      timeline(s.rule, addDays(date, 31))
-        .filter((e) => e.status === 'pending' && e.date <= addDays(date, 31))
+      timeline(s.rule, addDays(date, DAYS_AHEAD))
+        .filter((e) => e.status === 'pending' && e.date <= addDays(date, DAYS_AHEAD))
         .map(toPayment(s.id, (id) => byId.get(id)!)),
     )
     .sort(byDate);

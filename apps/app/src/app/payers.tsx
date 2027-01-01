@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useBook } from '../lib/book';
 import { money, useText } from '../lib/text';
+import { Ask } from '../ui/guide';
 import { Button, Heading, Page, Row, Text } from '../ui/kit';
 import { PaidSheet, PayerSheet, usePaid } from '../ui/payers';
 import { Empty } from '../ui/records';
@@ -82,6 +83,7 @@ export default function Payers() {
           ))}
         </View>
       )}
+      <Ask topic="monthly" />
       {adding && <PayerSheet onClose={() => setAdding(false)} />}
       {editing && (
         <PayerSheet

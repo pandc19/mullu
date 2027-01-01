@@ -37,6 +37,7 @@ export default function Settings() {
         end={<Text look="quiet">{book.payers.length}</Text>}
         onPress={() => router.navigate('/payers')}
       />
+      <Row title={t('guide.title')} onPress={() => router.navigate('/guide')} />
       <Row
         title={t('settings.language')}
         end={

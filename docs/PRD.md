@@ -92,7 +92,7 @@ Priority: **P0** needed to switch from the current app, **P1** the reason to pre
 | R13 | Delete a recurring payment for good. Its records stay as ordinary ones, with their name, category and service tile | P0 |
 | R12 | Common services are offered by name, with their initial on their colour. No logos, because they are trademarks | P1 |
 | R4 | Add a tax or fee to an expense: 15% VAT on digital services, worked out by the app, and a typed cost. It stays with the record, and a recurring payment remembers it | P0 |
-| R5 | Upcoming payments and projected balance until the next payday | P1 |
+| R5 | Home says how much is left to spend until the next salary, in all and per day: everyday accounts, less what the cards owe and the recurring payments that come first. Tapping it shows each part. Without a recurring salary it looks 31 days ahead. What people have not paid yet is shown apart, because it has no date | P1 |
 
 ### Budgets and reports
 
@@ -127,6 +127,14 @@ Priority: **P0** needed to switch from the current app, **P1** the reason to pre
 | AI6 | Propose a budget from past spending and a savings target | P1 |
 
 Every AI feature is optional and can be turned off. The rest of the app works without it.
+
+### Help
+
+| ID | Requirement | Priority |
+|---|---|---|
+| H1 | A guide in Settings answers the questions people ask, in a few lines each, with a button to the screen. It works without a connection | P0 |
+| H2 | The question most asked about a screen is at the bottom of that screen, and opens its answer there | P0 |
+| H3 | Every feature that is not obvious adds its answer in the same change. Button names come from the app's own texts, so they are always right | P0 |
 
 ### Languages
 

@@ -18,7 +18,9 @@ export function NavBar() {
   // Screens opened from a tab keep it marked.
   const path =
     (['/settings', '/accounts'] as const).find((tab) => at.startsWith(tab)) ??
-    (at.startsWith('/recurring') || at.startsWith('/payers') ? '/settings' : null) ??
+    (at.startsWith('/recurring') || at.startsWith('/payers') || at === '/guide'
+      ? '/settings'
+      : null) ??
     (at === '/' ? '/' : '/home');
   const router = useRouter();
   return (

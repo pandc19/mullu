@@ -1,3 +1,5 @@
+import { guideEn } from './guide.en.ts';
+
 /** English is the reference: its keys define what every language must have. */
 export const en = {
   // Sign-in
@@ -224,6 +226,14 @@ export const en = {
   'rules.comingUp': 'Coming up',
   'rules.toPay': 'Coming up: {0}',
   'rules.nothingSoon': 'Nothing to pay in the next 31 days.',
+  'until.title': 'To spend until you’re paid',
+  'until.noPayday': 'To spend in the next 31 days',
+  'until.perDay': 'About {0} a day',
+  'until.short': 'Not enough for what is coming',
+  'until.everyday': 'In your everyday accounts',
+  'until.waiting': 'Not counted: {0} that people haven’t paid you yet.',
+  'until.addSalary':
+    'Add your salary as a recurring payment to see what you have until you’re paid.',
   'rules.past': 'Past',
   'rules.olderOnes': 'Show older ones ({0})',
   'rules.noPast': 'No records yet.',
@@ -468,4 +478,6 @@ export const en = {
   'starter.interest': 'Interest',
   'starter.paidBack': 'Paid by others',
   'starter.otherIncome': 'Other',
+
+  ...guideEn,
 } as const;

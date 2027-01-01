@@ -280,8 +280,11 @@ export function Row({
   onPress,
   inset,
   recurring,
+  wrap,
 }: {
   title: string;
+  /** A long title takes the lines it needs. */
+  wrap?: boolean;
   detail?: string | undefined;
   end?: ReactNode;
   onPress?: (() => void) | undefined;
@@ -295,7 +298,7 @@ export function Row({
       {start}
       <View style={{ flex: 1, minWidth: 0 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-          <Text look="bold" numberOfLines={1} style={{ flexShrink: 1 }}>
+          <Text look="bold" numberOfLines={wrap ? undefined : 1} style={{ flexShrink: 1 }}>
             {title}
           </Text>
           {recurring && <RecurringIcon />}
