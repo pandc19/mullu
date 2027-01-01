@@ -122,7 +122,8 @@ export async function records(
       type,
       paidBack: paidBack.get(row.id) ?? null,
       paysBack: expenses.get(row.paysBack ?? '') ?? null,
-      amount: String(to ? to.amount : type === 'expense' ? -total - charged : total),
+      // Charges leave the account on top of an expense, and before an income arrives.
+      amount: String(to ? to.amount : type === 'expense' ? -total - charged : total + charged),
       total: String(to ? to.amount : type === 'expense' ? -total : total),
       charges: chargesIn(own),
       accountId: from?.accountId ?? null,

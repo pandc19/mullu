@@ -3,11 +3,11 @@ import {
   addDays,
   addMonths,
   chargedExpense,
+  chargedIncome,
   chargesIn,
   createRule,
   dueDate,
   edit,
-  income,
   LedgerError,
   markPosted,
   occurrenceAt,
@@ -18,8 +18,8 @@ import {
   skip,
   stop,
   timeline,
+  totalOf,
   transfer,
-  withCharges,
 } from '@mullu/core';
 import type { Tx } from '@mullu/db';
 import { schema } from '@mullu/db';
@@ -295,7 +295,7 @@ function lines({ accountId, categoryId, amount, charges }: TimelineEntry, other:
     type === 'transfer'
       ? transfer(accountId, categoryId, amount)
       : type === 'income'
-        ? income(accountId, categoryId, amount)
+        ? chargedIncome(accountId, categoryId, amount, charges)
         : chargedExpense(accountId, categoryId, amount, charges);
   return { type, postings };
 }
@@ -339,6 +339,17 @@ export function explain(error: unknown): ErrorCode | undefined {
   return 'invalid';
 }
 
+/**
+ * An income can't be less than its charges. A series that records itself would fail every time the
+ * app is opened, so no payment of it may be like that.
+ */
+async function assertArrives(tx: Tx, rule: Rule) {
+  const { categoryId } = rule.versions[0]!;
+  if (typeOf((await load(tx, [categoryId]))(categoryId)) !== 'income') return;
+  const all = [...rule.versions, ...rule.occurrences.map((o) => occurrenceAt(rule, o.seq))];
+  if (all.some((e) => totalOf('income', e.amount, e.charges) <= 0n)) throw new AppError('invalid');
+}
+
 async function changeRule(
   tx: Tx,
   workspaceId: string,
@@ -350,11 +361,9 @@ async function changeRule(
   if (stored.undo?.change === change) return; // The answer to an earlier try was lost.
   const ledger = new Ledger(tx, workspaceId);
   const date = await today(tx);
-  const next = await catchUp(
-    await work({ rule: stored.rule, autoFrom: stored.rows.autoFrom }, ledger, date),
-    date,
-    ledger,
-  );
+  const draft = await work({ rule: stored.rule, autoFrom: stored.rows.autoFrom }, ledger, date);
+  await assertArrives(tx, draft.rule);
+  const next = await catchUp(draft, date, ledger);
   await writeRows(tx, workspaceId, id, toRows(next.rule, next.autoFrom), {
     change,
     before: stored.rows,
@@ -460,6 +469,7 @@ export async function addRule(tx: Tx, workspaceId: string, input: z.output<typeo
     categoryId: other,
     ...(charges ? { charges } : {}),
   });
+  await assertArrives(tx, rule);
   const created: string[] = [];
   if (record.date <= date) {
     await addRecord(tx, workspaceId, record);
@@ -770,7 +780,7 @@ const toPayment =
       seq: e.seq,
       date: e.date,
       amount: String(e.amount),
-      total: String(withCharges(e.amount, e.charges ?? [])),
+      total: String(totalOf(type, e.amount, e.charges)),
       charges: e.charges ?? [],
       accountId: e.accountId,
       toAccountId: type === 'transfer' ? e.categoryId : null,

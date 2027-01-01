@@ -920,6 +920,37 @@ test('a subscription with its tax and what the bank takes', async ({ page, email
   ]);
 });
 
+test('a salary from which the bank takes a fee', async ({ page, email }) => {
+  await signIn(page, email);
+  await addAccount(page, 'Bank', 'Bank', '100');
+  await go(page, 'Add');
+  await choice(page, 'Income').click();
+  await type(page, '1000');
+  await choice(page, 'Salary').click();
+  await button(page, 'Add a fee').click();
+  await expect(page.getByRole('checkbox')).toHaveCount(0);
+  await page.getByLabel('How much did the bank take?').fill('1000');
+  await expect(exact(page, 'Done')).toBeDisabled();
+  await page.getByLabel('How much did the bank take?').fill('20');
+  await expect(page.getByText('You receive: $980.00')).toBeVisible();
+  await exact(page, 'Done').click();
+  await expect(button(page, 'Fee: $20.00')).toBeVisible();
+  await button(page, 'Save $980.00').click();
+  await expect(button(page, 'Amount: $0')).toBeVisible();
+
+  await go(page, 'Home');
+  await expect(page.getByText('Received this month: $1,000.00')).toBeVisible();
+  const salary = recent(page).getByRole('button', { name: /^Salary/ });
+  await expect(salary).toContainText('after a fee of $20.00');
+  await expect(salary).toContainText('+$980.00');
+  await salary.click();
+  await button(page, /^Fee/).click();
+  await page.getByLabel('How much did the bank take?').fill('25');
+  await exact(page, 'Done').click();
+  await button(page, 'Save changes').click();
+  await expect(salary).toContainText('+$975.00');
+});
+
 test('others pay their part of an expense, from it or from Add', async ({ page, email }) => {
   await signIn(page, email);
   await addAccount(page, 'Bank', 'Bank', '100');

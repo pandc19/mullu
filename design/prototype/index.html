@@ -85,7 +85,9 @@ var MulluCore = (() => {
     balances: () => balances,
     chargeOf: () => chargeOf,
     chargedExpense: () => chargedExpense,
+    chargedIncome: () => chargedIncome,
     chargesIn: () => chargesIn,
+    chargesOn: () => chargesOn,
     createRule: () => createRule,
     daysBetween: () => daysBetween,
     daysInMonth: () => daysInMonth,
@@ -110,8 +112,8 @@ var MulluCore = (() => {
     stop: () => stop,
     sum: () => sum,
     timeline: () => timeline,
-    transfer: () => transfer,
-    withCharges: () => withCharges
+    totalOf: () => totalOf,
+    transfer: () => transfer
   });
 
   // packages/core/src/money.ts
@@ -192,13 +194,13 @@ var MulluCore = (() => {
   // packages/core/src/charges.ts
   var DIGITAL_TAX = 1500;
   var chargeOf = (amount, charge) => "rate" in charge ? (amount * BigInt(charge.rate) + 5000n) / 10000n : BigInt(charge.cents);
-  var withCharges = (amount, charges) => amount + sum(charges.map((c) => chargeOf(amount, c)));
+  var chargesOn = (amount, charges = []) => sum(charges.map((c) => chargeOf(amount, c)));
+  var totalOf = (type, amount, charges = []) => amount + (type === "income" ? -1n : 1n) * chargesOn(amount, charges);
   function sameCharges(a = [], b = []) {
     const text = (list) => list.map((c) => `${c.categoryId} ${"rate" in c ? `${c.rate}%` : c.cents}`).sort().join();
     return text(a) === text(b);
   }
-  function chargedExpense(fromAccountId, categoryId, amount, charges = []) {
-    if (amount <= 0n) throw new LedgerError("An expense must be greater than zero");
+  function chargeLines(amount, charges) {
     const lines = charges.map((c) => ({
       accountId: c.categoryId,
       amount: chargeOf(amount, c),
@@ -207,10 +209,24 @@ var MulluCore = (() => {
     })).filter((line) => line.rate === null || line.amount !== 0n);
     if (lines.some((line) => line.amount <= 0n))
       throw new LedgerError("A charge must be greater than zero");
+    return lines;
+  }
+  function chargedIncome(toAccountId, categoryId, amount, charges = []) {
+    if (amount <= 0n) throw new LedgerError("Income must be greater than zero");
+    const arrives = totalOf("income", amount, charges);
+    if (arrives <= 0n) throw new LedgerError("Charges must be less than the income");
+    return balanced([
+      { accountId: categoryId, amount: -amount },
+      ...chargeLines(amount, charges),
+      { accountId: toAccountId, amount: arrives }
+    ]);
+  }
+  function chargedExpense(fromAccountId, categoryId, amount, charges = []) {
+    if (amount <= 0n) throw new LedgerError("An expense must be greater than zero");
     return balanced([
       { accountId: categoryId, amount },
-      ...lines,
-      { accountId: fromAccountId, amount: -amount - sum(lines.map((line) => line.amount)) }
+      ...chargeLines(amount, charges),
+      { accountId: fromAccountId, amount: -totalOf("expense", amount, charges) }
     ]);
   }
   var chargesIn = (postings) => postings.filter((p) => p.charge).sort(

@@ -91,7 +91,7 @@ Priority: **P0** needed to switch from the current app, **P1** the reason to pre
 | R10 | Records that come from a recurring payment carry an icon, and tapping one opens that payment | P0 |
 | R13 | Delete a recurring payment for good. Its records stay as ordinary ones, with their name, category and service tile | P0 |
 | R12 | Common services are offered by name, with their initial on their colour. No logos, because they are trademarks | P1 |
-| R4 | Add a tax or fee to an expense: 15% VAT on digital services, worked out by the app, and a typed cost. It stays with the record, and a recurring payment remembers it | P0 |
+| R4 | Add a tax or fee to an expense: 15% VAT on digital services, worked out by the app, and a typed cost. It stays with the record, and a recurring payment remembers it. An income can have a fee that the bank takes before it arrives | P0 |
 | R5 | Home says how much is left to spend until the next salary, in all and per day: everyday accounts, less what the cards owe and the recurring payments that come first. Tapping it shows each part. Without a recurring salary it looks 31 days ahead. What people have not paid yet is shown apart, because it has no date | P1 |
 
 ### Budgets and reports

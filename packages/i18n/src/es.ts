@@ -83,6 +83,10 @@ export const es: Texts = {
   'charge.none': 'Ninguno',
   'charge.add': 'Agregar impuesto o comisión',
   'charge.includes': 'con {0} de impuesto o comisión',
+  'charge.outOf': 'Se descuenta de {0}',
+  'charge.taken': '¿Cuánto cobró el banco?',
+  'charge.arrives': 'Recibes: {0}',
+  'charge.less': 'menos {0} de comisión',
   'add.previousMonth': 'Mes anterior',
   'add.nextMonth': 'Mes siguiente',
 

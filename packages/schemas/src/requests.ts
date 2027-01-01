@@ -12,7 +12,7 @@ const cents = z
 const positiveCents = cents.refine((amount) => amount > 0n);
 const day = z.iso.date();
 
-/** What comes with an expense: a part of it, in hundredths of a percent, or a typed amount. */
+/** What comes with an expense or is taken from an income: a part of it, in hundredths of a percent, or a typed amount. */
 const charges = z
   .array(
     z.union([
@@ -32,7 +32,7 @@ export const newRecord = z.discriminatedUnion('type', [
     accountId: id,
     /** Income in a spending category is what others paid for it, and lowers that spending. */
     categoryId: id,
-    /** Only in expenses. */
+    /** Not in what others pay for an expense. In income they come out of `amount`. */
     charges: charges.optional(),
     /** Only in income: the expense it pays for. Its category is used instead of `categoryId`. */
     paysBack: id.optional(),
@@ -59,7 +59,7 @@ export const recordChange = z.object({
   fee: z.object({ amount: positiveCents, categoryId: id }).nullable().optional(),
   /** Not in transfers. */
   categoryId: id.optional(),
-  /** Only in expenses. All of them: what is not here is taken out. */
+  /** Not in transfers. All of them: what is not here is taken out. */
   charges: charges.optional(),
   /** Only in income. Null lets go of it: `categoryId` says where it goes. */
   paysBack: id.nullable().optional(),

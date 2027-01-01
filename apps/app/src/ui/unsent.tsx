@@ -1,4 +1,4 @@
-import { withCharges } from '@mullu/core';
+import { totalOf } from '@mullu/core';
 import type { NewRecord } from '@mullu/schemas';
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -23,9 +23,7 @@ export function UnsentRecords() {
   };
   const total = (r: NewRecord) =>
     money(
-      r.type === 'transfer'
-        ? r.amount
-        : withCharges(BigInt(r.amount), r.type === 'expense' ? (r.charges ?? []) : []),
+      r.type === 'transfer' ? r.amount : totalOf(r.type, BigInt(r.amount), r.charges),
       book.workspace.currency,
     );
   return (
