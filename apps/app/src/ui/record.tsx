@@ -11,6 +11,7 @@ import { partsOf, splitFrom } from '../lib/split';
 import { money, useText } from '../lib/text';
 import { ChargesRow, ChargesSheet } from './charges';
 import { DateSheet } from './date-sheet';
+import { NewPlan, PlanSheet } from './installments';
 import { Button, Field, Row, Sheet, Text } from './kit';
 import { PaidBackRow, PaidBackSheet, PaidForSheet } from './paid-back';
 import type { PaidFor } from './paid-back';
@@ -48,6 +49,7 @@ export function RecordSheet({
     | 'split'
     | 'expense'
     | 'repeat'
+    | 'plan'
   >('main');
   // Money returned has a negative amount, which can't be typed.
   const fixed = BigInt(record.amount) <= 0n;
@@ -73,7 +75,10 @@ export function RecordSheet({
   const [charges, setCharges] = useState(before);
 
   const isTransfer = record.type === 'transfer';
-  const chargedAs = record.type === 'adjustment' ? 'expense' : record.type;
+  const chargedAs =
+    record.type === 'adjustment' || record.type === 'installment' ? 'expense' : record.type;
+  const plan = book.installments.find((p) => p.id === record.plan?.id);
+  const card = book.accounts.find((a) => a.id === record.accountId && a.kind === 'card');
   const title = `${recordName(record, book)}, ${money(record.total, book.workspace.currency)}`;
   const account = (id: string | null) => book.accounts.find((a) => a.id === id)?.name;
   const back = () => setStep('main');
@@ -233,6 +238,17 @@ export function RecordSheet({
       />
     );
   }
+  if (step === 'plan' && plan) return <PlanSheet plan={plan} onClose={onClose} />;
+  if (step === 'plan' && card) {
+    return (
+      <NewPlan
+        card={card}
+        purchases={[{ id: record.id, date: record.date, total: record.total }]}
+        onClose={back}
+        onDone={onClose}
+      />
+    );
+  }
   if (step === 'repeat') {
     return (
       <Sheet title={t('repeat.ask')} detail={title} onClose={back}>
@@ -255,7 +271,7 @@ export function RecordSheet({
       </Button>
     </>
   );
-  if (record.type === 'adjustment') {
+  if (record.type === 'adjustment' || record.type === 'installment') {
     return (
       <Sheet title={title} detail={detail} onClose={onClose}>
         {end}
@@ -350,8 +366,19 @@ export function RecordSheet({
             onPress={() => setStep('paid')}
           />
         )}
+        {record.type === 'expense' &&
+          !fixed &&
+          record.categoryId &&
+          !edits.length &&
+          (plan ?? card) && (
+            <Row
+              title={t(plan ? 'installment.title' : 'installment.action')}
+              end={value(plan ? t('installment.number', plan.done, plan.count) : t('add'))}
+              onPress={() => setStep('plan')}
+            />
+          )}
         {/* It starts from what is saved, so changes come first. */}
-        {repeatable(record) && !paidFor && !edits.length && (
+        {repeatable(record) && !plan && !paidFor && !edits.length && (
           <Row
             title={t('repeat.ask')}
             end={value(t('repeat.once'))}

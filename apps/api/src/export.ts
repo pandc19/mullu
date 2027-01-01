@@ -4,6 +4,7 @@ import { schema } from '@mullu/db';
 import type { Language, TextKey } from '@mullu/i18n';
 import { isTextKey, translate } from '@mullu/i18n';
 import type { Cell, PeopleSheet } from '@mullu/importer/backup';
+import { and, eq } from 'drizzle-orm';
 import { writeBackup } from '@mullu/importer/backup';
 import type { Book, LedgerRecord } from '@mullu/schemas';
 import { allRecords, readBook } from './book.ts';
@@ -15,7 +16,7 @@ const decimal = (cents: string) => Number(cents) / 100;
 export async function exportBudget(tx: Tx, user: Book['user'], language: Language) {
   const t = (key: TextKey) => translate(language, key);
   const book = await readBook(tx, user);
-  const { transaction } = schema;
+  const { posting, transaction } = schema;
   const notes = new Map(
     (await tx.select({ id: transaction.id, note: transaction.note }).from(transaction)).map((r) => [
       r.id,
@@ -29,11 +30,26 @@ export async function exportBudget(tx: Tx, user: Book['user'], language: Languag
     const key = `starter.${category?.starterKey}`;
     return isTextKey(key) ? t(key) : (category?.name ?? null);
   };
+  /** The purchase is already there whole, so an installment only adds its interest. */
+  const interest = new Map(
+    (
+      await tx
+        .select({ id: posting.transactionId, amount: posting.amount })
+        .from(posting)
+        .innerJoin(transaction, eq(transaction.id, posting.transactionId))
+        .where(and(eq(transaction.type, 'installment'), eq(posting.charge, true)))
+    ).map((p) => [p.id, String(p.amount)]),
+  );
+  const shown = (r: LedgerRecord): LedgerRecord[] => {
+    if (r.type !== 'installment') return [r];
+    const amount = interest.get(r.id);
+    return amount ? [{ ...r, amount, total: amount }] : [];
+  };
   const line = (r: LedgerRecord, deleted: boolean): Cell[] => {
     const parent = categories.get(r.categoryId ?? '')?.parentId;
     return [
       r.date,
-      t(r.type),
+      t(r.type === 'installment' ? 'expense' : r.type),
       nameOf(parent ?? r.categoryId),
       parent ? nameOf(r.categoryId) : null,
       r.name || null,
@@ -64,7 +80,7 @@ export async function exportBudget(tx: Tx, user: Book['user'], language: Languag
         t('export.deleted'),
       ],
       rows: [
-        ...(await allRecords(tx, 'posted')).map((r) => line(r, false)),
+        ...(await allRecords(tx, 'posted')).flatMap(shown).map((r) => line(r, false)),
         ...(await allRecords(tx, 'void')).map((r) => line(r, true)),
       ],
       widths: [11, 12, 20, 20, 30, 20, 20, 12, 18, 30, 10],

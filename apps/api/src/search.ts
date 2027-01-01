@@ -4,7 +4,7 @@ import { schema } from '@mullu/db';
 import type { Language } from '@mullu/i18n';
 import { isTextKey, languageNames, translate } from '@mullu/i18n';
 import type { SearchResult } from '@mullu/schemas';
-import { and, eq, exists, ne, or, sql } from 'drizzle-orm';
+import { and, eq, exists, isNull, ne, or, sql } from 'drizzle-orm';
 import { has, records } from './book.ts';
 
 const { account, posting, transaction } = schema;
@@ -73,7 +73,8 @@ export async function search(tx: Tx, text: string): Promise<SearchResult> {
       ...types.map((type) => eq(transaction.type, type)),
     );
   };
-  const where = and(...plain(text).split(/\s+/).map(matches));
+  // A purchase in installments is found once, whole, on the day it was bought.
+  const where = and(isNull(transaction.planId), ...plain(text).split(/\s+/).map(matches));
 
   const [totals] = await tx
     .select({

@@ -20,5 +20,6 @@
 | [0016](0016-fees-of-repeating-transfers.md) | A repeating transfer keeps its fee with the charges of the series | Accepted |
 | [0017](0017-splitting-an-expense.md) | What people owe for an expense is a list, not money | Accepted |
 | [0018](0018-money-set-aside.md) | Money set aside is a budget of the account where it goes | Accepted |
+| [0019](0019-installments.md) | An installment counts in its month, and the card owes everything | Accepted |
 
 Copy [template.md](template.md) for new records. Statuses: Proposed, Accepted, Superseded by ADR-NNNN.

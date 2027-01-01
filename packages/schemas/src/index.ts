@@ -13,7 +13,10 @@ export type {
   GoalChange,
   NewAccount,
   NewCategory,
+  Installments,
   NewGoal,
+  NewInstallments,
+  PlanChange,
   DropShares,
   PayShares,
   SharesChange,
@@ -149,6 +152,41 @@ export interface PaidBack {
   total: string;
   from: { name: string; amount: string }[];
 }
+/** The installments that a record belongs to. */
+export interface RecordPlan {
+  id: string;
+  accountId: string;
+  count: number;
+  /** How many purchases are together. */
+  purchases: number;
+  /** Which month it is, from one. Null in the purchase itself. */
+  number: number | null;
+}
+/** Purchases that the bank divides in months. Amounts are cents. */
+export interface InstallmentPlan {
+  id: string;
+  /** Empty when neither the user nor its only purchase has one. */
+  name: string;
+  /** The card. */
+  accountId: string;
+  /** Where the interest goes. */
+  categoryId: string;
+  count: number;
+  /** What the bank asks for. Null without interest. */
+  monthly: string | null;
+  /** YYYY-MM. */
+  first: string;
+  /** What was bought, and the interest of all the months. */
+  total: string;
+  interest: string;
+  /** Months that already came. */
+  done: number;
+  /** What was bought and is in none of them. */
+  left: string;
+  /** The ones to come, interest included. */
+  next: { month: string; amount: string }[];
+  purchases: { id: string; name: string; date: string; amount: string; categoryId: string }[];
+}
 /** What somebody owes the user for their part of an expense. */
 export interface Share {
   id: string;
@@ -171,7 +209,8 @@ export interface PaysBack {
 
 export interface LedgerRecord {
   id: string;
-  type: 'expense' | 'income' | 'transfer' | 'adjustment';
+  /** An installment is a part of a purchase, in the month when it counts. */
+  type: 'expense' | 'income' | 'transfer' | 'adjustment' | 'installment';
   date: string;
   /** Empty when the user gave no name: show the category. */
   name: string;
@@ -189,6 +228,7 @@ export interface LedgerRecord {
   fee: string | null;
   /** Only in expenses that others paid for. */
   paidBack: PaidBack | null;
+  plan: RecordPlan | null;
   /** Only in expenses: who has not paid their part. */
   owed: Share[];
   /** Only in money that came in for an expense. Its category is the one of that expense. */
@@ -286,6 +326,8 @@ export interface UntilPaid {
   everyday: string;
   /** In the cards that count, negative when owed. Null when there are none. */
   cards: string | null;
+  /** Installments that the cards ask for after that. Already left out of `cards`. */
+  later: string | null;
   /** What changes that money before then. */
   payments: { ruleId: string; seq: number; name: string; date: string; change: string }[];
   left: string;
@@ -327,6 +369,7 @@ export interface Book {
   /** Null when nothing is known to be coming. */
   untilPaid: UntilPaid | null;
   payers: Payer[];
+  installments: InstallmentPlan[];
   /** People who owe the user their part of an expense. */
   owed: Debtor[];
   /** Names to choose from when splitting an expense. */
@@ -476,6 +519,7 @@ export const errorCodes = [
   'future-date',
   'currency-mismatch',
   'is-recurring',
+  'in-installments',
   'category-depth',
   'already-recorded',
   'date-too-early',

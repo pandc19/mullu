@@ -54,12 +54,12 @@ Phases are ordered by dependency. Each one ends with something usable and a clea
 - [x] Monthly average of each category, to choose budgets
 - [x] Splitting an expense, and who still owes their part
 - [x] Money to set aside each month, and what was really saved
+- [x] Purchases in installments, one or several together
 - [ ] Native iOS build
 
 ## Phase 2: Insight
 
 - Merchant rules
-- Installments
 - AI: monthly review, savings plan, questions, text entry, category suggestions
 
 **Done when:** AI figures match the SQL totals in every evaluation case, and the owner finds the monthly review useful two months in a row.

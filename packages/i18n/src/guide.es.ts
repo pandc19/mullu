@@ -55,7 +55,14 @@ Cuando uses el dinero, registra el gasto y toca <goals.remove>.`,
   'guide.cardDates.a': `Abre la tarjeta y toca <card.add>. Escribe su cupo, el día de corte y el último día de pago, como en tu estado de cuenta.
 Inicio muestra cuánto pagar y hasta cuándo. Es lo que debías el día de corte, menos lo que pagaste desde entonces. Lo que compras después es para el próximo corte.
 Para pagarla, abre la tarjeta y toca <card.record>.
-Si compraste algo diferido, tu banco te pide menos. Paga lo que dice el estado de cuenta.`,
+Si compraste algo diferido, regístralo así y solo se piden las cuotas que ya llegaron. Mira <guide.installments.q>`,
+  'guide.installments.q': '¿Cómo registro algo que pago en cuotas?',
+  'guide.installments.a': `1. Abre <nav.add>, escribe el precio completo, elige la tarjeta y la categoría.
+2. Toca <installment.action> y elige el número de meses. Si el banco cobra intereses, escribe lo que cobra cada mes.
+3. Revisa el primer mes y guarda. Si ya registraste la compra, ábrela y haz lo mismo.
+Así cada mes cuenta solo su parte como gasto, y una compra grande no se come un presupuesto. Los intereses van a su propia categoría. La tarjeta sigue mostrando todo lo que debes, y el cupo baja por el precio completo.
+Si el banco junta varias compras, abre la tarjeta y toca <installment.groupAction>.
+Para ver cuánto falta, cambiarlo o quitarlo, abre la tarjeta y toca la compra. Para cambiar su precio, primero quita las cuotas.`,
   'guide.hide.q': '¿Oculto o elimino una cuenta?',
   'guide.hide.a': `Abre la cuenta y toca <edit> para ver las dos opciones.
 <hide> es para una cuenta que todavía tienes y no usas. Su dinero sigue contando en tu total.

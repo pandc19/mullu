@@ -66,6 +66,9 @@ export const transactionType = pgEnum('transaction_type', [
   'transfer',
   'opening',
   'adjustment',
+  // Made by the app for purchases in installments (ADR-0019). The first one is never shown.
+  'deferral',
+  'installment',
 ]);
 export const transactionStatus = pgEnum('transaction_status', ['draft', 'posted', 'void']);
 export const occurrenceStatus = pgEnum('occurrence_status', ['pending', 'posted', 'skipped']);
@@ -230,6 +233,43 @@ export const goal = pgTable(
   ],
 );
 
+/** Purchases that the bank divides in months (ADR-0019). */
+export const installmentPlan = pgTable(
+  'installment_plan',
+  {
+    id: id(),
+    workspaceId: workspaceId(),
+    /** The card. */
+    accountId: uuid('account_id').notNull(),
+    /** Only for several purchases together. */
+    name: text('name').notNull().default(''),
+    count: integer('count').notNull(),
+    /** What the bank asks for each month. Without interest it is null, and the parts are equal. */
+    monthly: minor('monthly'),
+    /** The first day of the month of the first one. */
+    firstMonth: date('first_month', { mode: 'string' }).notNull(),
+    /** Where the interest goes. */
+    categoryId: uuid('category_id').notNull(),
+    archivedAt: at('archived_at'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique('installment_plan_id_workspace').on(t.id, t.workspaceId),
+    foreignKey({
+      columns: [t.accountId, t.workspaceId],
+      foreignColumns: [account.id, account.workspaceId],
+    }),
+    foreignKey({
+      columns: [t.categoryId, t.workspaceId],
+      foreignColumns: [account.id, account.workspaceId],
+    }),
+    check(
+      'installment_plan_values',
+      sql`${t.count} between 2 and 120 and (${t.monthly} is null or ${t.monthly} > 0) and extract(day from ${t.firstMonth}) = 1`,
+    ),
+  ],
+);
+
 export const transaction = pgTable(
   'transaction',
   {
@@ -248,6 +288,9 @@ export const transaction = pgTable(
     /** Who paid their part, and the first day of the month it is for (ADR-0013). */
     payerId: uuid('payer_id'),
     payerMonth: date('payer_month', { mode: 'string' }),
+    /** The plan that made it, and which month of it, from zero. */
+    planId: uuid('plan_id'),
+    planSeq: integer('plan_seq'),
     createdAt: createdAt(),
     updatedAt: at('updated_at').notNull().defaultNow(),
   },
@@ -262,6 +305,13 @@ export const transaction = pgTable(
       columns: [t.payerId, t.workspaceId],
       foreignColumns: [payer.id, payer.workspaceId],
     }),
+    foreignKey({
+      columns: [t.planId, t.workspaceId],
+      foreignColumns: [installmentPlan.id, installmentPlan.workspaceId],
+    }),
+    uniqueIndex('transaction_plan_month')
+      .on(t.planId, t.planSeq)
+      .where(sql`${t.planSeq} is not null`),
     uniqueIndex('transaction_payer_month')
       .on(t.payerId, t.payerMonth)
       .where(sql`${t.payerId} is not null and ${t.status} = 'posted'`),
@@ -305,6 +355,27 @@ export const posting = pgTable(
     ),
     index('posting_by_transaction').on(t.transactionId),
     index('posting_by_account').on(t.workspaceId, t.accountId),
+  ],
+);
+
+export const installmentPurchase = pgTable(
+  'installment_purchase',
+  {
+    workspaceId: workspaceId(),
+    planId: uuid('plan_id').notNull(),
+    transactionId: uuid('transaction_id').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.planId, t.transactionId] }),
+    index('installment_purchase_by_transaction').on(t.transactionId),
+    foreignKey({
+      columns: [t.planId, t.workspaceId],
+      foreignColumns: [installmentPlan.id, installmentPlan.workspaceId],
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [t.transactionId, t.workspaceId],
+      foreignColumns: [transaction.id, transaction.workspaceId],
+    }).onDelete('cascade'),
   ],
 );
 

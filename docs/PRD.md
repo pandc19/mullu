@@ -52,7 +52,7 @@ Priority: **P0** needed to switch from the current app, **P1** the reason to pre
 | A6 | Correct a balance by typing what the bank says, or what an investment is worth. Either a record is left, which can be deleted, or only the starting balance changes. It is never income or spending | P0 |
 | A7 | Split one transaction across several categories | P1 |
 | A8 | Split an expense while recording it or later: choose who owes a part, in equal parts or typed amounts. Home says who owes and how much. Their payment is confirmed in one tap, or with another amount, date or account, and lowers that spending. Somebody who won't pay can be let go | P1 |
-| A9 | Installment purchases (*diferidos*): full debt now, scheduled monthly charges | P1 |
+| A9 | Installment purchases (*diferidos*), one or several together, with or without interest: the card owes everything now, and each month counts its part as spending | P1 |
 | A10 | Attach receipts | P2 |
 | A11 | Quick entry: amount, category, save, with defaults for the rest | P0 |
 | A12 | Repeat a recent or favorite entry with one tap | P0 |

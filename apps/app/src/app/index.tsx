@@ -8,6 +8,8 @@ import { Platform, Pressable, ScrollView, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useBook } from '../lib/book';
 import { mainCategories, noteText, press, usual } from '../lib/entry';
+import type { Deferral } from '../lib/installments';
+import { termsOf } from '../lib/installments';
 import { following, useRuleChange } from '../lib/rules';
 import { noSplit, partsOf } from '../lib/split';
 import { money, useText } from '../lib/text';
@@ -15,6 +17,7 @@ import { Badge, lookOf } from '../ui/badge';
 import { ChargesSheet } from '../ui/charges';
 import { DateSheet } from '../ui/date-sheet';
 import { Ask } from '../ui/guide';
+import { InstallmentsSheet } from '../ui/installments';
 import {
   AddName,
   Button,
@@ -46,7 +49,9 @@ export default function Add() {
   const { book, change, saving, dismiss } = useBook();
 
   const accounts = book.accounts.filter((a) => !a.hidden);
-  const lastUsed = book.recent.find((r) => accounts.some((a) => a.id === r.accountId))?.accountId;
+  const lastUsed = book.recent.find(
+    (r) => r.type !== 'installment' && accounts.some((a) => a.id === r.accountId),
+  )?.accountId;
 
   // A service from the list, or a card to pay, fills in what is known.
   const given = useLocalSearchParams<{
@@ -86,15 +91,17 @@ export default function Add() {
   const [pickedExpense, setExpense] = useState<PaidFor | null>(null);
   const [monthly, setMonthly] = useState(false);
   const [pickedSplit, setSplit] = useState(noSplit);
+  const [pickedDeferral, setDeferral] = useState<Deferral | null>(null);
   const [showKeys, setShowKeys] = useState(true);
   const [sheet, setSheet] = useState<
-    'account' | 'to' | 'date' | 'repeat' | 'charges' | 'expense' | 'split' | null
+    'account' | 'to' | 'date' | 'repeat' | 'charges' | 'expense' | 'split' | 'plan' | null
   >(null);
   const [adding, setAdding] = useState<{ parentId: string | null; name: string } | null>(null);
   const started = useRef<number | null>(null);
   // Kept until the record is saved, so trying again after a lost answer can't save it twice.
   const id = useRef(newId());
   const ruleId = useRef(newId());
+  const planId = useRef(newId());
 
   const preferred = accounts.find((a) => a.isDefault)?.id;
   const accountId = pickedAccount ?? preferred ?? lastUsed ?? accounts[0]?.id;
@@ -115,6 +122,10 @@ export default function Add() {
   // It follows the amount, which can still change.
   const isSplit = type === 'expense' && !repeat && pickedSplit.people.length > 0;
   const parts = isSplit ? partsOf(pickedSplit, total) : null;
+  const card = accounts.find((a) => a.id === accountId && a.kind === 'card');
+  const canDefer = type === 'expense' && !repeat && card !== undefined && total > 0n;
+  const deferral = canDefer ? pickedDeferral : null;
+  const plan = deferral && card ? termsOf(deferral, total, date ?? book.today, card) : null;
   // Somebody's part of a whole category usually comes every month.
   const canBeMonthly = !!expense && !expense.id && !!note?.trim();
   const expenseText =
@@ -123,6 +134,7 @@ export default function Add() {
     cents > 0n &&
     total > 0n &&
     (!isSplit || parts !== null) &&
+    (!deferral || plan !== null) &&
     accountId !== undefined &&
     (transfer ? toId !== undefined && toId !== accountId : selected !== undefined);
   const keypad = showKeys || cents === 0n;
@@ -159,6 +171,7 @@ export default function Add() {
   const clear = () => {
     id.current = newId();
     ruleId.current = newId();
+    planId.current = newId();
     started.current = null;
     setAmount('');
     setCategoryId(null);
@@ -167,6 +180,7 @@ export default function Add() {
     setCharges([]);
     setExpense(null);
     setSplit(noSplit);
+    setDeferral(null);
     setMonthly(false);
     setRepeat(null);
     setAuto(true);
@@ -199,6 +213,7 @@ export default function Add() {
           ...(taxed.length ? { charges: taxed } : {}),
           ...(expense?.id ? { paysBack: expense.id } : {}),
           ...(parts ? { shares: parts.shares } : {}),
+          ...(plan ? { installments: { id: planId.current, ...plan.terms } } : {}),
         };
     if (repeat) {
       const name = base.name || (transfer ? t('transfer') : nameOf(selected));
@@ -508,7 +523,7 @@ export default function Add() {
                   {dateText}
                 </Button>
               )}
-              {!expense && !isSplit && (
+              {!expense && !isSplit && !deferral && (
                 <Button
                   kind="plain"
                   label={`${t('repeat.ask')} ${t(repeat ? `repeat.${repeat}` : 'repeat.once')}`}
@@ -527,6 +542,17 @@ export default function Add() {
                   {parts
                     ? t('owed.amount', money(total - parts.mine, book.workspace.currency))
                     : t('split.action')}
+                </Button>
+              )}
+              {canDefer && (
+                <Button kind="plain" onPress={() => setSheet('plan')}>
+                  {plan
+                    ? t(
+                        'installment.each',
+                        plan.terms.count,
+                        money(plan.each, book.workspace.currency),
+                      )
+                    : t('installment.action')}
                 </Button>
               )}
               {!transfer && feeButton}
@@ -618,7 +644,9 @@ export default function Add() {
               ? t('add.typeAmount')
               : isSplit && !parts
                 ? t('split.wrong', money(total, book.workspace.currency))
-                : t(transfer ? 'add.chooseAccounts' : 'add.chooseCategory')}
+                : deferral && !plan
+                  ? t('installment.action')
+                  : t(transfer ? 'add.chooseAccounts' : 'add.chooseCategory')}
         </Button>
       </View>
 
@@ -662,6 +690,23 @@ export default function Add() {
           value={pickedSplit}
           onDone={(split) => {
             setSplit(split);
+            setSheet(null);
+          }}
+          onClose={() => setSheet(null)}
+        />
+      )}
+      {sheet === 'plan' && card && (
+        <InstallmentsSheet
+          card={card}
+          total={total}
+          bought={chosenDate}
+          value={pickedDeferral}
+          onDone={(picked) => {
+            setDeferral(picked);
+            setSheet(null);
+          }}
+          onRemove={() => {
+            setDeferral(null);
             setSheet(null);
           }}
           onClose={() => setSheet(null)}

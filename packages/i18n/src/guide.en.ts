@@ -58,7 +58,14 @@ Once you use the money, record the expense and tap <goals.remove>.`,
   'guide.cardDates.a': `Open the card and tap <card.add>. Type its limit, its cut-off day and the last day to pay, as in your statement.
 Home then shows what to pay and by when. It is what you owed on the cut-off day, less what you paid since. What you buy later is for the next statement.
 To pay it, open the card and tap <card.record>.
-If you bought something in installments, your bank asks for less. Pay what the statement says.`,
+If you bought something in installments, record it that way and only the months that came are asked for. See <guide.installments.q>`,
+  'guide.installments.q': 'How do I record something I pay in installments?',
+  'guide.installments.a': `1. Open <nav.add>, type the whole price, choose the card and the category.
+2. Tap <installment.action> and choose the number of months. If the bank charges interest, type what it charges each month.
+3. Check the first month and save. For a purchase you already recorded, open it and do the same.
+Each month then counts only its part as spending, so one big purchase does not use up a budget. The interest goes to its own category. The card still shows all that you owe, and its limit goes down by the whole price.
+If the bank puts several purchases together, open the card and tap <installment.groupAction>.
+To see what is left, change it or undo it, open the card and tap the purchase. To change its price, take it out of installments first.`,
   'guide.hide.q': 'Should I hide or delete an account?',
   'guide.hide.a': `Open the account and tap <edit> to find both.
 <hide> is for an account that you still have and don’t use. Its money still counts in your total.

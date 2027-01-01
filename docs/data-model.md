@@ -36,6 +36,22 @@ The $5 is a `share` of the dinner, and moves nothing yet. When the friend pays:
 
 It never counts as income ([ADR-0017](adr/0017-splitting-an-expense.md)).
 
+**Laptop for $600 in 6 months of $108** ([ADR-0019](adr/0019-installments.md)). The purchase is a normal expense on the card. An entry with its same date, never shown, takes it out of that month:
+
+| Posting | Amount |
+|---|---|
+| Expense: Electronics | -600.00 |
+| Equity: Installments to come | +600.00 |
+
+And each month, when it comes:
+
+| Posting | Amount |
+|---|---|
+| Expense: Electronics | +100.00 |
+| Equity: Installments to come | -100.00 |
+| Expense: Bank fees (charge) | +8.00 |
+| Liability: Credit card | -8.00 |
+
 **Transfer of $100 with a $0.40 fee**
 
 | Posting | Amount |
@@ -91,6 +107,8 @@ erDiagram
   ACCOUNT ||--o{ BUDGET : limits
   ACCOUNT ||--o{ GOAL : fills
   TRANSACTION ||--o{ SHARE : "is owed by others"
+  INSTALLMENT_PLAN ||--o{ INSTALLMENT_PURCHASE : divides
+  TRANSACTION ||--o{ INSTALLMENT_PURCHASE : "is divided by"
   IMPORT_BATCH ||--o{ IMPORT_ITEM : contains
 ```
 
@@ -101,7 +119,7 @@ erDiagram
 | `account` | class, kind, name, starter key, parent, currency, icon, colour, used first, counts in the total, archived (hidden), deleted (in no list or total; its records stay) |
 | `account_image` | account, small JPEG (40 KB at most) |
 | `card_terms` | credit limit, statement day, last day to pay. Each can be empty, the two days together |
-| `transaction` | description, local date, timestamp, status (draft, posted, void), merchant, note, source, `pays_back` (the expense it pays for; empty when it is for a whole category), `payer_id` and `payer_month` (who pays every month, and for which month) |
+| `transaction` | description, local date, timestamp, status (draft, posted, void), merchant, note, source, `pays_back` (the expense it pays for; empty when it is for a whole category), `payer_id` and `payer_month` (who pays every month, and for which month), `plan_id` and `plan_seq` (only in the entries of a plan of installments) |
 | `payer` | name, usual amount, account, spending category, `since` (first month), `skipped` (months they don't pay), archived ([ADR-0013](adr/0013-people-who-pay-every-month.md)) |
 | `share` | expense, name, amount, `paid_by` (the record of their payment), dropped (they won't pay). It waits while it has no posted payment and is not dropped ([ADR-0017](adr/0017-splitting-an-expense.md)) |
 | `goal` | name, target, account, `by_month`, `position` (the lowest is filled first), archived. What it has is not stored ([ADR-0015](adr/0015-savings-goals.md)) |
@@ -111,7 +129,8 @@ erDiagram
 | `recurring_rule` | name, start, end, archived, `auto_from` (records itself from that day; empty means ask), `undo` (how it was before its last change) |
 | `rule_version` | rule, valid from, amount, account, `category_id` (the category or, for a transfer, the account that receives), schedule, `charges`. `auto_post` is no longer used |
 | `occurrence` | rule, due date, status (pending, posted, skipped), overrides, skip reason, transaction |
-| `installment_plan` | purchase, number of payments, first due date |
+| `installment_plan` | card, name, number of months, first month, `monthly` (what the bank asks for, null without interest), category of the interest, archived. Its entries in `transaction` have its `plan_id` ([ADR-0019](adr/0019-installments.md)) |
+| `installment_purchase` | plan, expense. An expense is in one plan in use at most |
 | `budget` | `category_id` (a main category, or the account where money is set aside, [ADR-0018](adr/0018-money-set-aside.md)), first month, amount (empty: no budget from then on) |
 | `import_batch`, `import_item` | source, external ID, resulting transaction |
 | `ai_run` | feature, model, tokens, cost, user feedback |
@@ -148,7 +167,7 @@ Editing a posted transaction (not built yet) replaces its postings in one databa
 - **Savings rate:** (income - spending) / income.
 - **Net worth:** sum of asset and liability balances.
 - **Corrected balance:** the difference is posted against equity, as an `adjustment` dated today or as another `opening` on the day the account started. Neither is income or spending. An `opening` is not listed as a record. In an investment, whatever is not an `opening` or a `transfer` is its profit or loss.
-- **To pay on a card:** what was owed at the end of the last cut-off day, less all the money that came in since, and never below zero. The cut-off day itself is still open until it ends. The starting balance counts as owed by then. Installments are not told apart yet.
+- **To pay on a card:** what was owed at the end of the last cut-off day, less all the money that came in since, and never below zero. The cut-off day itself is still open until it ends. The starting balance counts as owed by then. Purchases in installments leave out the parts of later months.
 - **Backup file:** one hidden sheet per tenant table, with every row as text and amounts in minor units. A new tenant table must be added to `backupTables`; a test fails otherwise.
 
 ## Dates and currencies
